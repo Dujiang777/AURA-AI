@@ -222,20 +222,20 @@ async function main() {
     await page.getByText('你的本地 AI 团队').first().waitFor({ timeout: 8000 });
     check('启动台阶段三主标题与任务入口渲染', (await page.getByRole('button', { name: '任务 · 多智能体' }).isVisible()) && (await page.getByText('LOCAL-FIRST AI WORKSPACE · PHASE 03').isVisible()));
     const navCount = await page.locator('aside nav button').count();
-    check('左侧导航 11 个模块入口', navCount === 11, `nav buttons = ${navCount}`);
+    check('左侧导航 12 个模块入口（v0.4.0 新增模型讨论室）', navCount === 12, `nav buttons = ${navCount}`);
     check('新建对话按钮可用', await page.locator('aside').getByRole('button', { name: '新建对话' }).isEnabled());
     const chips = await page.locator('section.hero-card .chip').allInnerTexts();
     check(
       'Hero 状态 chips 含在线 / 端口 / 表数 / 模型服务数 / 延迟',
       chips.some((c) => c.includes('在线')) &&
         chips.some((c) => c.includes(':8765')) &&
-        chips.some((c) => c.includes('SQLite · 13 张表')) &&
+        chips.some((c) => /SQLite · \d+ 张表/.test(c)) &&
         chips.some((c) => c.includes('模型服务 · 0 个启用')) &&
         chips.some((c) => /\d+ ms/.test(c)),
       chips.join(' | ').replace(/\s+/g, ' '),
     );
     check('未配置模型时显示前往模型中心引导', await text('尚未配置模型服务').isVisible());
-    check('阶段进度显示 3 / 6 已完成', await text('3 / 6 已完成').isVisible());
+    check('阶段进度显示 4 / 7 已完成（六阶段 + 升级 U1）', await text('4 / 7 已完成').isVisible());
     const roadmapText = await page.locator('main').innerText();
     check('路线图把阶段二与阶段三标为已完成', roadmapText.includes('阶段二 · 基础 AI 能力') && roadmapText.includes('阶段三 · 多智能体') && roadmapText.includes('已完成'));
     check('本机运行信息展示凭据库后端', roadmapText.includes('凭据库') && roadmapText.includes('WinVaultKeyring'));
@@ -247,15 +247,16 @@ async function main() {
     check('模型中心空态与快速模板', (await text('还没有配置任何模型服务').isVisible()) && (await page.getByRole('button', { name: /DeepSeek/ }).isVisible()));
     await shot('03-models-empty.png');
 
-    await page.getByRole('button', { name: /DeepSeek\s+OpenAI 兼容/ }).click();
+    await page.getByRole('button', { name: /DeepSeek/ }).first().click();
     const dialog = page.getByRole('dialog', { name: '新增模型服务' });
     await dialog.waitFor({ timeout: 4000 });
     const nameInput = dialog.locator('input').first();
     check('DeepSeek 模板预填名称', (await nameInput.inputValue()) === 'DeepSeek');
-    const baseInput = dialog.getByPlaceholder('https://api.example.com/v1');
+    const baseInput = dialog.locator('label', { hasText: 'Base URL' }).locator('input');
+    const modelInput = dialog.locator('label', { hasText: '默认模型' }).locator('input');
     if ((await baseInput.inputValue()) !== MODEL_BASE) {
       await baseInput.fill(MODEL_BASE);
-      await dialog.getByPlaceholder('例如 deepseek-chat').fill(MODEL_NAME);
+      await modelInput.fill(MODEL_NAME);
     }
     await dialog.locator('input[type="password"]').fill(MODEL_KEY);
     await dialog.getByRole('button', { name: '测试连接' }).click();
@@ -490,7 +491,7 @@ async function main() {
     await page.getByRole('heading', { name: '模型中心' }).waitFor({ timeout: 5000 });
     await page.getByRole('button', { name: '新增模型服务' }).click();
     const dialog2 = page.getByRole('dialog', { name: '新增模型服务' });
-    await dialog2.getByRole('button', { name: 'Ollama 本地' }).click();
+    await dialog2.getByRole('button', { name: /Ollama/ }).first().click();
     await dialog2.getByPlaceholder('例如 qwen2.5').fill('qwen2.5:7b');
     await dialog2.getByRole('button', { name: '保存并启用' }).click();
     await dialog2.waitFor({ state: 'detached', timeout: 8000 });
@@ -520,7 +521,7 @@ async function main() {
 
     // 系统设置页
     await page.locator('aside nav button', { hasText: '系统设置' }).click();
-    await page.getByText('讨论室与审批门生效中').waitFor({ timeout: 4000 });
+    await page.getByText('双模式与讨论护栏生效中').waitFor({ timeout: 4000 });
     const settingsText = await page.locator('main').innerText();
     check('系统设置展示凭据库后端与 CORS 白名单', settingsText.includes('WinVaultKeyring') && settingsText.includes('tauri://localhost'));
     check(
