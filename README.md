@@ -4,7 +4,7 @@
 
 用户提出目标后，AURA 判断复杂度：简单问题直接回答；复杂任务由总指挥（Supervisor）分析并组队，多个预置智能体在「AI 讨论室」中结构化讨论、互相质询、融合共识，产出带步骤、成本预估、风险与权限边界的方案，经人工审批后通过统一工具网关在本机执行，实时汇报进度并验收交付。所有数据保存在本机；模型 API Key 存入系统凭据库。
 
-> **当前进度：v0.6.0「测试与打包」大部分已交付**。在阶段一～五之上，阶段六落地了 **PyInstaller sidecar 真实打包**（34 MB 单文件，`/healthz` 验证通过）、**WebView2 检测 + 首次启动向导**（环境体检 / 配置模型引导，设置页可重开）、**CI 工作流**与 **`build-installer.ps1` 安装包编排**（工具链预检诚实报错）。NSIS / MSI 实际编译需 Rust + MSVC 环境；浏览器 / 网络 / MCP 工具仍如实标注「规划中」。详见 [docs/ROADMAP.md](docs/ROADMAP.md)、[docs/UPGRADE-AUDIT.md](docs/UPGRADE-AUDIT.md)。
+> **当前进度：v0.6.1「测试与打包」已交付**。在阶段一～五之上，阶段六落地了 **PyInstaller sidecar 真实打包**（34 MB 单文件，`/healthz` 验证通过）、**WebView2 检测 + 首次启动向导**、**工作空间视图**（目录树 / 写入前备份 / 文件工具审计）、**席位提示词后台可改**（默认不可选中）、**本地文件导入**、**CI 工作流**与 **`build-installer.ps1` 安装包编排**。NSIS / MSI 实际编译需 Rust + MSVC 环境；MCP / 工作流可视化 / 浏览器工具仍如实标注「规划中」。详见 [docs/ROADMAP.md](docs/ROADMAP.md)、[docs/UPGRADE-AUDIT.md](docs/UPGRADE-AUDIT.md)。
 
 ## 已经能跑什么（阶段一 ～ 阶段六 + v0.4.0 升级）
 
@@ -153,7 +153,7 @@ cd apps/desktop && npm run dev
 ```bash
 # 后端单元 / 接口 / 安全测试（使用独立临时数据目录与内存凭据库，不触网、不触碰真实 Key）
 cd backend && ./.venv/Scripts/python.exe -m pytest -q
-# 最近一次：171 passed, 3 skipped（v0.6.0，含工具网关 / 审批 / 执行器 / 项目 / 知识库 / 记忆 / 数据管理 / 环境检测测试）
+# 最近一次：173 passed, 3 skipped（v0.6.1，含工具网关 / 审批 / 执行器 / 项目 / 知识库 / 记忆 / 数据管理 / 环境检测 / 提示词编辑 / 工作空间测试）
 
 # 前端类型检查 + 生产构建
 cd apps/desktop && npm run build

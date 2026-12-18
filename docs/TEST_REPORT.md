@@ -272,3 +272,12 @@
 1. **NSIS / MSI 未编译**：无 Rust/MSVC；配置与脚本就绪但安装包产物不存在。
 2. **CI yaml 未实际跑**：GitHub Actions 标准写法，未在 GitHub 执行（仓库在 Gitee）。
 3. **WebView2 缺失场景未真机模拟**：只覆盖 installed 分支的真实检测；missing 分支靠注册表逻辑与单元断言。
+
+---
+
+# v0.6.1 反馈修复测试
+
+- pytest **173 passed, 3 skipped**（新增 `test_agent_prompt_patch_and_reset`、`test_workspace_overview`）。
+- `tsc --noEmit` 通过。
+- 浏览器自检 `.selftest/ui-feedback.cjs` **15 / 15**（`docs/screenshots/feedback/` 6 张：工作空间 / MCP 诚实文案 / 提示词编辑保存 / 本地文件创建并导入 / 导入对话框 / 进度 7/7）。
+- 主自检 `scripts/selftest.mjs` **77 / 77**（进度断言更新为 7 / 7）。
