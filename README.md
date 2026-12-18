@@ -4,11 +4,18 @@
 
 用户提出目标后，AURA 判断复杂度：简单问题直接回答；复杂任务由总指挥（Supervisor）分析并组队，多个预置智能体在「AI 讨论室」中结构化讨论、互相质询、融合共识，产出带步骤、成本预估、风险与权限边界的方案，经人工审批后通过统一工具网关在本机执行，实时汇报进度并验收交付。所有数据保存在本机；模型 API Key 存入系统凭据库。
 
-> **当前进度：v0.5.0「任务执行中心」已完成**。在阶段一～四与 v0.4.0 多模型讨论之上，阶段五落地了**任务树视图**（方案步骤 / 依赖 / 工具调用 / 执行状态）、**项目与知识库**（文档导入 / 确定性切片 / 本地关键词检索）、**四层记忆**（项目记忆与用户偏好显式保存，Agent 提议须用户确认）与**数据管理**（备份 / 全量导出 / 按域清除，先 dry-run 再确认）。浏览器 / 网络 / MCP 工具与 Windows 安装包如实标注「规划中」。详见 [docs/ROADMAP.md](docs/ROADMAP.md)、[docs/UPGRADE-AUDIT.md](docs/UPGRADE-AUDIT.md)。
+> **当前进度：v0.6.0「测试与打包」大部分已交付**。在阶段一～五之上，阶段六落地了 **PyInstaller sidecar 真实打包**（34 MB 单文件，`/healthz` 验证通过）、**WebView2 检测 + 首次启动向导**（环境体检 / 配置模型引导，设置页可重开）、**CI 工作流**与 **`build-installer.ps1` 安装包编排**（工具链预检诚实报错）。NSIS / MSI 实际编译需 Rust + MSVC 环境；浏览器 / 网络 / MCP 工具仍如实标注「规划中」。详见 [docs/ROADMAP.md](docs/ROADMAP.md)、[docs/UPGRADE-AUDIT.md](docs/UPGRADE-AUDIT.md)。
 
-## 已经能跑什么（阶段一 ～ 阶段五 + v0.4.0 升级）
+## 已经能跑什么（阶段一 ～ 阶段六 + v0.4.0 升级）
 
-**阶段五 · 任务执行中心（v0.5.0 新增）**
+**阶段六 · 测试与打包（v0.6.0 新增）**
+
+- **PyInstaller sidecar**：`backend/sidecar.py` 单文件打包已真实验证（自动 alembic 升级、`/healthz` ok、令牌注入不落盘）；Tauri `externalBin` 就绪。
+- **首次启动向导**：欢迎 → 环境检查（WebView2 / 数据目录 / 回环监听 / 凭据库，只读体检）→ 配置模型 → 完成；`localStorage` 记录，设置页可重跑。
+- **WebView2 检测**：注册表 + 安装目录双通道，检不到就说 unknown，不假装已安装。
+- **CI 与构建脚本**：`.github/workflows/ci.yml`（pytest / tsc+build / sidecar 冒烟）；`pwsh scripts/build-installer.ps1` 一条命令出 NSIS + MSI（需 Rust/MSVC，缺则明确列缺失项）。
+
+**阶段五 · 任务执行中心（v0.5.0）**
 
 - **任务树视图（「任务历史」页）**：`GET /api/v1/tasks/{id}/tree` 把方案步骤（含 `depends_on` / `tools`）、执行状态与逐步工具调用审计组织为树；前端按依赖拓扑展开，带状态色点、依赖 / 工具 chips、嵌套调用耗时与错误。
 - **项目与知识库（「项目管理」页）**：项目 CRUD；文档导入（粘贴纯文本 → 确定性切片 700 字 / 片、重叠 120 字）；切片展开查看；项目内关键词检索（英文单词 + 中文 bigram，TF 评分 + 标题加权，返回命中片段）。文档按不可信数据处理；`embedding_ref` 留空，向量索引可插拔。
@@ -55,7 +62,7 @@
 - **流式对话**：SSE 协议（`id` + 紧凑 JSON 事件 `start / delta / usage / done / error`）；`fetch` + `ReadableStream` 逐块解析；**停止生成**（中止请求，服务端用 `asyncio.shield` 保存已生成的部分回复）；**重新生成**（删除旧回复并只带历史消息重试）；服务端异常或鉴权失败时保留用户消息，可直接重试。
 - **对话界面**：自写零依赖 Markdown 渲染器（标题、列表、引用、表格、分隔线、行内代码、粗体、http(s) 链接、代码块带语言标签与**一键复制**），流式输出时未闭合代码围栏也能正常渲染；Token 用量与操作行；会话内搜索（高亮计数并过滤消息）；重命名；删除（含级联确认）；模型切换下拉（默认 + 备用模型）。
 - **最近对话 / 启动台**：顶部「快速提问」直接开启新对话或发起多智能体任务（Enter 发送）；未配置模型时引导去模型中心；会话列表支持搜索、置顶、删除，多智能体任务会话带「多智能体任务」徽标、多模型讨论会话带「多模型讨论」徽标（`Swords` 图标）；列表预览会抹掉讨论发言里的 Markdown 记号（`_preview_text`）；空态展示六阶段路线图与本机运行信息（含凭据库后端、讨论室默认护栏）。
-- **桌面端壳层**：React 19 + TypeScript + Vite 8 + Tailwind CSS 4，深色 / 浅色双主题；可折叠左侧导航（12 个模块 + 新建对话，v0.4.0 新增「模型讨论室」）、中央工作区、右侧任务面板（讨论模式下隐藏）；后端离线时显示横幅并在恢复后自动重连（2.5s 轮询 → 在线后 15s 心跳）。版本号由后端 `/system/status` 下发，侧栏与实际版本一致（`v0.5.0`）。
+- **桌面端壳层**：React 19 + TypeScript + Vite 8 + Tailwind CSS 4，深色 / 浅色双主题；可折叠左侧导航（12 个模块 + 新建对话，v0.4.0 新增「模型讨论室」）、中央工作区、右侧任务面板（讨论模式下隐藏）；后端离线时显示横幅并在恢复后自动重连（2.5s 轮询 → 在线后 15s 心跳）。版本号由后端 `/system/status` 下发，侧栏与实际版本一致（`v0.6.0`）。
 - **本地后端**：Python 3.13 + FastAPI，所有 `/api/*` 强制 Bearer 令牌；CORS 白名单；写请求仅接受 `application/json`；SQLite（WAL）+ SQLAlchemy 2 + Alembic（13 张表，迁移与模型零漂移）；**启动时切换 WAL 并持有常驻连接**，避免 SQLite「最后连接关闭删除 WAL 文件」后的并发首开竞态导致连接只读。
 - **Tauri 2 桌面壳**：`apps/desktop/src-tauri/` 已写好完整工程（令牌生成、随机端口、sidecar 拉起、IPC 交付运行时信息、退出时终止后端、最小 capability、CSP）。**本机没有 Rust 工具链，尚未在本机编译 `.exe/.msi`**，需要在具备 Rust + VS Build Tools 的环境构建（见下文）。
 
@@ -90,7 +97,7 @@ AURA-AI/
 │   │   ├── storage/              # models.py（23 表）、db.py（引擎 / WAL 常驻连接 / 迁移 / 体检）
 │   │   └── tools/ approvals/ memory/ projects/  # 阶段四、五起填充
 │   ├── migrations/               # Alembic（0001 初始 13 表 → 0002 多模型讨论 10 表）
-│   ├── tests/                    # pytest：166 通过 / 3 跳过（含 test_debate.py 16 项、test_phase5.py 11 项）
+│   ├── tests/                    # pytest：171 通过 / 3 跳过（含 test_debate.py 16 项、test_phase5.py 11 项、test_phase6.py 5 项）
 │   ├── sidecar.py                # PyInstaller 入口 / Tauri sidecar 入口
 │   └── pyproject.toml            # 依赖锁定（keyring 25.7.0、langgraph 1.3.4、langgraph-checkpoint-sqlite 3.2.0、langchain-core 1.9.5）
 ├── docs/                         # ARCHITECTURE / SECURITY / ROADMAP / DEVELOPMENT / TEST_REPORT / user-guide
@@ -146,7 +153,7 @@ cd apps/desktop && npm run dev
 ```bash
 # 后端单元 / 接口 / 安全测试（使用独立临时数据目录与内存凭据库，不触网、不触碰真实 Key）
 cd backend && ./.venv/Scripts/python.exe -m pytest -q
-# 最近一次：166 passed, 3 skipped（v0.5.0，含工具网关 / 命令策略 / 审批 / 执行器 / 项目 / 知识库 / 记忆 / 数据管理测试）
+# 最近一次：171 passed, 3 skipped（v0.6.0，含工具网关 / 审批 / 执行器 / 项目 / 知识库 / 记忆 / 数据管理 / 环境检测测试）
 
 # 前端类型检查 + 生产构建
 cd apps/desktop && npm run build
@@ -154,7 +161,7 @@ cd apps/desktop && npm run build
 # 桌面端真实浏览器端到端自检（真实模型 + 真实系统凭据库，不 mock）
 # 前置：① Vite 已运行在 1420；② 8765 端口空闲（脚本自行启停后端）；③ 环境变量 DEEPSEEK_API_KEY 可用
 node scripts/selftest.mjs
-# 最近一次：77 / 77 通过（v0.5.0 重跑；另有 .selftest/ui-phase5.cjs 12 张阶段五截图归档 docs/screenshots/stage5/）
+# 最近一次：77 / 77 通过（v0.6.0 重跑；另有 ui-phase5 12 张 + ui-phase6 6 张阶段截图）
 # v0.4.0 另有讨论模式真实冒烟（.selftest/smoke-debate.mjs，两次真实模型讨论 + 导出）与 Playwright 界面截图
 # （.selftest/ui-debate.cjs / ui-debate-result.cjs，16 张截图归档在 docs/screenshots/upgrade/）
 ```

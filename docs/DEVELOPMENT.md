@@ -166,7 +166,8 @@ def test_xxx(client, auth_headers, memory_keyring):
 | --- | --- |
 | `node scripts/gen-icons.mjs` | 生成 `assets/logo.svg`、`assets/icon-512.png`、`apps/desktop/src-tauri/icons/*`（14 PNG + ICO） |
 | `alembic -c alembic.ini revision --autogenerate --rev-id 000N -m "..."` | 新增迁移（在 `backend/` 下执行） |
-| `pwsh scripts/build-sidecar.ps1` | PyInstaller 打包后端为 sidecar（阶段六完整验证） |
+| `pwsh scripts/build-sidecar.ps1` | PyInstaller 打包后端为 sidecar（已在本机验证：34 MB 产物，`/healthz` 返回 ok） |
+| `pwsh scripts/build-installer.ps1` | Windows 安装包一键构建（工具链预检 → sidecar → 前端 → `tauri build` → NSIS/MSI 产物校验）；缺 Rust/MSVC 时明确报错退出，不伪造产物 |
 
 > ⚠️ `backend/alembic.ini` 中的注释必须保持英文：Windows 中文区域下 Alembic 用 GBK 读取配置文件，中文注释会导致 `UnicodeDecodeError`。
 
@@ -174,6 +175,7 @@ def test_xxx(client, auth_headers, memory_keyring):
 
 ```powershell
 pwsh scripts/build-sidecar.ps1          # 生成 binaries/aura-backend-x86_64-pc-windows-msvc.exe
+pwsh scripts/build-installer.ps1        # 完整安装包（预检工具链 → sidecar → 前端 → NSIS/MSI）
 cd apps/desktop
 npm run tauri dev                       # 开发壳（会执行 npm run dev）
 npm run tauri build                     # 产出 NSIS + MSI 安装包
@@ -183,6 +185,8 @@ npm run tauri build                     # 产出 NSIS + MSI 安装包
 
 - `tauri.conf.json` 的 `bundle.externalBin` 为 `["binaries/aura-backend"]`，Tauri 要求二进制文件名带目标三元组后缀。
 - 发布 CSP 禁止内联脚本、禁止外部连接，只允许 `http://127.0.0.1:*` 与 Tauri IPC。
+- CI 定义在 `.github/workflows/ci.yml`（pytest + tsc + vite build + sidecar `/healthz` 冒烟）；NSIS/MSI 编译不进默认 CI，由 `build-installer.ps1` 在自备 Rust/MSVC 的机器执行。
+- 首次启动向导：前端检测 `localStorage: aura.wizard.done`，未完成则弹出（欢迎 → 环境检查 → 配置模型 → 完成）；环境检查调 `GET /api/v1/system/environment`（WebView2 注册表检测、数据目录、回环监听、凭据库）。
 - `capabilities/default.json` 只授予 `core:default`；如需新增插件权限，必须逐个显式声明并更新 `docs/SECURITY.md`。
 
 ## 8. 常见问题

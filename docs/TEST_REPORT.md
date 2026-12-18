@@ -234,3 +234,41 @@
 2. **PDF / DOCX 导入未实现**：仅粘贴纯文本路径有测试。
 3. **导出文件未做导入回环**：export 产物为只读 JSON，未验证「导入恢复」（未实现）。
 4. **任务树只读**：编辑 / 重排 / 树上重跑无 UI，也无接口。
+
+---
+
+# 阶段六测试报告（v0.6.0 · 测试与打包）
+
+## 1. 后端 pytest
+
+**结果：171 passed, 3 skipped**。新增 `tests/test_phase6.py` 5 项：
+
+| 用例 | 要点 |
+| --- | --- |
+| `test_environment_endpoint` | `/system/environment` 返回 WebView2 / paths / network / credentials / database 全量字段 |
+| `test_environment_requires_auth` | 未带令牌 401 |
+| `test_detect_webview2_never_bluffs` | 状态不在 installed 时 version 必为空（不假装已安装） |
+| `test_snapshot_shape` | 快照键集合；测试环境 `packaged=False` |
+| `test_packaging_feature_is_partial_not_fake_ready` | `sidecar`/`wizard`=ready、`packaging`=partial |
+
+## 2. sidecar 真机验证（非 pytest）
+
+- PyInstaller 6.22.3 产出 34 MB 单文件；启动后 `/healthz` → `{"status":"ok"}`，`/api/v1/system/status` 鉴权可达，alembic 自动升级；测试数据目录用后删除。
+
+## 3. 浏览器界面自检（`.selftest/ui-phase6.cjs`，13 / 13）
+
+6 张截图 `docs/screenshots/stage6/`：向导欢迎 → 环境检查（WebView2 159.0.4402.55 真实检出）→ 配置模型 → 完成 → 设置页环境区块 → 重开向导；并断言「二次启动不再自动弹出」与无页面 JS 错误。
+
+## 4. 主自检回归（`scripts/selftest.mjs`）
+
+**77 / 77 通过**（`addInitScript` 预置 `aura.wizard.done`，向导路径由 ui-phase6 覆盖）。
+
+## 5. 安装包脚本预检（预期失败即通过）
+
+`scripts/build-installer.ps1` 在本机输出 3 条缺失项（Rust / cargo / VS C++ 工作负载）后 `exit 1`——不伪造产物即为正确行为。
+
+## 6. 未验证项（如实说明）
+
+1. **NSIS / MSI 未编译**：无 Rust/MSVC；配置与脚本就绪但安装包产物不存在。
+2. **CI yaml 未实际跑**：GitHub Actions 标准写法，未在 GitHub 执行（仓库在 Gitee）。
+3. **WebView2 缺失场景未真机模拟**：只覆盖 installed 分支的真实检测；missing 分支靠注册表逻辑与单元断言。

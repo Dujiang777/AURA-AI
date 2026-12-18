@@ -456,3 +456,26 @@ AURA-AI/
 - `backup`：SQLite 主库复制到 `backups/`（时间戳命名），不动运行库。
 - `export`：17 张业务表全量 JSON 落 `data_dir/exports/`（不含凭据库密钥）。
 - `clear`：按域清除（messages / conversations / tasks / debates / documents / memories 等），**先 dry-run 计数，confirm=true 才执行**；删除顺序子表先于父表；供应商、模型目录、系统设置与凭据库不动。
+
+## 9. 阶段六实现：打包与首次启动（sidecar / 环境检测 / 向导）
+
+### 9.1 PyInstaller sidecar
+
+- 入口 `backend/sidecar.py`：读 `AURA_HOST / AURA_PORT / AURA_AUTH_TOKEN / AURA_DATA_DIR` 环境变量（由 Tauri 壳注入，不落盘），起 uvicorn。
+- 构建：`--onefile` + `--collect-all`（uvicorn / sqlalchemy / alembic / aiosqlite）+ `--add-data`（alembic.ini / migrations）；产物 `binaries/aura-backend-x86_64-pc-windows-msvc.exe`（Tauri `externalBin` 要求带目标三元组后缀）。
+- 已真实验证：启动即 `alembic upgrade`，`GET /healthz`（免鉴权）→ `{"status":"ok"}`，其余 `/api/*` 走 Bearer 令牌。
+
+### 9.2 环境检测（`app/core/environment.py`）
+
+- `GET /api/v1/system/environment`：WebView2 Runtime（注册表 `EdgeUpdate\Clients\{F3017226-…}` 的 `pv` 值 → 安装目录 `msedgewebview2.exe` 兜底 → `unknown`，绝不假报 installed）、数据目录可写、回环监听、凭据库、数据库体检、`sys.frozen` 打包形态。
+- 全部只读；探测失败统一 `unknown` 并给出提示。
+
+### 9.3 首次启动向导（`FirstRunWizard.tsx`）
+
+- 触发：`localStorage: aura.wizard.done !== '1'` 时 App 挂载弹窗；设置页可重开。
+- 四步：欢迎（能力概览）→ 环境检查（渲染 `/environment` 体检清单）→ 配置模型（引导去模型中心）→ 完成。
+- 向导不写任何系统配置，只写完成标记。
+
+### 9.4 CI 与安装包编排
+
+- `.github/workflows/ci.yml`：pytest / tsc+build / sidecar 冒烟 三作业；安装包编译留给 `scripts/build-installer.ps1`（工具链预检 → sidecar → 前端 → `tauri build` → NSIS/MSI 产物校验）。

@@ -271,7 +271,7 @@
   - 注入防护：外部内容（网页 / 文件 / 工具返回 / MCP 描述）与讨论室转述内容打 `untrusted` 信封；`agents` 的工具白名单由网关实时强制；变更 `tool_allowlist / 权限` 的接口与工具彻底隔离。
   - 验收：FakeLLM + 假工具单测（路径穿越 / 命令注入 / 高风险无审批不执行 / 重放 409 / 注入样本不改权限与审批表）；真实自检在批准后看到工具执行与 `tool_calls` 审计。
 - **阶段五 · 任务执行中心（已交付，见文末报告）**：任务树视图、项目与知识库（导入 / 切片 / 检索）、四层记忆（项目记忆 / 用户偏好显式保存）、备份 / 导出 / 清除界面。
-- **阶段六 · 测试与打包（下一步）**：全量测试矩阵与 CI、PyInstaller sidecar、Windows 安装包（NSIS / MSI）、首次启动向导、WebView2 检测。
+- **阶段六 · 测试与打包（大部分已交付，见文末报告）**：PyInstaller sidecar 真实打包验证、WebView2 检测与首次启动向导、CI 工作流与 `build-installer.ps1` 编排脚本；NSIS / MSI 实际编译需 Rust + MSVC 环境（本机无工具链，脚本与配置已就绪并诚实预检）。
 
 ---
 
@@ -416,3 +416,40 @@
 3. **任务树为只读视图**：编辑步骤 / 拖拽重排 / 从树上发起重跑未实现。
 4. **导出为单 JSON 文件**：未做增量导出 / 选择性导出 / 导入恢复（clear 后不可恢复，界面已提示先备份）。
 5. **工作流状态图可视化（原阶段五规划中的 workflows 模块）未做**：与任务树合并交付了后者；状态图可视化仍标 planned。
+
+## 阶段六完成报告（测试与打包 · sidecar / 向导 / CI）
+
+### 已交付
+
+**PyInstaller sidecar（真实验证）**
+- `pip install pyinstaller`（6.22.3）后执行与 `scripts/build-sidecar.ps1` 等价的构建：产出 `apps/desktop/src-tauri/binaries/aura-backend-x86_64-pc-windows-msvc.exe`（34 MB 单文件，内嵌 alembic.ini + migrations）。
+- 真机启动验证：`/healthz` 返回 `{"status":"ok"}`，带令牌访问 `/api/v1/system/status` 正常，首次启动自动执行 `alembic upgrade`；测试数据目录用后即清。
+- `build-sidecar.ps1` 增加产物存在性校验与退出码检查。
+
+**WebView2 检测 + 首次启动向导**
+- 后端 `app/core/environment.py` + `GET /api/v1/system/environment`：WebView2（注册表 CLSID + 安装目录兜底，实测检出 159.0.4402.55）、数据目录可写性、回环监听、凭据库、数据库体检、打包形态（`sys.frozen`）；探测失败一律 `unknown`，不假装已安装。
+- 前端 `FirstRunWizard.tsx` 四步向导：欢迎 → 环境检查（只读体检清单）→ 配置模型引导 → 完成；`localStorage: aura.wizard.done` 记录完成，设置页「重新运行启动向导」可随时重开；「去模型中心」直达配置。
+- `FEATURE_MATRIX`：`sidecar` / `wizard` 标 `ready`；`packaging`（NSIS/MSI 编译）诚实标 **`partial`**（脚本就绪但本机无法编译）。
+
+**CI 与安装包编排**
+- `.github/workflows/ci.yml`：三作业——pytest（windows-latest / Python 3.13）、tsc + vite build、sidecar 构建 + `/healthz` 冒烟；NSIS/MSI 不进默认 CI。
+- `scripts/build-installer.ps1`：五步编排（工具链预检 → sidecar → 前端 → `tauri build` → 产物校验）；本机实测预检输出三条缺失项（Rust / cargo / C++ 工作负载）后 `exit 1`，不伪造产物。
+- 修复 PowerShell 5.1 兼容坑：`.ps1` 必须带 UTF-8 BOM（无 BOM 中文被按 ANSI 读导致解析崩溃）、双引号内 `($var ...)` 括号会误判为子表达式。
+
+### 测试结果
+
+| 项 | 结果 |
+| --- | --- |
+| 后端 `pytest` | **171 passed, 3 skipped**（新增 `test_phase6.py` 5 项：环境端点 / 鉴权 / WebView2 不造假 / 快照结构 / packaging=partial） |
+| 前端 `tsc --noEmit` | 通过 |
+| sidecar 真机验证 | `/healthz` ok + 鉴权 API ok + alembic 自动升级 |
+| 浏览器自检 `.selftest/ui-phase6.cjs` | **13 / 13**（6 张截图 `docs/screenshots/stage6/`：向导四步 + 设置页 + 重开向导；含「二次启动不再弹出」断言） |
+| 主自检 `scripts/selftest.mjs` | **77 / 77**（预置 `aura.wizard.done` 跳过向导；向导路径由 ui-phase6 覆盖） |
+| `build-installer.ps1` 预检 | 缺工具链时明确报错退出（预期行为，实测通过） |
+
+### 未解决 / 限制
+
+1. **NSIS / MSI 未实际编译**：本机无 Rust / MSVC（约数 GB 工具链）。`build-installer.ps1` + `tauri.conf.json`（nsis+msi、externalBin、图标、双语）已就绪，在具备工具链的机器一条命令可出包。
+2. **安装包内 WebView2 引导安装未做**（Tauri 默认固定版本引导可在 bundler 配置开启）；当前检测缺失时向导给出提示与官方下载指引。
+3. **CI 未实际在 GitHub 跑过**（仓库在 Gitee）：yaml 按 actions v4/v5 标准编写，Gitee Go 需另行适配。
+4. **sidecar 单文件 34 MB**：`--collect-all` 带全依赖所致；可进一步裁剪（排除测试/文档）但收益有限。
