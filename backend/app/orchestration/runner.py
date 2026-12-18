@@ -27,8 +27,10 @@ from .nodes import build_graph
 
 logger = logging.getLogger("aura.orchestration.runner")
 
-ACTIVE_STATUSES: frozenset[str] = frozenset({"queued", "analyzing", "discussing", "drafting", "paused"})
-TERMINAL_STATUSES: frozenset[str] = frozenset({"approved", "rejected", "cancelled", "failed"})
+ACTIVE_STATUSES: frozenset[str] = frozenset(
+    {"queued", "analyzing", "discussing", "drafting", "paused", "executing", "awaiting_tool_approval"}
+)
+TERMINAL_STATUSES: frozenset[str] = frozenset({"completed", "rejected", "cancelled", "failed"})
 
 
 def default_options() -> dict[str, Any]:

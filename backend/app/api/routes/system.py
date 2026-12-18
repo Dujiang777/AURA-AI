@@ -20,7 +20,7 @@ FEATURE_MATRIX: list[dict[str, str]] = [
     {"key": "models", "title": "模型中心与系统凭据库", "phase": "阶段二", "status": "ready"},
     {"key": "roundtable", "title": "AI 讨论室与多智能体编排", "phase": "阶段三", "status": "ready"},
     {"key": "debate", "title": "多模型讨论模式与供应商中心", "phase": "升级", "status": "ready"},
-    {"key": "gateway", "title": "Tool Gateway 与工具集", "phase": "阶段四", "status": "planned"},
+    {"key": "gateway", "title": "Tool Gateway 与工具集", "phase": "阶段四", "status": "ready"},
     {"key": "execution", "title": "执行中心 · 审批 · 暂停恢复", "phase": "阶段五", "status": "planned"},
     {"key": "packaging", "title": "安装包与首次启动向导", "phase": "阶段六", "status": "planned"},
 ]

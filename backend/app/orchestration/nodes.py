@@ -212,7 +212,15 @@ def _clip_text(text: Any, limit: int) -> str:
 async def _set_status(task_id: str, status: str) -> None:
     async with get_sessionmaker()() as session:
         task = await session.get(Task, task_id)
-        if task is not None and task.status not in {"approved", "rejected", "cancelled", "failed"}:
+        if task is not None and task.status not in {
+            "approved",
+            "executing",
+            "awaiting_tool_approval",
+            "completed",
+            "rejected",
+            "cancelled",
+            "failed",
+        }:
             task.status = status
             task.updated_at = now_ms()
             await session.commit()

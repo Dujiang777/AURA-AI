@@ -21,6 +21,7 @@ from ...core.config import get_settings
 from ...models.base import ModelError
 from ...models.registry import resolve_target
 from ...orchestration.events import SSE_END_STATUSES, emit_event, event_dict
+from ...orchestration.executor import start_execution
 from ...orchestration.runner import (
     ACTIVE_STATUSES,
     cancel_task,
@@ -301,6 +302,9 @@ async def decide_task(task_id: str, payload: TaskDecision) -> dict:
     await emit_event(task_id, event_type, event_payload)
     if payload.decision == "rework" and rework_opts is not None:
         start_task(task_id, revision=rework_revision, feedback=note, opts=rework_opts)
+    if payload.decision == "approve":
+        # 阶段四：方案批准后启动工具执行（经 Tool Gateway；高风险会再进工具级审批）
+        start_execution(task_id)
     return {"task": task_data, "approval": approval_data}
 
 

@@ -11,7 +11,7 @@ from ..storage.models import TaskEvent, new_id, now_ms
 
 # 事件流在这些状态后结束（之后要等用户操作或重新讨论才会产生新事件）
 SSE_END_STATUSES: frozenset[str] = frozenset(
-    {"awaiting_approval", "approved", "rejected", "cancelled", "failed"}
+    {"awaiting_approval", "awaiting_tool_approval", "completed", "rejected", "cancelled", "failed"}
 )
 
 
