@@ -20,7 +20,7 @@ export default function PlannedView({ module, onBack }: { module: ModuleInfo; on
                 className="mono rounded-full px-2.5 py-1 text-[10px] tracking-[0.06em]"
                 style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
               >
-                {module.phase} 交付 · 规划中
+                规划中 · 未实现
               </span>
             </div>
             <div className="mt-1.5 text-[12.5px] text-muted">{module.tagline}</div>
@@ -90,7 +90,8 @@ export default function PlannedView({ module, onBack }: { module: ModuleInfo; on
             返回启动台
           </button>
           <span className="text-[11.5px] leading-relaxed text-faint">
-            本模块尚未实现，将在 {module.phase} 交付；当前版本不会展示任何伪造的数据或按钮。
+            本模块尚未实现，不在已交付的阶段一～六范围内（阶段六已完成 sidecar / 启动向导 / CI / 安装包编排脚本）。
+            当前版本不会展示任何伪造的数据或按钮。
           </span>
         </div>
       </div>

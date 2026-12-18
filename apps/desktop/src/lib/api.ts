@@ -377,3 +377,14 @@ export function fetchTaskTree(taskId: string): Promise<{
 export function fetchSystemEnvironment(): Promise<import('./types').EnvironmentInfo> {
   return apiGet('/api/v1/system/environment');
 }
+
+export function patchAgentPrompt(
+  id: string,
+  body: { system_prompt?: string; reset?: boolean },
+): Promise<{ agent: import('./types').AgentInfo }> {
+  return apiPatch(`/api/v1/agents/${id}`, body);
+}
+
+export function fetchWorkspace(): Promise<import('./types').WorkspaceOverview> {
+  return apiGet('/api/v1/workspace');
+}

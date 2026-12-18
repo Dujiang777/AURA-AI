@@ -2,7 +2,7 @@
  * 项目管理（阶段五）：项目 CRUD、知识库文档导入 / 切片查看 / 关键词检索、项目记忆。
  * 文档内容按不可信数据处理；检索纯本地评分，向量索引可插拔（未启用）。
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
@@ -19,6 +19,7 @@ import {
   Search,
   StickyNote,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import {
@@ -46,6 +47,17 @@ function fmtBytes(n: number) {
   return `${(n / 1024 / 1024).toFixed(1)} MB`;
 }
 
+/** 本地文件导入：只读纯文本（TXT / Markdown / JSON / CSV 等），单篇 ≤ 40 万字符 */
+async function readTextFile(file: File): Promise<string> {
+  if (file.size > 2_000_000) throw new Error(`文件过大（${fmtBytes(file.size)}），请拆分到 2MB 以内再导入`);
+  const text = await file.text();
+  if (text.trim().length === 0) throw new Error('文件内容为空，或不是可读取的纯文本');
+  if (text.length > 400_000) throw new Error('文本超过 40 万字符上限，请拆分后再导入');
+  return text;
+}
+
+const TEXT_FILE_ACCEPT = '.txt,.md,.markdown,.json,.csv,.log,.yaml,.yml,.xml,.html,.css,.js,.ts,.tsx,.py,.java,.go,.rs,.sql,text/*';
+
 export default function ProjectsView({ onBack }: { onBack: () => void }) {
   const [projects, setProjects] = useState<ProjectInfo[]>([]);
   const [activeId, setActiveId] = useState('');
@@ -55,6 +67,9 @@ export default function ProjectsView({ onBack }: { onBack: () => void }) {
 
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState('');
+  const [createFile, setCreateFile] = useState<File | null>(null);
+  const createFileRef = useRef<HTMLInputElement>(null);
+  const importFileRef = useRef<HTMLInputElement>(null);
   const [newGoal, setNewGoal] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -124,9 +139,17 @@ export default function ProjectsView({ onBack }: { onBack: () => void }) {
     setError('');
     try {
       const res = await createProject({ name: newName.trim(), goal: newGoal.trim() });
-      setNotice(`项目「${res.project.name}」已创建`);
+      let msg = `项目「${res.project.name}」已创建`;
+      if (createFile) {
+        const text = await readTextFile(createFile);
+        const title = createFile.name.replace(/\.[^.]+$/, '') || createFile.name;
+        const dRes = await importDocument(res.project.id, { title, content: text });
+        msg += `，文档已导入并切为 ${dRes.document.chunk_count ?? 0} 片`;
+      }
+      setNotice(msg);
       setNewName('');
       setNewGoal('');
+      setCreateFile(null);
       setCreating(false);
       await loadProjects();
       setActiveId(res.project.id);
@@ -331,11 +354,25 @@ export default function ProjectsView({ onBack }: { onBack: () => void }) {
                   value={newGoal}
                   onChange={(e) => setNewGoal(e.target.value)}
                 />
+                <input
+                  ref={createFileRef}
+                  type="file"
+                  accept={TEXT_FILE_ACCEPT}
+                  className="hidden"
+                  onChange={(e) => setCreateFile(e.target.files?.[0] ?? null)}
+                />
+                <button
+                  type="button"
+                  className="ghost-btn mb-2 h-8 w-full justify-center text-[11px]"
+                  onClick={() => createFileRef.current?.click()}
+                >
+                  <FilePlus2 size={12} /> {createFile ? `已选：${createFile.name}` : '附带导入一个本地文档（可选）'}
+                </button>
                 <div className="flex gap-2">
                   <button type="button" className="accent-btn" disabled={busy || !newName.trim()} onClick={() => void onCreate()}>
-                    创建
+                    创建{createFile ? '并导入' : ''}
                   </button>
-                  <button type="button" className="ghost-btn" onClick={() => setCreating(false)}>取消</button>
+                  <button type="button" className="ghost-btn" onClick={() => { setCreating(false); setCreateFile(null); }}>取消</button>
                 </div>
               </div>
             )}
@@ -408,14 +445,40 @@ export default function ProjectsView({ onBack }: { onBack: () => void }) {
                   {importOpen && (
                     <div className="mt-3 rounded-xl border border-line p-3">
                       <input
+                        ref={importFileRef}
+                        type="file"
+                        accept={TEXT_FILE_ACCEPT}
+                        className="hidden"
+                        onChange={async (e) => {
+                          const f = e.target.files?.[0];
+                          e.target.value = '';
+                          if (!f) return;
+                          try {
+                            const text = await readTextFile(f);
+                            setDocTitle(f.name.replace(/\.[^.]+$/, '') || f.name);
+                            setDocContent(text);
+                            setError('');
+                          } catch (err) {
+                            setError(err instanceof Error ? err.message : '读取文件失败');
+                          }
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="ghost-btn mb-2 h-8 w-full justify-center text-[11px]"
+                        onClick={() => importFileRef.current?.click()}
+                      >
+                        <Upload size={12} /> 从本地文件选择（TXT / Markdown / 代码等纯文本）
+                      </button>
+                      <input
                         className="mb-2 w-full rounded-xl border border-line bg-transparent px-2.5 py-1.5 text-[12px] text-ink"
-                        placeholder="文档标题"
+                        placeholder="文档标题（选择文件后自动填入，可改）"
                         value={docTitle}
                         onChange={(e) => setDocTitle(e.target.value)}
                       />
                       <textarea
                         className="mb-2 h-32 w-full resize-y rounded-xl border border-line bg-transparent px-2.5 py-1.5 text-[11.5px] leading-relaxed text-ink"
-                        placeholder="粘贴文本内容（TXT / Markdown 等纯文本；单篇 ≤ 40 万字符）"
+                        placeholder="粘贴文本内容，或点上方按钮选择本地文件（单篇 ≤ 40 万字符）"
                         value={docContent}
                         onChange={(e) => setDocContent(e.target.value)}
                       />

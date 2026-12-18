@@ -18,6 +18,7 @@ import ProjectsView from './views/ProjectsView';
 import RecentView from './views/RecentView';
 import SettingsView from './views/SettingsView';
 import ToolsView from './views/ToolsView';
+import WorkspaceView from './views/WorkspaceView';
 
 type Theme = 'dark' | 'light';
 const THEME_KEY = 'aura.theme';
@@ -389,6 +390,8 @@ export default function App() {
     );
   } else if (view === 'tools') {
     content = <ToolsView onBack={() => setView('recent')} />;
+  } else if (view === 'workspace') {
+    content = <WorkspaceView onBack={() => setView('recent')} />;
   } else if (view === 'projects') {
     content = <ProjectsView onBack={() => setView('recent')} />;
   } else if (view === 'knowledge') {

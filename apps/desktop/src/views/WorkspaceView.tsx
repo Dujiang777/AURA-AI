@@ -1,0 +1,192 @@
+/**
+ * 工作空间（阶段六补交付）：授权目录树、写入前备份、文件工具审计。
+ * 全部只读展示；写操作仍走 Tool Gateway（工具中心 / 方案执行），本页不直接改文件。
+ */
+import { useCallback, useEffect, useState } from 'react';
+import { ArrowLeft, Clock, FileText, FolderOpen, HardDrive, Layers, RefreshCw, ShieldCheck, TriangleAlert } from 'lucide-react';
+import { fetchWorkspace } from '../lib/api';
+import type { WorkspaceOverview } from '../lib/types';
+
+function fmtBytes(n: number) {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / 1024 / 1024).toFixed(1)} MB`;
+}
+
+function fmtClock(ts: number) {
+  if (!ts) return '—';
+  const d = new Date(ts);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+const STATUS_TONE: Record<string, string> = {
+  done: 'var(--ok)',
+  failed: 'var(--danger, #f87171)',
+  denied: 'var(--danger, #f87171)',
+  pending: 'var(--faint)',
+  running: 'var(--accent)',
+  cancelled: 'var(--faint)',
+};
+
+export default function WorkspaceView({ onBack }: { onBack: () => void }) {
+  const [data, setData] = useState<WorkspaceOverview | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      setData(await fetchWorkspace());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '读取工作空间失败');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  return (
+    <div className="mx-auto w-full max-w-[1040px] px-7 pb-14 pt-3">
+      <div className="fade-up glass rounded-[28px] p-7">
+        <div className="flex flex-wrap items-start gap-4">
+          <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
+            <Layers size={22} strokeWidth={1.9} />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-[24px] font-semibold tracking-tight text-ink">工作空间</h1>
+              <span className="mono rounded-full px-2.5 py-1 text-[10px] tracking-[0.06em]" style={{ background: 'var(--ok-soft)', color: 'var(--ok)' }}>
+                阶段六 交付 · 只读视图
+              </span>
+              <button type="button" className="ghost-btn ml-auto h-8" onClick={() => void load()} disabled={loading}>
+                <RefreshCw size={13} className={loading ? 'animate-spin' : ''} /> 刷新
+              </button>
+              <button type="button" className="ghost-btn h-8" onClick={onBack}>
+                <ArrowLeft size={13} /> 返回启动台
+              </button>
+            </div>
+            <div className="mt-1.5 text-[12.5px] text-muted">授权目录 · 文件安全边界 · 写入前备份 · 操作审计</div>
+            <p className="mt-3 max-w-[680px] text-[12.5px] leading-relaxed text-muted">
+              所有文件工具只能在授权目录内工作：路径穿越 / 盘符 / UNC / 符号链接越权会被后端直接拒绝；写入前自动备份，每次调用写入 tool_calls 审计。本页只展示，不直接修改文件。
+            </p>
+          </div>
+        </div>
+
+        {error && (
+          <div className="mt-5 flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-3 text-[12.5px] text-red-300">
+            <TriangleAlert size={14} /> {error}
+          </div>
+        )}
+
+        {data && (
+          <>
+            {/* 根目录 */}
+            <div className="mt-6 grid gap-2.5 sm:grid-cols-3">
+              <div className="rounded-xl border border-line bg-panel px-3.5 py-3">
+                <div className="flex items-center gap-2 text-[11px] text-faint">
+                  <HardDrive size={12} /> 授权根目录
+                </div>
+                <div className="mono mt-1.5 break-all text-[11.5px] text-ink">{data.root}</div>
+              </div>
+              <div className="rounded-xl border border-line bg-panel px-3.5 py-3">
+                <div className="flex items-center gap-2 text-[11px] text-faint">
+                  <FolderOpen size={12} /> 目录条目
+                </div>
+                <div className="mt-1.5 text-[13px] text-ink">
+                  {data.entry_count} 项{data.truncated ? '（已截断，仅显示前 200）' : ''} · {data.writable ? '可写' : '只读'}
+                </div>
+              </div>
+              <div className="rounded-xl border border-line bg-panel px-3.5 py-3">
+                <div className="flex items-center gap-2 text-[11px] text-faint">
+                  <ShieldCheck size={12} /> 安全边界
+                </div>
+                <div className="mt-1.5 text-[11.5px] leading-relaxed text-ink">符号链接跳过 · 深度 ≤ 2 · 网关强制校验</div>
+              </div>
+            </div>
+
+            {/* 目录树 */}
+            <div className="mt-6 border-t border-line pt-5">
+              <div className="mono mb-3 text-[9.5px] tracking-[0.22em] text-faint">目录树</div>
+              {data.entries.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-[12px] text-muted">
+                  目录为空。方案执行器写入文件后会出现在这里。
+                </div>
+              ) : (
+                <div className="rounded-xl border border-line bg-panel">
+                  {data.entries.map((e) => (
+                    <div
+                      key={e.path}
+                      className="flex items-center gap-2 border-b border-line px-3.5 py-2 text-[12px] last:border-b-0"
+                      style={{ paddingLeft: 12 + (e.depth - 1) * 18 }}
+                    >
+                      {e.type === 'dir' ? (
+                        <FolderOpen size={13} className="shrink-0 text-faint" />
+                      ) : (
+                        <FileText size={13} className="shrink-0 text-faint" />
+                      )}
+                      <span className="truncate text-ink">{e.name}</span>
+                      <span className="mono ml-auto shrink-0 text-[10px] text-faint">{e.type === 'file' ? fmtBytes(e.size_bytes) : '目录'}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* 备份 */}
+            <div className="mt-6 border-t border-line pt-5">
+              <div className="mono mb-3 text-[9.5px] tracking-[0.22em] text-faint">写入前备份（backups/）</div>
+              {data.backups.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-line px-4 py-5 text-center text-[12px] text-muted">
+                  暂无备份。文件工具覆盖已有文件前会自动留一份 .bak。
+                </div>
+              ) : (
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {data.backups.map((b) => (
+                    <div key={b.name} className="flex items-center gap-2 rounded-xl border border-line bg-panel px-3.5 py-2.5">
+                      <Clock size={12} className="shrink-0 text-faint" />
+                      <span className="mono truncate text-[11px] text-ink">{b.name}</span>
+                      <span className="ml-auto shrink-0 text-[10px] text-faint">
+                        {fmtBytes(b.size_bytes)} · {fmtClock(b.mtime)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* 文件工具审计 */}
+            <div className="mt-6 border-t border-line pt-5">
+              <div className="mono mb-3 text-[9.5px] tracking-[0.22em] text-faint">文件工具审计（最近 50 条）</div>
+              {data.file_tool_calls.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-line px-4 py-5 text-center text-[12px] text-muted">
+                  暂无文件工具调用记录。执行方案或在工具中心手动执行后会出现在这里。
+                </div>
+              ) : (
+                <div className="rounded-xl border border-line bg-panel">
+                  {data.file_tool_calls.map((t) => (
+                    <div key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-3.5 py-2.5 text-[12px] last:border-b-0">
+                      <span className="mono text-[11px] text-ink">{t.tool_name}</span>
+                      <span className="mono text-[10px]" style={{ color: STATUS_TONE[t.status] ?? 'var(--faint)' }}>
+                        {t.status}
+                      </span>
+                      <span className="mono text-[10px] text-faint">{t.risk_level}</span>
+                      <span className="mono text-[10px] text-faint">{t.duration_ms}ms</span>
+                      {t.error && <span className="truncate text-[10.5px] text-red-400">{t.error}</span>}
+                      <span className="mono ml-auto text-[10px] text-faint">{fmtClock(t.created_at)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </>
+        )}
+
+        {loading && !data && <div className="mt-6 text-[12.5px] text-muted">读取中…</div>}
+      </div>
+    </div>
+  );
+}

@@ -98,7 +98,7 @@ export const PHASES: PhaseInfo[] = [
     desc: '任务树视图、项目与知识库、四层记忆、数据备份 / 导出 / 清除。',
     status: 'done',
   },
-  { code: '06', name: '阶段六', title: '测试与打包', desc: 'sidecar 打包与启动向导已交付；NSIS / MSI 编译需 Rust + MSVC 环境执行 build-installer.ps1。', status: 'planned' },
+  { code: '06', name: '阶段六', title: '测试与打包', desc: 'sidecar、启动向导、CI 与安装包编排已交付；NSIS / MSI 编译需 Rust + MSVC 环境。', status: 'done' },
   {
     code: 'U1',
     name: '升级',
@@ -119,14 +119,6 @@ export interface ModuleInfo {
 
 /** 尚未实现的模块：如实描述规划内容，不伪装成可用功能 */
 export const MODULES: Partial<Record<ViewKey, ModuleInfo>> = {
-  workspace: {
-    title: '工作空间',
-    phase: '阶段四',
-    tagline: '授权目录 · 文件安全边界',
-    intro: '管理被 AURA 授权访问的本地目录。所有文件工具只能在这些目录内工作，路径穿越与符号链接越权会被后端直接拒绝。',
-    capabilities: ['授权 / 撤销工作目录', '目录树与文件预览', '写入前备份与覆盖确认', '文件操作审计记录'],
-    icon: Layers,
-  },
   workflows: {
     title: '工作流',
     phase: '规划中',
@@ -152,9 +144,11 @@ export const MODULES: Partial<Record<ViewKey, ModuleInfo>> = {
   },
   mcp: {
     title: 'MCP 管理',
-    phase: '阶段四',
+    phase: '规划中',
     tagline: 'MCP Server · 工具与资源',
-    intro: '接入 Model Context Protocol 服务：配置连接方式、启停、查看工具与资源列表，并逐项设置工具权限。',
+    intro:
+      '接入 Model Context Protocol 服务仍在规划中，不属于已交付的阶段一～六范围。当前 Tool Gateway 对 mcp 权限一律拒绝，不伪装成可用能力；' +
+      '落地后再提供：配置连接方式、启停、工具与资源列表，并逐项设置工具权限。',
     capabilities: ['添加 / 删除 MCP Server', 'stdio 与 HTTP 连接配置', '工具与资源列表查看', '连接错误隔离与权限设置'],
     icon: Plug,
   },

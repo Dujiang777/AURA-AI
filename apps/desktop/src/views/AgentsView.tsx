@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, Bot, RefreshCw, ShieldCheck, TriangleAlert } from 'lucide-react';
-import { ApiError, apiGet } from '../lib/api';
+import { ArrowLeft, Bot, Check, Pencil, RefreshCw, RotateCcw, ShieldCheck, TriangleAlert, X } from 'lucide-react';
+import { ApiError, apiGet, patchAgentPrompt } from '../lib/api';
 import { AGENT_SHORT } from '../lib/nav';
 import type { AgentInfo } from '../lib/types';
 
@@ -12,6 +12,88 @@ const SEAT_KEYS = ['researcher', 'planner', 'analyst', 'reviewer'];
 
 function shortOf(a: AgentInfo): string {
   return AGENT_SHORT[a.key] ?? a.name;
+}
+
+/** 席位系统提示词：平时只读且不可选中（防旁人复制），点「编辑」才进入可改态 */
+function PromptEditor({ agent, onSaved }: { agent: AgentInfo; onSaved: (a: AgentInfo) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(agent.system_prompt);
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState('');
+
+  const save = async (reset: boolean) => {
+    setSaving(true);
+    setErr('');
+    try {
+      const res = await patchAgentPrompt(agent.id, reset ? { reset: true } : { system_prompt: draft });
+      onSaved(res.agent);
+      setEditing(false);
+    } catch (e) {
+      setErr(e instanceof ApiError ? e.message : '保存失败');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <details className="mt-3 border-t border-line pt-2.5">
+      <summary className="mono flex cursor-pointer items-center gap-2 text-[10px] tracking-[0.08em] text-faint">
+        系统提示词
+        <span className="chip mono-chip h-5 px-1.5 text-[8.5px]">后台可改</span>
+      </summary>
+      {editing ? (
+        <div className="mt-2">
+          <textarea
+            className="field min-h-[140px] w-full resize-y text-[11.5px] leading-relaxed"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            maxLength={8000}
+            aria-label={`编辑 ${agent.name} 系统提示词`}
+          />
+          {err && <div className="mt-1.5 text-[11px] text-red-400">{err}</div>}
+          <div className="mt-2 flex items-center gap-2">
+            <button type="button" className="primary-btn h-7 px-2.5 text-[11px] disabled:opacity-50" disabled={saving || draft.trim().length < 10} onClick={() => void save(false)}>
+              <Check size={12} /> 保存
+            </button>
+            <button type="button" className="ghost-btn h-7 px-2.5 text-[11px] disabled:opacity-50" disabled={saving} onClick={() => void save(true)}>
+              <RotateCcw size={12} /> 恢复默认
+            </button>
+            <button
+              type="button"
+              className="ghost-btn h-7 px-2.5 text-[11px]"
+              disabled={saving}
+              onClick={() => {
+                setDraft(agent.system_prompt);
+                setEditing(false);
+                setErr('');
+              }}
+            >
+              <X size={12} /> 取消
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="mt-2">
+          <pre className="select-none whitespace-pre-wrap break-words rounded-xl border border-line bg-panel px-3 py-2.5 text-[11.5px] leading-relaxed text-muted">
+            {agent.system_prompt}
+          </pre>
+          <div className="mt-1.5 flex items-center gap-2">
+            <button
+              type="button"
+              className="ghost-btn h-7 px-2.5 text-[11px]"
+              onClick={() => {
+                setDraft(agent.system_prompt);
+                setEditing(true);
+              }}
+            >
+              <Pencil size={12} /> 编辑提示词
+            </button>
+            <span className="text-[10px] text-faint">提示词默认不可选中，防止旁人复制；修改立即对讨论室生效</span>
+          </div>
+        </div>
+      )}
+    </details>
+  );
 }
 
 export default function AgentsView({ onBack }: Props) {
@@ -153,12 +235,10 @@ export default function AgentsView({ onBack }: Props) {
                     </div>
                   )}
 
-                  <details className="mt-3 border-t border-line pt-2.5">
-                    <summary className="mono cursor-pointer text-[10px] tracking-[0.08em] text-faint">系统提示词</summary>
-                    <pre className="mt-2 whitespace-pre-wrap break-words rounded-xl border border-line bg-panel px-3 py-2.5 text-[11.5px] leading-relaxed text-muted">
-                      {a.system_prompt}
-                    </pre>
-                  </details>
+                  <PromptEditor
+                    agent={a}
+                    onSaved={(next) => setAgents((list) => list.map((x) => (x.id === next.id ? next : x)))}
+                  />
                 </article>
               );
             })}

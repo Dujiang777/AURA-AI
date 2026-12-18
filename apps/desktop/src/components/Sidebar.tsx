@@ -95,7 +95,7 @@ export default function Sidebar({ view, collapsed, online, loading, creating, ve
               className={`pulse-dot h-1.5 w-1.5 shrink-0 rounded-full ${online ? 'bg-ok text-ok' : loading ? 'bg-warn text-warn' : 'bg-danger text-danger'}`}
             />
             <span className="text-[11.5px] text-muted">{loading ? '正在连接本地服务…' : online ? '本地服务在线' : '本地服务离线'}</span>
-            <span className="mono ml-auto text-[9.5px] text-faint">v{version || '0.6.0'}</span>
+            <span className="mono ml-auto text-[9.5px] text-faint">v{version || '0.6.1'}</span>
           </div>
         )}
         <button

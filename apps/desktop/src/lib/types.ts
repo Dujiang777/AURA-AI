@@ -908,3 +908,31 @@ export interface EnvironmentInfo {
   credentials: { backend: string; available: boolean; service: string };
   database: Record<string, number | string | boolean | null>;
 }
+
+export interface WorkspaceEntry {
+  name: string;
+  path: string;
+  type: 'dir' | 'file';
+  size_bytes: number;
+  depth: number;
+}
+
+export interface WorkspaceOverview {
+  root: string;
+  exists: boolean;
+  writable: boolean;
+  entry_count: number;
+  truncated: boolean;
+  entries: WorkspaceEntry[];
+  backups: { name: string; size_bytes: number; mtime: number }[];
+  file_tool_calls: {
+    id: string;
+    tool_name: string;
+    status: string;
+    risk_level: string;
+    duration_ms: number;
+    error: string;
+    created_at: number;
+  }[];
+  note: string;
+}
