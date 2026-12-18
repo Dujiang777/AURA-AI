@@ -83,12 +83,13 @@ def test_status_reports_database_health(client, auth_headers):
     # 安全配置如实回传
     assert body["security"]["bind"] == "127.0.0.1"
     assert "*" not in body["security"]["cors_origins"]
-    # 只有已交付模块是 ready，其余必须诚实标为 planned
+    # 只有已交付模块是 ready，其余必须诚实标为 planned / partial（不允许伪装成已完成）
     statuses = {f["key"]: f["status"] for f in body["features"]}
-    ready = {"skeleton", "chat", "models", "roundtable", "debate", "gateway", "execution", "knowledge", "memory", "data_admin"}
+    ready = {"skeleton", "chat", "models", "roundtable", "debate", "gateway", "execution", "knowledge", "memory", "data_admin", "sidecar", "wizard"}
     for key in ready:
         assert statuses[key] == "ready"
-    assert all(v == "planned" for k, v in statuses.items() if k not in ready)
+    assert all(v in ("planned", "partial") for k, v in statuses.items() if k not in ready)
+    assert statuses.get("packaging") == "partial"
     assert body["debate"]["max_rounds"] == 3 and body["debate"]["max_participants"] == 5
     assert body["discussion"]["max_rounds"] == 3
     assert body["discussion"]["default_rounds"] == 2

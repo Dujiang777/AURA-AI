@@ -149,6 +149,14 @@ async function main() {
   });
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
   await context.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});
+  // 自检不走首次启动向导：预置完成标记（向导本身由 .selftest/ui-phase6.cjs 覆盖）
+  await context.addInitScript(() => {
+    try {
+      window.localStorage.setItem('aura.wizard.done', '1');
+    } catch {
+      /* ignore */
+    }
+  });
   const page = await context.newPage();
 
   const consoleErrors = [];
