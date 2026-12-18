@@ -270,8 +270,8 @@
   - 审批单生命周期：`pending → approved / rejected / expired`、15 分钟过期、一次性消费（重放 409）、执行前 TOCTOU 重校验；把阶段三的任务级审批门（`plan.approve`）扩展为「方案批准 → 逐步执行 → 高风险工具调用单独挂起审批」。
   - 注入防护：外部内容（网页 / 文件 / 工具返回 / MCP 描述）与讨论室转述内容打 `untrusted` 信封；`agents` 的工具白名单由网关实时强制；变更 `tool_allowlist / 权限` 的接口与工具彻底隔离。
   - 验收：FakeLLM + 假工具单测（路径穿越 / 命令注入 / 高风险无审批不执行 / 重放 409 / 注入样本不改权限与审批表）；真实自检在批准后看到工具执行与 `tool_calls` 审计。
-- **阶段五 · 任务执行中心**：任务计划与任务树视图、执行进度实时事件、项目与知识库（导入 / 切分 / 检索）、四层记忆（项目记忆 / 用户偏好显式保存）、备份 / 导出 / 清除界面。
-- **阶段六 · 测试与打包**：全量测试矩阵与 CI、PyInstaller sidecar、Windows 安装包（NSIS / MSI）、首次启动向导、WebView2 检测。
+- **阶段五 · 任务执行中心（已交付，见文末报告）**：任务树视图、项目与知识库（导入 / 切片 / 检索）、四层记忆（项目记忆 / 用户偏好显式保存）、备份 / 导出 / 清除界面。
+- **阶段六 · 测试与打包（下一步）**：全量测试矩阵与 CI、PyInstaller sidecar、Windows 安装包（NSIS / MSI）、首次启动向导、WebView2 检测。
 
 ---
 
@@ -375,3 +375,44 @@
 2. **执行器依赖模型翻译工具调用**：模型给不出合法 JSON 时该步骤记「无需工具调用」并跳过自动执行，不会盲执行猜测参数。
 3. **暂停在阶段切换点生效**；执行取消为协作式（当前单次工具调用返回后停止）。
 4. **任务 / 执行状态不跨进程续跑**：后端重启时 `executing` / `awaiting_tool_approval` 标为 `failed`（与既有任务运行器一致）。
+
+## 阶段五完成报告（任务执行中心 · 项目 / 知识库 / 记忆 / 数据管理）
+
+### 已交付
+
+**后端 · 项目与知识库（`backend/app/projects/`）**
+- `service.py`：文档导入（标题 + 纯文本，单篇 ≤ 40 万字符，超长直接拒绝）、确定性切片（段落聚合 + 超长段定长切分，700 字 / 片、重叠 120 字）、关键词检索（英文单词 + 中文 bigram，TF 评分 + 标题加权，返回命中片段）；`embedding_ref` 留空，向量索引可插拔。文档内容按不可信数据处理，不拼进系统提示词。
+- API `/api/v1/projects`：项目 CRUD（`GET / POST / GET{id} / PATCH{id} / DELETE{id}`，删除时显式清理文档与切片）、文档导入 / 列表 / 详情（含切片）/ 删除、`GET {id}/search?q=` 检索。复用既有 `projects / documents / document_chunks` 表，零迁移。
+
+**后端 · 四层记忆（`backend/app/memory/`）**
+- `service.py`：`memories` 表 CRUD；四层 = 会话上下文（消息表，自动）/ 任务状态（检查点，自动）/ 项目记忆（`scope=project`，显式）/ 用户长期偏好（`scope=user`，**只能** source=user 主动保存）；Agent 提议（source=agent）只能落 project / conversation / task 作用域，且必须经 `POST /memories/{id}/confirm` 用户确认才转正。
+- API `/api/v1/memories`：list（按 scope / scope_id / kind 过滤）/ create / confirm / patch（内容 / kind / 置顶）/ delete。
+
+**后端 · 任务树 + 数据管理**
+- `GET /api/v1/tasks/{id}/tree`：方案步骤（id / 标题 / 详情 / 风险 / `depends_on` / `tools`）+ 执行状态 + 逐步工具调用审计，按依赖组织为树；含未归属步骤的散工具调用与进度计数。
+- API `/api/v1/data`：`overview`（各域行数 / 库大小 / 备份列表 / 可清除域）、`backup`（SQLite 主库复制到 backups 目录，带时间戳）、`export`（全量 JSON 落 `data_dir/exports`，含 17 张业务表）、`clear`（按域清除，**先 dry-run 计数再确认**，子表先于父表删除；供应商 / 模型配置 / 系统设置 / 凭据库不动）。
+- `FEATURE_MATRIX` 更新：`execution / knowledge / memory / data_admin` 标 `ready`。
+
+**前端**
+- `ProjectsView.tsx`（新）：项目列表 / 新建 / 归档 / 删除、文档导入（粘贴文本 → 自动切片）、切片展开查看、项目内关键词检索（结果带片段与评分）、项目记忆显式保存（kind 四类 + Agent 提议一键确认 + 置顶 / 删除）。
+- `KnowledgeView.tsx`（新）：数据总览（对话 / 任务 / 文档 / 讨论计数、库大小、备份 chips）、用户长期偏好显式保存（第 4 层记忆，明示「不会自动吸收聊天内容」）、备份 / 导出 JSON / 按域清除（选域 → dry-run 统计 → 二次确认才删）。
+- `HistoryView.tsx`（新）：任务列表（状态点 / 时间）+ 任务树视图（按依赖拓扑展开、步骤状态色点、依赖 / 工具 chips、嵌套工具调用带耗时与错误、汇总计数）。
+- `SettingsView.tsx`：徽标更新、COMING NEXT 收敛为真实未实现项；`App.tsx` 接三个新视图；`nav.ts` 阶段五标 done、移除已实现模块的「规划中」卡片。
+
+### 测试结果
+
+| 项 | 结果 |
+| --- | --- |
+| 后端 `pytest` | **166 passed, 3 skipped**（新增 `test_phase5.py` 11 项：切片 / 分词 / 项目 CRUD / 导入检索 / 记忆守卫 / 数据管理；并修复 2 处存量断言与接口字段脱节） |
+| 前端 `tsc --noEmit` | 通过（strict） |
+| 前端 `vite build` | 通过（1.28s；JS 493.63 kB / gzip 139.32 kB，CSS 38.75 kB） |
+| 浏览器自检 `.selftest/ui-phase5.cjs` | **12 项断言全过**（12 张截图 `docs/screenshots/stage5/`：项目创建 / 文档切 3 片 / 切片展开 / 检索命中 / 项目记忆 / 数据总览 / 用户偏好 / 备份成功 / 清除 dry-run / 任务树 / 设置页） |
+| 主自检 `scripts/selftest.mjs`（真实 DeepSeek） | **77 / 77 通过**（阶段进度断言随交付更新为 6 / 7） |
+
+### 未解决 / 限制
+
+1. **检索为纯关键词评分**：无向量嵌入（本地优先、不引入外部嵌入模型）；中文靠 bigram，长文档召回弱于语义检索。`embedding_ref` 字段已留好，向量索引可后续插拔。
+2. **文档导入仅支持粘贴纯文本**：PDF / DOCX 解析未做（界面如实标注 TXT / Markdown 纯文本）。
+3. **任务树为只读视图**：编辑步骤 / 拖拽重排 / 从树上发起重跑未实现。
+4. **导出为单 JSON 文件**：未做增量导出 / 选择性导出 / 导入恢复（clear 后不可恢复，界面已提示先备份）。
+5. **工作流状态图可视化（原阶段五规划中的 workflows 模块）未做**：与任务树合并交付了后者；状态图可视化仍标 planned。

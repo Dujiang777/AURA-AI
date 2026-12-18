@@ -303,8 +303,8 @@ class Tool(Protocol):
 | --- | --- | --- |
 | 会话上下文 | 当前对话 | 自动（消息表，阶段二已实现） |
 | 任务状态 | 当前任务 | 自动（LangGraph 检查点 `checkpoints.sqlite` + `tasks` / `task_events`，阶段三已实现） |
-| 项目记忆 | 项目存在期间 | 显式：Agent 提议 → 用户确认，或用户手动保存（阶段五） |
-| 用户长期偏好 | 永久 | **只能**由用户主动保存；不自动写入聊天内容（阶段五） |
+| 项目记忆 | 项目存在期间 | 显式：Agent 提议 → 用户确认，或用户手动保存（阶段五已实现，`app/memory/` + `/api/v1/memories`） |
+| 用户长期偏好 | 永久 | **只能**由用户主动保存；不自动写入聊天内容（阶段五已实现，`scope=user` 仅接受 `source=user`） |
 
 ## 7A. 升级 v0.4.0 实现：双模式、多模型讨论引擎与供应商管理中心
 
@@ -429,3 +429,30 @@ AURA-AI/
 3. 回归测试 `tests/test_db.py::test_init_database_keeps_wal_and_avoids_readonly_under_concurrency`：初始化后断言 `-wal` 文件存在，并 12 个会话并发写入全部成功。
 
 **结论**：在 Windows + WAL 的桌面场景里，「连接建立时切 WAL」不是安全的做法；应「启动时切一次 + 保持至少一条连接常开」。
+
+## 8. 阶段五实现：任务执行中心（任务树 / 项目知识库 / 记忆 / 数据管理）
+
+### 8.1 任务树
+
+- `GET /api/v1/tasks/{id}/tree`：把 `task.plan.steps`（id / title / detail / risk / `depends_on` / `tools`）与 `task.result.execution.steps`（status / note）合并，附 `tool_calls` 表按 `step_id` 分组的调用审计；返回树节点 + 散落调用 + 进度计数。
+- 前端 `HistoryView` 按 `depends_on` 构建父子关系后拓扑展开；步骤状态与工具调用只读展示，不提供编辑。
+
+### 8.2 项目与知识库（`app/projects/service.py`）
+
+- 导入：标题 + 纯文本（≤ 40 万字符），写 `documents`（sha256 / size）并切片写 `document_chunks`。
+- 切片：段落聚合（`\n{2,}` 切段）+ 超长段定长切分（700 字 / 片、重叠 120 字），确定性、幂等。
+- 检索：英文单词 + 中文 bigram 分词，TF 评分 + 标题命中加权，返回命中片段；不落向量（`embedding_ref` 留空，向量索引可插拔）。
+- 信任边界：文档内容视为不可信数据，只用于检索展示与引用片段，不拼进系统提示词、不参与权限决策。
+
+### 8.3 记忆（`app/memory/service.py`）
+
+- 表 `memories(scope, scope_id, kind, content, source, pinned)`；scope ∈ conversation / task / project / user，kind ∈ fact / preference / decision / context。
+- 写入守卫：`scope=user` 只接受 `source=user`（用户长期偏好不被任何自动路径写入）；`source=agent` 的提议须 `POST /memories/{id}/confirm` 由用户确认后才转正（source → user）。
+- 会话上下文与任务状态仍分别由消息表与 LangGraph 检查点自动维护，不经本模块。
+
+### 8.4 数据管理（`/api/v1/data`）
+
+- `overview`：各业务表行数、库文件大小、备份列表、可清除域。
+- `backup`：SQLite 主库复制到 `backups/`（时间戳命名），不动运行库。
+- `export`：17 张业务表全量 JSON 落 `data_dir/exports/`（不含凭据库密钥）。
+- `clear`：按域清除（messages / conversations / tasks / debates / documents / memories 等），**先 dry-run 计数，confirm=true 才执行**；删除顺序子表先于父表；供应商、模型目录、系统设置与凭据库不动。

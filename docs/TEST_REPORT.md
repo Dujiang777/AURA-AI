@@ -193,3 +193,44 @@
 
 - v0.4.0 升级的后端（多模型讨论引擎、供应商管理中心、状态无关的协作模式）通过 **132 项 pytest**；真实 DeepSeek 双模型讨论端到端成功且非降级（23,295 tokens / ¥0.117528 / 8 条意见 / 2 份修改 / 完整结论 / 198 条 SSE 事件）；协作模式在 0.4.0 代码上 **77 / 77 真实浏览器自检通过**；讨论室与模型中心界面 16 张真实截图无 console 错误。
 - 未完成的两项（安装包编译、跨厂商真实讨论）均为环境 / 凭据限制，已在 README、ROADMAP、用户手册与本报告中如实标注，不宣称已完成。
+
+---
+
+# 阶段五测试报告（v0.5.0 · 任务执行中心）
+
+## 1. 后端 pytest
+
+**结果：166 passed, 3 skipped**（约 60s）。新增 `tests/test_phase5.py` 11 项：
+
+| 组 | 用例 | 要点 |
+| --- | --- | --- |
+| 切片 / 分词 | `test_chunk_text_paragraphs_and_overlap`、`test_tokens_english_and_cjk_bigrams` | 段落切分、超长段重叠切分、中文 bigram、空输入 |
+| 项目 | `test_project_crud_and_counts`、`test_project_validation` | CRUD、归档过滤、计数、404 / 422 |
+| 知识库 | `test_document_import_chunks_and_search`、`test_document_import_limits` | 导入切 3 片、切片顺序、英文 / 中文检索、无命中、删除级联、超长拒绝 |
+| 记忆 | `test_memory_crud_and_user_scope_guard`、`test_memory_validation` | 用户偏好拒绝 agent 写入（400）、Agent 提议 → confirm 转正、过滤、置顶、非法枚举 |
+| 任务树 | `test_task_tree_endpoint` | 鉴权 + 404 |
+| 数据管理 | `test_data_overview_backup_export_clear`、`test_clear_documents_removes_chunks` | 备份落盘、导出计数、dry-run 不删、确认后删除、未知域 400、切片级联清理 |
+
+**同时修复 2 处存量断言脱节**（HEAD 上即失败）：`test_tools.py` / `test_tool_gateway_flow.py` 断言 `permissions[].permission`，实际接口字段为 `key`（前端 ToolsView 也读 `key`）；`test_db.py` ready 集合随 FEATURE_MATRIX 新增项对齐。
+
+## 2. 前端
+
+- `tsc --noEmit`：通过（strict、noUnusedLocals）。
+- `vite build`：通过（1.28s，2254 modules；JS 493.63 kB / gzip 139.32 kB，CSS 38.75 kB / gzip 8.52 kB）。
+
+## 3. 浏览器界面自检（`.selftest/ui-phase5.cjs`，12 / 12）
+
+真实后端 + Playwright/Chrome，截图 `docs/screenshots/stage5/`（12 张）：
+
+1. 项目管理空态 → 2. 项目创建 → 3. 文档导入（自动切 3 片）→ 4. 切片展开 → 5. 关键词检索命中 → 6. 项目记忆保存 → 7. 数据总览 → 8. 用户偏好保存 → 9. 备份成功 → 10. 清除 dry-run（统计后可取消）→ 11. 任务树渲染（依赖拓扑展开）→ 12. 设置页徽标更新。
+
+## 4. 主自检回归（`scripts/selftest.mjs`，真实 DeepSeek）
+
+**77 / 77 通过**。阶段进度断言随阶段五交付更新为 6 / 7。
+
+## 5. 未验证项（如实说明）
+
+1. **向量检索未验证**：本轮只有关键词评分；`embedding_ref` 留空，无嵌入模型调用。
+2. **PDF / DOCX 导入未实现**：仅粘贴纯文本路径有测试。
+3. **导出文件未做导入回环**：export 产物为只读 JSON，未验证「导入恢复」（未实现）。
+4. **任务树只读**：编辑 / 重排 / 树上重跑无 UI，也无接口。
