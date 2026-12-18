@@ -44,3 +44,35 @@ def test_packaging_feature_is_partial_not_fake_ready(client, auth_headers):
     assert statuses["sidecar"] == "ready"
     # 安装包编译在本机无 Rust/MSVC，必须如实标 partial
     assert statuses["packaging"] == "partial"
+
+
+def test_agent_prompt_patch_and_reset(client, auth_headers):
+    agents = client.get("/api/v1/agents", headers=auth_headers).json()["agents"]
+    target = next(a for a in agents if a["key"] == "analyst")
+    new_prompt = "你是分析师：只输出文字分析；更严格地标注每条结论的证据强度。" * 2
+    res = client.patch(f"/api/v1/agents/{target['id']}", json={"system_prompt": new_prompt}, headers=auth_headers)
+    assert res.status_code == 200
+    assert res.json()["agent"]["system_prompt"] == new_prompt
+
+    # 太短/太长都要拒
+    assert client.patch(f"/api/v1/agents/{target['id']}", json={"system_prompt": "短"}, headers=auth_headers).status_code == 400
+    assert client.patch(f"/api/v1/agents/{target['id']}", json={"system_prompt": "x" * 8001}, headers=auth_headers).status_code in (400, 422)
+
+    # 恢复默认
+    res = client.patch(f"/api/v1/agents/{target['id']}", json={"reset": True}, headers=auth_headers)
+    assert res.status_code == 200
+    assert res.json()["agent"]["system_prompt"] == target["system_prompt"]
+
+    assert client.patch("/api/v1/agents/nope", json={"reset": True}, headers=auth_headers).status_code == 404
+
+
+def test_workspace_overview(client, auth_headers):
+    res = client.get("/api/v1/workspace", headers=auth_headers)
+    assert res.status_code == 200
+    body = res.json()
+    assert body["root"].endswith("workspace")
+    assert "entries" in body and "backups" in body and "file_tool_calls" in body
+    assert body["note"]
+    # 未写入过文件时目录树可为空，但字段结构必须在
+    for e in body["entries"]:
+        assert e["type"] in ("dir", "file") and e["depth"] >= 1

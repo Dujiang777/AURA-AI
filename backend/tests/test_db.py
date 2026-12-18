@@ -85,7 +85,7 @@ def test_status_reports_database_health(client, auth_headers):
     assert "*" not in body["security"]["cors_origins"]
     # 只有已交付模块是 ready，其余必须诚实标为 planned / partial（不允许伪装成已完成）
     statuses = {f["key"]: f["status"] for f in body["features"]}
-    ready = {"skeleton", "chat", "models", "roundtable", "debate", "gateway", "execution", "knowledge", "memory", "data_admin", "sidecar", "wizard"}
+    ready = {"skeleton", "chat", "models", "roundtable", "debate", "gateway", "execution", "knowledge", "memory", "data_admin", "sidecar", "wizard", "workspace", "prompt_admin"}
     for key in ready:
         assert statuses[key] == "ready"
     assert all(v in ("planned", "partial") for k, v in statuses.items() if k not in ready)

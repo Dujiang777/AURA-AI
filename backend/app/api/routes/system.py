@@ -28,6 +28,8 @@ FEATURE_MATRIX: list[dict[str, str]] = [
     {"key": "data_admin", "title": "数据备份 / 导出 / 清除", "phase": "阶段五", "status": "ready"},
     {"key": "sidecar", "title": "PyInstaller sidecar 打包", "phase": "阶段六", "status": "ready"},
     {"key": "wizard", "title": "WebView2 检测 · 首次启动向导", "phase": "阶段六", "status": "ready"},
+    {"key": "workspace", "title": "工作空间（目录树 / 文件审计 / 备份）", "phase": "阶段六", "status": "ready"},
+    {"key": "prompt_admin", "title": "席位系统提示词后台可改", "phase": "阶段六", "status": "ready"},
     {"key": "packaging", "title": "Windows 安装包编译（NSIS / MSI，需 Rust/MSVC 环境）", "phase": "阶段六", "status": "partial"},
 ]
 
