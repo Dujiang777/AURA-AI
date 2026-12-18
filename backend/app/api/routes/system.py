@@ -8,6 +8,7 @@ import sys
 from fastapi import APIRouter
 
 from ...core.config import get_settings
+from ...core.environment import environment_snapshot
 from ...security.credentials import keyring_available, keyring_backend_name
 from ...storage.db import db_stats
 
@@ -25,8 +26,16 @@ FEATURE_MATRIX: list[dict[str, str]] = [
     {"key": "knowledge", "title": "项目与知识库（导入 / 切片 / 检索）", "phase": "阶段五", "status": "ready"},
     {"key": "memory", "title": "四层记忆（项目记忆 / 用户偏好显式保存）", "phase": "阶段五", "status": "ready"},
     {"key": "data_admin", "title": "数据备份 / 导出 / 清除", "phase": "阶段五", "status": "ready"},
-    {"key": "packaging", "title": "安装包与首次启动向导", "phase": "阶段六", "status": "planned"},
+    {"key": "sidecar", "title": "PyInstaller sidecar 打包", "phase": "阶段六", "status": "ready"},
+    {"key": "wizard", "title": "WebView2 检测 · 首次启动向导", "phase": "阶段六", "status": "ready"},
+    {"key": "packaging", "title": "Windows 安装包编译（NSIS / MSI，需 Rust/MSVC 环境）", "phase": "阶段六", "status": "partial"},
 ]
+
+
+@router.get("/environment")
+async def system_environment() -> dict:
+    """环境体检：WebView2、数据目录、打包形态、凭据库、数据库。"""
+    return environment_snapshot(get_settings())
 
 
 @router.get("/status")
