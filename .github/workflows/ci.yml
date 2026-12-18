@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+
+jobs:
+  backend:
+    name: Backend tests (pytest)
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+      - name: Install dependencies
+        run: |
+          python -m pip install -U pip
+          pip install -e ".[dev]" 2>$null
+          if ($LASTEXITCODE -ne 0) { pip install fastapi "uvicorn[standard]" "sqlalchemy[asyncio]" alembic aiosqlite pydantic pydantic-settings httpx pytest pytest-asyncio keyring }
+        shell: pwsh
+      - name: Run pytest
+        run: python -m pytest -q
+        shell: pwsh
+
+  frontend:
+    name: Frontend typecheck & build
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/desktop/package.json
+      - name: Install
+        run: npm install
+      - name: Typecheck
+        run: npx tsc --noEmit
+      - name: Build
+        run: npm run build
+
+  sidecar:
+    name: PyInstaller sidecar smoke
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install deps + pyinstaller
+        run: |
+          python -m pip install -U pip
+          pip install fastapi "uvicorn[standard]" "sqlalchemy[asyncio]" alembic aiosqlite pydantic pydantic-settings keyring pyinstaller
+        shell: pwsh
+      - name: Build sidecar
+        run: |
+          python -m PyInstaller --noconfirm --clean --onefile `
+            --name aura-backend-x86_64-pc-windows-msvc `
+            --distpath ../apps/desktop/src-tauri/binaries `
+            --workpath ../.build/pyinstaller `
+            --specpath ../.build/pyinstaller `
+            --paths . `
+            --collect-all uvicorn --collect-all sqlalchemy --collect-all alembic --collect-all aiosqlite `
+            --hidden-import app.main `
+            --add-data "alembic.ini;." --add-data "migrations;migrations" `
+            sidecar.py
+        shell: pwsh
+      - name: Smoke /healthz
+        run: |
+          $env:AURA_HOST = "127.0.0.1"
+          $env:AURA_PORT = "8799"
+          $env:AURA_AUTH_TOKEN = "ci-smoke-token-0123456789abcdef"
+          $env:AURA_DATA_DIR = Join-Path $env:RUNNER_TEMP "aura-ci"
+          Start-Process -FilePath "..\apps\desktop\src-tauri\binaries\aura-backend-x86_64-pc-windows-msvc.exe" -RedirectStandardOutput sidecar.out -RedirectStandardError sidecar.err
+          $ok = $false
+          for ($i = 0; $i -lt 30; $i++) {
+            Start-Sleep -Seconds 1
+            try {
+              $r = Invoke-RestMethod http://127.0.0.1:8799/healthz -TimeoutSec 2
+              if ($r.status -eq "ok") { $ok = $true; break }
+            } catch { }
+          }
+          Get-Process aura-backend* -ErrorAction SilentlyContinue | Stop-Process -Force
+          if (-not $ok) { Get-Content sidecar.out, sidecar.err -ErrorAction SilentlyContinue; throw "sidecar /healthz smoke failed" }
+          Write-Host "sidecar /healthz OK"
+        shell: pwsh
+
+  # NSIS/MSI 编译需要 Rust + VS Build Tools（约数 GB），不进默认 CI。
+  # 本地或自托管 runner 执行：pwsh scripts/build-installer.ps1

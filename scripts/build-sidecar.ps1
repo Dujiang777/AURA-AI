@@ -1,4 +1,4 @@
-# 构建后端 sidecar（供 Tauri 壳以 externalBin 方式打包）
+﻿# 构建后端 sidecar（供 Tauri 壳以 externalBin 方式打包）
 # 用法：在 AURA-AI 根目录执行  pwsh scripts/build-sidecar.ps1
 # 依赖：backend/.venv 已安装依赖 + pip install pyinstaller
 # 注意：本脚本产物为 Windows 可执行文件，需与 Tauri 构建在同一目标平台执行；
@@ -32,6 +32,9 @@ $Name = "aura-backend-$Triple"
     --add-data "$Backend\alembic.ini;." `
     --add-data "$Backend\migrations;migrations" `
     (Join-Path $Backend "sidecar.py")
+if ($LASTEXITCODE -ne 0) { throw "PyInstaller 构建失败（exit $LASTEXITCODE）" }
 
-Write-Host "sidecar 产物：$BinDir\$Name.exe"
+$Exe = Join-Path $BinDir "$Name.exe"
+if (-not (Test-Path $Exe)) { throw "未生成 sidecar：$Exe" }
+Write-Host "sidecar 产物：$Exe ($([math]::Round((Get-Item $Exe).Length / 1MB, 1)) MB)"
 Write-Host "检查清单：启动后访问 /healthz 应返回 {`"status`":`"ok`"}；首次启动能自动执行 alembic upgrade。"
