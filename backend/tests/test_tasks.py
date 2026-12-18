@@ -416,7 +416,21 @@ def _awaiting_task(client, auth_headers, fake_llm, goal="把 README 的标题改
 
 
 def test_approve_task_and_state_conflicts(client, auth_headers, provider, fake_llm):
-    data = _awaiting_task(client, auth_headers, fake_llm)
+    # 方案步骤不含工具 → 批准后执行器直接跳过（不调模型、不碰工具），任务进入 completed
+    plan = json.dumps(
+        {
+            "summary": "纯分析方案",
+            "steps": [
+                {"id": "s1", "title": "分析", "detail": "给出结论", "owner": "planner", "depends_on": [], "tools": [], "risk": "low"},
+            ],
+            "deliverables": ["结论"],
+            "risks": [],
+            "required_permissions": [],
+            "open_disagreements": [],
+        },
+        ensure_ascii=False,
+    )
+    data = _awaiting_task(client, auth_headers, fake_llm, plan=plan)
     task_id = data["task"]["id"]
 
     # 无令牌不能审批
@@ -434,15 +448,19 @@ def test_approve_task_and_state_conflicts(client, auth_headers, provider, fake_l
     assert body["approval"]["decision_note"] == "同意，按此执行"
     assert body["task"]["result"]["approved_at"] > 0
 
-    # 二次审批 / 已批准后暂停、取消都拒绝
+    # 阶段四：批准后自动进入工具执行；无工具步骤则快速 completed
+    wait_task(client, auth_headers, task_id, {"completed", "failed", "executing", "awaiting_tool_approval"})
+
+    # 二次审批拒绝；执行结束后暂停 / 取消 / 继续都拒绝
     assert client.post(f"{API}/{task_id}/approve", json={"decision": "approve"}, headers=auth_headers).status_code == 409
-    assert client.post(f"{API}/{task_id}/pause", headers=auth_headers).status_code == 409
-    assert client.post(f"{API}/{task_id}/cancel", headers=auth_headers).status_code == 409
-    assert client.post(f"{API}/{task_id}/resume", headers=auth_headers).status_code == 409
+    final = client.get(f"{API}/{task_id}", headers=auth_headers).json()
+    if final["task"]["status"] in {"completed", "failed", "cancelled", "rejected"}:
+        assert client.post(f"{API}/{task_id}/pause", headers=auth_headers).status_code == 409
+        assert client.post(f"{API}/{task_id}/cancel", headers=auth_headers).status_code == 409
+        assert client.post(f"{API}/{task_id}/resume", headers=auth_headers).status_code == 409
 
     events = task_events(client, auth_headers, task_id)
-    assert events[-1]["type"] == "task.approved"
-    assert events[-1]["payload"]["status"] == "approved"
+    assert any(e["type"] == "task.approved" and e["payload"]["status"] == "approved" for e in events)
     assert len(fake_llm.requests) == 2
 
 

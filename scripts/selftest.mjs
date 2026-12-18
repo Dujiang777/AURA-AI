@@ -235,7 +235,7 @@ async function main() {
       chips.join(' | ').replace(/\s+/g, ' '),
     );
     check('未配置模型时显示前往模型中心引导', await text('尚未配置模型服务').isVisible());
-    check('阶段进度显示 4 / 7 已完成（六阶段 + 升级 U1）', await text('4 / 7 已完成').isVisible());
+    check('阶段进度显示 5 / 7 已完成（六阶段 + 升级 U1，阶段四已交付）', await text('5 / 7 已完成').isVisible());
     const roadmapText = await page.locator('main').innerText();
     check('路线图把阶段二与阶段三标为已完成', roadmapText.includes('阶段二 · 基础 AI 能力') && roadmapText.includes('阶段三 · 多智能体') && roadmapText.includes('已完成'));
     check('本机运行信息展示凭据库后端', roadmapText.includes('凭据库') && roadmapText.includes('WinVaultKeyring'));
@@ -521,7 +521,7 @@ async function main() {
 
     // 系统设置页
     await page.locator('aside nav button', { hasText: '系统设置' }).click();
-    await page.getByText('双模式与讨论护栏生效中').waitFor({ timeout: 4000 });
+    await page.getByText('双模式 + 工具网关 · 护栏生效中').waitFor({ timeout: 4000 });
     const settingsText = await page.locator('main').innerText();
     check('系统设置展示凭据库后端与 CORS 白名单', settingsText.includes('WinVaultKeyring') && settingsText.includes('tauri://localhost'));
     check(
@@ -666,11 +666,12 @@ async function main() {
 
     // 审批门：批准
     await page.getByRole('button', { name: '批准方案' }).click();
-    await page.getByText('已批准 · 等待阶段四工具执行').waitFor({ timeout: 15000 });
+    await page.getByText('已批准 · 进入工具执行').waitFor({ timeout: 15000 });
     const afterApprove = (await api(`/tasks/${task.id}`)).data;
+    const statusOk = ['approved', 'executing', 'awaiting_tool_approval', 'completed', 'failed'].includes(afterApprove.task.status);
     check(
-      '审批门批准 → 任务与审批单状态落库为 approved（decided_by = user）',
-      afterApprove.task.status === 'approved' &&
+      '审批门批准 → 审批单 approved（decided_by = user），任务进入执行生命周期',
+      statusOk &&
         afterApprove.approval.status === 'approved' &&
         afterApprove.approval.decided_by === 'user' &&
         typeof afterApprove.approval.decided_at === 'number',
@@ -686,7 +687,7 @@ async function main() {
     );
     check(
       '审批后界面同步为已批准并展示审批意见区',
-      (await page.locator('aside').last().innerText()).includes('已批准 · 等待阶段四工具执行') && evTypes.includes('task.approved'),
+      (await page.locator('aside').last().innerText()).includes('已批准') && evTypes.includes('task.approved'),
     );
     await page.evaluate(() => {
       const sc = document.querySelectorAll('aside')[1]?.querySelector('.overflow-y-auto');

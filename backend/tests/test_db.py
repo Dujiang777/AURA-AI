@@ -83,9 +83,9 @@ def test_status_reports_database_health(client, auth_headers):
     # 安全配置如实回传
     assert body["security"]["bind"] == "127.0.0.1"
     assert "*" not in body["security"]["cors_origins"]
-    # 只有阶段一模块是 ready，其余必须诚实标为 planned
+    # 只有已交付模块是 ready，其余必须诚实标为 planned
     statuses = {f["key"]: f["status"] for f in body["features"]}
-    ready = {"skeleton", "chat", "models", "roundtable", "debate"}
+    ready = {"skeleton", "chat", "models", "roundtable", "debate", "gateway"}
     for key in ready:
         assert statuses[key] == "ready"
     assert all(v == "planned" for k, v in statuses.items() if k not in ready)
