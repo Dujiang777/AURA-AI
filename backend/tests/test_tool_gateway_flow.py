@@ -75,7 +75,7 @@ def test_tool_catalog_and_approvals_api(client, auth_headers):
     body = res.json()
     names = {t["name"] for t in body["tools"]}
     assert "read_file" in names and "run_command" in names
-    planned = {p["permission"] for p in body["permissions"] if p.get("status") == "planned"}
+    planned = {p["key"] for p in body["permissions"] if p.get("status") == "planned"}
     assert {"browser", "network", "mcp"} <= planned
     assert body["approval_ttl_minutes"] == 15
 

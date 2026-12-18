@@ -235,7 +235,7 @@ async function main() {
       chips.join(' | ').replace(/\s+/g, ' '),
     );
     check('未配置模型时显示前往模型中心引导', await text('尚未配置模型服务').isVisible());
-    check('阶段进度显示 5 / 7 已完成（六阶段 + 升级 U1，阶段四已交付）', await text('5 / 7 已完成').isVisible());
+    check('阶段进度显示 6 / 7 已完成（六阶段 + 升级 U1，阶段五已交付）', await text('6 / 7 已完成').isVisible());
     const roadmapText = await page.locator('main').innerText();
     check('路线图把阶段二与阶段三标为已完成', roadmapText.includes('阶段二 · 基础 AI 能力') && roadmapText.includes('阶段三 · 多智能体') && roadmapText.includes('已完成'));
     check('本机运行信息展示凭据库后端', roadmapText.includes('凭据库') && roadmapText.includes('WinVaultKeyring'));
@@ -521,7 +521,7 @@ async function main() {
 
     // 系统设置页
     await page.locator('aside nav button', { hasText: '系统设置' }).click();
-    await page.getByText('双模式 + 工具网关 · 护栏生效中').waitFor({ timeout: 4000 });
+    await page.getByText('双模式 + 工具网关 + 任务执行中心 · 护栏生效中').waitFor({ timeout: 4000 });
     const settingsText = await page.locator('main').innerText();
     check('系统设置展示凭据库后端与 CORS 白名单', settingsText.includes('WinVaultKeyring') && settingsText.includes('tauri://localhost'));
     check(
