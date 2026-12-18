@@ -87,11 +87,13 @@ logger = logging.getLogger("aura.debate")
 ACTIVE_DEBATE_STATUSES: frozenset[str] = frozenset({"queued", "running", "paused"})
 TERMINAL_DEBATE_STATUSES: frozenset[str] = frozenset({"completed", "failed", "cancelled"})
 
+# 各阶段单次调用的输出上限；推理型模型（如 deepseek-reasoner）的思考 token 也计入 completion，
+# 上限过低会把结构化 JSON 截断，导致交叉评审无法解析或最终评审降级。
 MAX_STAGE_TOKENS: dict[str, int] = {
-    "independent": 900,
-    "cross_review": 1200,
-    "revise": 1500,
-    "review": 1800,
+    "independent": 3500,
+    "cross_review": 5200,
+    "revise": 4500,
+    "review": 6000,
 }
 MAX_CALL_TIMEOUT_SECONDS = 120.0
 DELTA_THROTTLE_SECONDS = 0.35
