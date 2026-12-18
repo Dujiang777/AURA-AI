@@ -4,9 +4,17 @@
 
 用户提出目标后，AURA 判断复杂度：简单问题直接回答；复杂任务由总指挥（Supervisor）分析并组队，多个预置智能体在「AI 讨论室」中结构化讨论、互相质询、融合共识，产出带步骤、成本预估、风险与权限边界的方案，经人工审批后通过统一工具网关在本机执行，实时汇报进度并验收交付。所有数据保存在本机；模型 API Key 存入系统凭据库。
 
-> **当前进度：v0.4.0「双模式」已完成**。在阶段一～三（桌面壳层 / 本地后端 / 安全基线 / 模型中心 / 多智能体编排）之上，升级任务新增了**独立的多模型讨论模式（Multi-Model Debate）**、**供应商管理中心升级**、**模型讨论室实时状态可视化**与**桌面应用 0.4.0 配置**：用户可任选多个供应商模型（数量自选），按「独立分析 → 交叉阅读 → 结构化不同意见 → 修改方案 → 最终评审」五阶段真实并行讨论，产出综合方案、共同认可、仍存分歧、风险清单与可执行任务清单。两种模式共享供应商 / Key / 数据库 / 对话 / 项目 / 安全护栏，但拥有独立执行逻辑；顶部一键切换不丢失当前对话与任务状态。工具执行（阶段四）、任务执行中心（阶段五）尚未实现，界面中如实标注「规划中」，不展示任何伪造数据或按钮。详见 [docs/ROADMAP.md](docs/ROADMAP.md)、[docs/UPGRADE-AUDIT.md](docs/UPGRADE-AUDIT.md)。
+> **当前进度：v0.4.1「双模式 + 工具执行」已完成**。在阶段一～三与 v0.4.0 多模型讨论之上，阶段四落地了 **Tool Gateway**（文件 / 终端工具、命令策略、结果脱敏审计）、**工具级审批**（高风险挂起、15 分钟过期、一次性消费）与**方案执行器**（批准方案后按步骤真实调用工具，可断点续跑）。浏览器 / 网络 / MCP 如实标注「规划中」。任务执行中心（阶段五）尚未实现。详见 [docs/ROADMAP.md](docs/ROADMAP.md)、[docs/UPGRADE-AUDIT.md](docs/UPGRADE-AUDIT.md)。
 
-## 已经能跑什么（阶段一 ～ 阶段三 + v0.4.0 升级）
+## 已经能跑什么（阶段一 ～ 阶段四 + v0.4.0 升级）
+
+**阶段四 · 工具执行（v0.4.1 新增）**
+
+- **Tool Gateway（`backend/app/tools/`）**：统一管线「注册表 → 参数校验 → 权限 → 风险策略 / 审批 → 超时执行 → 脱敏审计」。已注册 `list_dir` / `read_file`（低）、`write_file` / `make_dir`（中，覆盖前备份）、`delete_file`（高，需审批）、`run_command`（风险由命令策略判定）。
+- **命令策略（`app/security/commands.py`）**：无 shell 解释；默认拒绝未知命令；只读白名单 / 受控写入 / 危险命令高风险；管道、重定向、命令替换直接拒绝；环境变量白名单透传。
+- **工具级审批**：高风险创建 `approvals` + 挂起 `tool_calls`，**批准前无副作用**；15 分钟过期、一次性消费、TOCTOU 重校验；工具中心可批准 / 拒绝，批准后执行从断点继续。
+- **方案执行器**：任务方案批准后自动按依赖序执行步骤；模型只产出工具提案，网关决定是否执行；无工具权限的步骤明确跳过。进度写 `task.result.execution`，任务面板展示步骤与工具调用。
+- **工具中心界面**：工具目录 / 风险徽标 / 权限类别（浏览器 / 网络 / MCP 标规划中）、审批单、调用审计、命令策略摘要、工作区沙箱说明。
 
 **v0.4.0 · 多模型讨论模式 + 供应商管理中心（升级新增）**
 
@@ -28,7 +36,7 @@
 - **AI 讨论室**：默认 3 席 × 2 轮（候选 4 席），每轮依次发言：`R1 独立分析 → R2 交叉质询（引用并批评其他席位观点）→ [R3 收敛表态]`；每条发言以 `role=agent`、`agent_id`、`content_type=round_label` 落库到任务会话 `messages` 表，界面按席位气泡回放。总指挥 `verdict` 综合全部发言与未决分歧产出结构化方案。
 - **护栏（后端强制）**：`token_budget`（默认 24000，可在 `POST /tasks` 覆盖，范围 200–200000）、`timeout_seconds`（默认 240s）、`max_rounds`（默认 2，硬上限 3）、`max_seats=3`；预算 / 超时 / 轮次触顶时停止继续调用模型，并**确定性降级**（`synthesize_plan` 由讨论内容拼出方案，标记 `degraded=true` 与 `stop_reason`，不伪造模型结论）。
 - **结构化方案（`tasks.plan_json`）**：目标、摘要、有序步骤（`id / title / detail / owner / depends_on / tools / estimated_tokens / risk`，最多 10 步）、交付物、风险、所需权限（`read_files / write_files / run_terminal / network / delete / install / network_publish / system_config` 枚举过滤）、未决分歧、`revision / degraded / stop_reason / cost`。模型输出只是提案：`RawPlan` 全字段宽松接收 + `extra="ignore"`，`normalize_plan` 逐字段收紧长度 / 枚举；伪造的 `approved: true` 或 `status` 一律丢弃（单测 `test_agent_output_cannot_self_approve` 固定）。
-- **人工审批门**：方案就绪后任务停在 `awaiting_approval`，创建 `approvals(status=pending, action=plan.approve, risk_level=方案最高步骤风险, requested_by=supervisor)`；`POST /api/v1/tasks/{id}/approve` 只接受 `approve / reject / rework`，且要求任务处于待审批、审批单 `pending`（否则 409）。`approve` → 任务与审批单均 `approved`（`decided_by=user`）；`reject` → `rejected`；`rework` 必须填写修改意见 → 旧审批单 `expired`，`revision+1`，以新 `thread_id` 重新进入队列，把用户意见注入总指挥分析。**批准后停在 `approved`，不会自动执行工具（阶段四）**。
+- **人工审批门**：方案就绪后任务停在 `awaiting_approval`，创建 `approvals(status=pending, action=plan.approve, risk_level=方案最高步骤风险, requested_by=supervisor)`；`POST /api/v1/tasks/{id}/approve` 只接受 `approve / reject / rework`，且要求任务处于待审批、审批单 `pending`（否则 409）。`approve` → 任务与审批单均 `approved`（`decided_by=user`），**阶段四起自动进入工具执行**；`reject` → `rejected`；`rework` 必须填写修改意见 → 旧审批单 `expired`，`revision+1`，以新 `thread_id` 重新进入队列，把用户意见注入总指挥分析。
 - **任务事件流**：`task_events` 表记录 `seq / type / payload`；`GET /api/v1/tasks/{id}/events` SSE（`after` 查询参数或 `Last-Event-ID` 续传，`seq` 任务内从 1 严格递增）；事件流在 `awaiting_approval / approved / rejected / cancelled / failed` 后自然结束，`rework` 后前端自动重新订阅续传。事件类型覆盖 `task.created / analysis.started / supervisor.decision / usage.updated / round.started / agent.thinking / agent.spoke / round.completed / budget.exceeded / timeout.reached / verdict.started / plan.ready / task.paused / task.resumed / task.cancelled / task.failed / task.approved / task.rejected / task.rework`。
 - **前端讨论室与审批**：对话视图支持「对话 / 任务」模式切换（启动台快速提问框与空对话输入区都可切到「任务 · 多智能体」）；任务会话下右侧面板变为讨论室（`TaskPanel`）：总指挥决策、席位状态（思考中 / 已发言 R{n} / 等待发言 / 已暂停）、护栏用量条、事件日志、方案卡片、审批门（批准方案 / 重新讨论 / 拒绝方案）；对话区以席位气泡渲染发言并显示「正在思考的席位」；任务会话输入区显示任务状态条（状态徽标、「返回启动台」）。**智能体团队**页面（`AgentsView`）展示六席职责、工具白名单与系统提示词。系统设置新增 `DISCUSSION GUARDRAILS` 只读区块。
 
@@ -131,7 +139,7 @@ cd apps/desktop && npm run dev
 ```bash
 # 后端单元 / 接口 / 安全测试（使用独立临时数据目录与内存凭据库，不触网、不触碰真实 Key）
 cd backend && ./.venv/Scripts/python.exe -m pytest -q
-# 最近一次：132 passed, 3 skipped（v0.4.0，含多模型讨论 / 供应商中心 / 迁移测试）
+# 最近一次：155 passed, 3 skipped（v0.4.1，含工具网关 / 命令策略 / 审批 / 执行器测试）
 
 # 前端类型检查 + 生产构建
 cd apps/desktop && npm run build
@@ -169,7 +177,7 @@ npm run tauri build
 - **API Key 只进系统凭据库**：`AURA-AI / provider:<id>`；数据库 `model_providers.api_key_ref` 只存引用名；接口只回 `has_key` 与 `key_hint` 掩码；凭据库异常直接 503 不降级；日志只记录异常类型，不打印 Key 或上游响应体。
 - **模型请求出站约束**：Base URL 仅允许 `http/https`、必须含主机、不得内嵌凭据（`user:pass@`）、长度 ≤ 300；HTTP 客户端禁用重定向（3xx 直接报错，防 SSRF 跳转与凭据转发）；测试端点不落库、不写凭据库。
 - **Agent 输出只是提案**：方案 JSON 由后端 `normalize_plan` 逐字段清洗，`RawPlan` 忽略一切未知字段（`approved / status / decided_by` 等无法经模型输出写入数据库）；任务状态机只由后端路由推进。
-- **审批门只认用户会话**：`POST /tasks/{id}/approve` 必须命中处于 `awaiting_approval` 的任务与 `pending` 审批单（否则 409）；审批单 `decided_by` 固定写 `user`；Agent 系统提示词明确 `_COMMON_RULES` 不得宣称已批准；批准后不自动执行工具。
+- **审批门只认用户会话**：`POST /tasks/{id}/approve` 必须命中处于 `awaiting_approval` 的任务与 `pending` 审批单（否则 409）；审批单 `decided_by` 固定写 `user`；Agent 系统提示词明确 `_COMMON_RULES` 不得宣称已批准；批准后经 Tool Gateway 执行，高风险工具再次请求审批。
 - **讨论室护栏**：`max_rounds` / `max_seats` / `token_budget` / `timeout_seconds` 由后端配置与 `normalize_options` 夹紧；触顶停止模型调用并确定性降级；单条发言裁剪至 `MAX_TURN_CHARS=2200`、方案字段限长、权限枚举白名单过滤。
 - **多模型讨论隔离（v0.4.0）**：模型间共享内容由系统控制，只交换本轮公开意见；不向任何参与者发送历史对话、项目文件、系统提示词、其他模型配置或 API Key；讨论目标与公开输出经白名单归一化（`normalize.py`）后才写入意见 / 修改记录 / 结论；模型输出只是提案，无法修改供应商配置、权限规则或自行批准；预算 / 轮数 / 超时 / 费用触顶立即停止后续调用并降级；讨论全链路事件持久化到 `debate_events`（模型调用、状态、意见、修改、用量），用户可查看并导出（Markdown / JSON）本次讨论实际参与的供应商与模型。
 - 路径沙箱：拒绝 `..`、绝对路径、盘符、UNC、`: ` 备用数据流、空字节、符号链接与 junction 重解析点，`realpath + commonpath` 兜底。

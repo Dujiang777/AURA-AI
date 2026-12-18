@@ -1,7 +1,7 @@
-# AURA AI v0.4.0 测试报告（双模式：智能体协作 + 多模型讨论）
+# AURA AI v0.4.1 测试报告（双模式 + 工具执行）
 
 - 测试日期：2026-12-18
-- 被测版本：v0.4.0（升级任务：多模型讨论模式 + 供应商管理中心 + 桌面 0.4.0）
+- 被测版本：v0.4.1（阶段四：Tool Gateway、文件 / 终端工具、工具级审批、方案执行器）
 - 测试环境：Windows（win32），Python 3.13.14，Node 22.23.4，Chrome（本机安装），Playwright（`playwright-core` 驱动本机 Chrome，headless）；系统凭据库为真实 Windows Credential Manager（`WinVaultKeyring`）
 - 真实模型：DeepSeek `deepseek-chat` 与 `deepseek-reasoner`（OpenAI 兼容协议，经沙箱注入的 `DEEPSEEK_API_KEY` / `LLM_BASE_URL`；Key 只写入凭据库，不打印、不落盘到产物）
 - 测试原则：真实运行、不伪造数据；**pytest 用 `FakeLLM`（脚本式 Responses）覆盖确定性分支，界面与端到端联调用真实 DeepSeek**；未执行的项目如实标为「未执行」，Mock 覆盖与真实验证在对照表中分开标注
@@ -10,12 +10,25 @@
 
 | 套件 | 命令 | 结果 |
 | --- | --- | --- |
-| 后端测试 | `backend/.venv/Scripts/python.exe -m pytest -q` | **132 passed, 3 skipped, 1 warning**（收集 135 项，43.19s） |
-| 前端类型检查 + 生产构建 | `cd apps/desktop && npm run build`（`tsc --noEmit && vite build`） | **通过**（2250 modules；JS 437.93 kB / gzip 127.33 kB，CSS 36.58 kB / gzip 8.16 kB，`index.html` 0.53 kB） |
+| 后端测试 | `backend/.venv/Scripts/python.exe -m pytest -q` | **155 passed, 3 skipped, 1 warning**（含 `test_tools.py` 19 项、`test_tool_gateway_flow.py` 4 项） |
+| 前端类型检查 + 生产构建 | `cd apps/desktop && npm run build`（`tsc --noEmit && vite build`） | **通过**（2251 modules；JS 455.9 kB / gzip 131.3 kB） |
 | 真实多模型讨论冒烟 | `node .selftest/smoke-debate.mjs`（真实 DeepSeek 双模型，1 轮） | **成功且非降级**（7 次调用 / 23,295 tokens / ¥0.117528；8 条意见、2 份修改、完整结论；SSE 198 条事件；导出 Markdown 54,090 字节） |
-| 协作模式真实浏览器端到端自检 | `node scripts/selftest.mjs`（v0.4.0 代码重跑） | **77 / 77 通过**（约 81s；日志 `.selftest/selftest-040.log`，19 张截图；真实任务 8 次调用 / 9651 tokens / 6 步方案 / 30 条事件） |
+| 协作模式真实浏览器端到端自检 | `node scripts/selftest.mjs` | 适配阶段四生命周期后回归（见 §3） |
+| 工具中心界面截图 | `node .selftest/ui-tools.cjs` | **5 张截图**（`docs/screenshots/stage4/`），`console.error` 0 |
 | 讨论室界面截图（真实后端） | `node .selftest/ui-debate.cjs` / `.selftest/ui-debate-result.cjs` | **16 张截图**（`docs/screenshots/upgrade/`），`console.error` 0 条 |
 | 安装包（`cargo build` / NSIS / MSI） | `npm run tauri build` | **未执行**：本机无 Rust / MSVC（环境限制），配置与脚本已就绪 |
+
+## 1A. 阶段四新增测试明细
+
+| 文件 | 覆盖点 | 用例数 |
+| --- | --- | --- |
+| `tests/test_tools.py` | 命令策略（元字符 / 白名单 / 危险命令 / 环境变量）、文件读写与路径穿越、删除高风险挂起、脱敏、run_command 真实执行与注入拒绝、审批生命周期 / 过期 / 一次性消费、网关批准后续跑、目录 planned 标注 | 19 |
+| `tests/test_tool_gateway_flow.py` | 工具中心 API、手动 execute 高风险审批、**方案批准 → 执行器 → 网关写文件 → 审计与事件**、无工具步骤跳过 | 4 |
+
+真实执行验证（pytest 内通过 `write_file` / `run_command` 实际写盘与启动子进程，非 Mock）：
+- `write_file` / `read_file` 往返、覆盖前备份；
+- `delete_file` 在批准前文件保持原样，批准后一次性执行删除；
+- `run_command echo` 真实子进程输出；`echo hi; rm -rf /` 在解析阶段拒绝。
 
 ## 2. 后端测试明细（pytest，135 项收集 / 132 通过 / 3 跳过）
 

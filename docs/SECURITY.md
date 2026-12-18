@@ -32,7 +32,7 @@
 - 每次审批落 `approvals` 表：`task_id / tool_call_id / risk_level / action / target / requested_by / status / decided_by / decided_at / reason`（阶段三的任务级审批单 `action="plan.approve"` 已写入该表，`decided_by` 固定为 `user`，详见 §3）；
 - 取消任务：置任务 `cancel_requested`，编排层在每个节点边界检查；网关在工具执行前再次检查任务状态，取消后不再产生新调用，正在运行的子进程被终止。
 
-## 3. 审批门（任务级方案审批阶段三已落地；工具级审批阶段四落地）
+## 3. 审批门（任务级方案审批阶段三已落地；工具级审批阶段四已落地）
 
 **阶段三已实现：任务级方案审批门（`POST /api/v1/tasks/{id}/approve`，`approvals` 表）**
 
@@ -41,7 +41,7 @@
    → 后端创建审批单：action="plan.approve", requested_by="supervisor",
      risk_level=方案各步骤最高风险, status="pending"；事件流推送 plan.ready（含方案与审批单）
 用户在前端选择 → POST /api/v1/tasks/{id}/approve {decision: approve|reject|rework, note}
-   ├─ approve → 审批单 approved、任务 approved，decided_by="user"；停在「等待阶段四工具执行」
+   ├─ approve → 审批单 approved、任务 approved，decided_by="user"；阶段四起自动启动工具执行
    ├─ reject  → 审批单 rejected、任务 rejected，decided_by="user"
    └─ rework  → 必须填写 note（否则 400）；旧审批单 expired，revision+1，新 thread_id 重新讨论
 ```
@@ -49,21 +49,22 @@
 - 只有「任务处于 `awaiting_approval` 且审批单为 `pending`」时接受决策，否则一律 **409**（防重复审批 / 并发重放 / 对讨论中任务审批）；
 - 审批接口只认 Bearer 令牌，`decided_by` 由后端固定写 `"user"`，不读取请求体中的任何身份字段；
 - Agent 的输出只是提案：`RawPlan` 忽略未知字段，`normalize_plan` 重建方案 JSON（不含 `status / approved / decided_by` 等状态字段），模型无法通过注入字段给自己批准（`test_agent_output_cannot_self_approve`）；
-- 审批通过**不会**自动执行任何工具（工具执行与工具级审批在阶段四）；
 - 方案被重新讨论 / 更新时，此前遗留的 `pending` 审批单自动置 `expired`（`decision_note="方案已更新"`）。
 
-**阶段四落地：工具级审批（表结构已在阶段一建立）**
+**阶段四已实现：工具级审批（`app/approvals/service.py` + `app/tools/gateway.py`）**
 
 ```
-Agent 发起工具调用 → Tool Gateway 判定风险
+执行器 / 手动调用 → Tool Gateway 判定风险
    ├─ low  → 执行 → 写 tool_calls 审计
-   ├─ medium → 策略通过则执行；否则 → approvals(status=pending)
-   └─ high → approvals(status=pending)，任务进入 awaiting_approval，事件流推送审批单（含 操作对象/权限/原因/预计影响）
-用户在前端确认 → POST /api/v1/approvals/{id}/decide {approve|reject, reason}
-   ├─ approve → 网关用原参数重新校验（防止 TOCTOU）后执行一次
-   └─ reject  → 记录理由，工具不执行，结果回传编排层改道
+   ├─ medium → 策略通过则执行
+   └─ high → 创建 approvals(status=pending) + tool_calls(status=pending)，挂起不执行
+用户在工具中心确认 → POST /api/v1/tools/approvals/{id}/decide {approve|reject, note}
+   ├─ approve → consume_once（一次性）+ TOCTOU 重校验后执行一次；任务从断点续跑
+   └─ reject  → 记录理由，工具不执行
 审批单默认 15 分钟过期；重放已消费审批单返回 409（一次性）
 ```
+
+- **审批前不产生副作用**：`delete_file` 等高风险工具在挂起期间目标文件保持原样（`test_delete_file_requires_high_risk_and_approval`）。
 
 ## 4. 文件安全（`backend/app/security/paths.py`）
 
@@ -78,7 +79,7 @@ Agent 发起工具调用 → Tool Gateway 判定风险
 
 阶段一已实现并通过单元测试：`resolve_safe_path`（路径穿越、符号链接、junction、盘符绕过用例）+ 授权目录配置。
 
-## 5. 终端安全（阶段四落地，`backend/app/security/commands.py`）
+## 5. 终端安全（阶段四已落地，`backend/app/security/commands.py`）
 
 绝不把不受限制的 Shell 交给模型：
 

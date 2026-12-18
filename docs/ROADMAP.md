@@ -8,11 +8,11 @@
 | 02 | 基础 AI 能力 | ✅ 已完成（2026-12-18） | 模型中心、系统凭据库、统一模型适配层、流式对话、Markdown、多轮历史、停止 / 重生成 / 模型切换 |
 | 03 | 多智能体 | ✅ 已完成（2026-12-18） | LangGraph 编排、六席预置 Agent、AI 讨论室、结构化方案、人工审批门、任务事件流、暂停 / 继续 / 取消、智能体团队页 |
 | U1 | 升级：多模型讨论 + 桌面化 | ✅ 已完成（2026-12-18，v0.4.0） | 多模型讨论引擎（五阶段并行）、模型讨论室实时状态、供应商管理中心升级（十类厂商 / Gemini / 费用 / 能力 / 模型目录）、双模式切换、桌面 0.4.0 配置 |
-| 04 | 工具执行 | ⏳ 下一步 | Tool Gateway、文件 / 浏览器 / 终端 / MCP、审批机制 |
+| 04 | 工具执行 | ✅ 已完成（2026-12-18，v0.4.1） | Tool Gateway、文件 / 终端工具、命令策略、工具级审批、方案执行器 |
 | 05 | 任务执行中心 | 规划中 | 任务计划、实时进度、暂停 / 继续 / 取消 / 恢复、项目与知识库 |
 | 06 | 测试与打包 | 规划中 | 测试矩阵、Windows 安装包（NSIS / MSI）、首次启动向导 |
 
-界面中的「规划中」模块页由 `apps/desktop/src/lib/nav.ts` 的 `MODULES` 与后端 `/api/v1/system/features` 的 `FEATURE_MATRIX` 驱动，当前为 `skeleton / chat / models / roundtable / debate = ready`，其余 `planned`。
+界面中的「规划中」模块页由 `apps/desktop/src/lib/nav.ts` 的 `MODULES` 与后端 `/api/v1/system/features` 的 `FEATURE_MATRIX` 驱动，当前为 `skeleton / chat / models / roundtable / debate / gateway = ready`，其余 `planned`。
 
 ---
 
@@ -328,3 +328,50 @@
 3. **暂停在阶段切换点生效**（非 token 级抢占）；取消为协作式，在当前进行中的单次调用返回后停止。
 4. **讨论状态不在重启后自动续跑**：与任务运行器一致，后端重启时未完成讨论标 `failed`。
 5. **`scripts/selftest.mjs` 仍为阶段三 77 项版**：v0.4.0 的双模式 / 讨论室路径由 `.selftest/smoke-debate.mjs`、`.selftest/ui-debate*.cjs` 与 pytest 覆盖，尚未合并进主自检脚本。
+
+---
+
+## 阶段四完成报告（工具执行 · Tool Gateway + 审批 + 方案执行器）
+
+> 任务书阶段四：「Tool Gateway、文件 / 浏览器 / 终端 / MCP、审批机制」。本次交付**文件 + 终端**工具链路与完整审批 / 执行闭环；浏览器、网络、MCP 如实标注为 `planned`，网关会拒绝调用而不是假装可用。
+
+### 已交付
+
+**命令策略（`backend/app/security/commands.py`）**
+- 不经 shell 解释：调用方使用 `asyncio.create_subprocess_exec(argv...)`；管道 / 重定向 / 命令替换 / 换行等元字符在解析阶段直接拒绝。
+- 默认拒绝未知命令；只读白名单（git status/diff/log、ls/dir、python --version…）→ `low`；受控写入（python -m、pytest、npm…）→ `medium`；危险名单（rm/del/shutdown/taskkill/reg/PowerShell/curl…）→ `high`（一律审批）；format/mkfs 等直接 `deny`。
+- 子进程环境变量白名单透传（PATH/LANG 等），清空 `PYTHONPATH` / `NODE_OPTIONS` / `AURA_AUTH_TOKEN` / 各家 API Key。
+
+**Tool Gateway（`backend/app/tools/`）**
+- 协议：`Tool { name, description, risk, permission, parameters, execute }`；网关管线：注册表 → Pydantic 参数校验 → 权限（Agent 白名单）→ 风险策略 / 审批 → 超时执行 → 结果脱敏（截断 + 抹除密钥样式）→ 写入 `tool_calls` 审计。
+- 已注册工具：`list_dir` / `read_file`（low）、`write_file` / `make_dir`（medium，覆盖前备份到 `data/backups/`）、`delete_file`（high，需审批）、`run_command`（风险由命令策略判定）。
+- 文件工具全部经 `resolve_safe_path`（防穿越 / 盘符 / UNC / 符号链接）；扩展名黑名单拒绝写入可执行类文件；单文件 ≤ 20MB。
+
+**工具级审批（`backend/app/approvals/service.py`）**
+- 高风险调用创建 `approvals(status=pending)` + `tool_calls(status=pending)` 并挂起，**审批前不产生副作用**；15 分钟过期；决策只接受 `pending` 且未过期；`consume_once` 一次性消费 + TOCTOU 重校验，重放 409。
+- API：`GET /tools/catalog`、`GET /tools/calls`、`GET /tools/approvals`、`POST /tools/approvals/{id}/decide`（批准后自动从断点续跑执行）、`POST /tools/execute`（手动执行仍走完整网关）。
+
+**方案执行器（`backend/app/orchestration/executor.py`）**
+- 任务方案批准后自动启动：按 `depends_on` 拓扑序推进步骤；无工具权限的步骤明确 `skipped`（由人工按方案执行，不假装完成）。
+- 每步由模型把步骤意图翻译为结构化工具调用提案（最多 4 轮 × 3 调用），**是否执行由网关判定**；高风险挂起 → 任务 `awaiting_tool_approval`，用户批准后 `resume_after_tool_approval` 从断点继续。
+- 任务状态机扩展：`approved → executing → completed | failed | awaiting_tool_approval`；执行进度写 `task.result.execution`，事件：`execution.started / step.started / step.completed / step.skipped / tool.result / approval.needed / execution.completed / execution.failed`。
+
+**前端 · 工具中心（`ToolsView.tsx`）**
+- 工具目录（风险徽标 / 权限类别 / 参数 schema）、审批单（批准 / 拒绝 / 剩余过期时间）、调用审计、命令策略摘要、工作区沙箱与护栏说明；浏览器 / 网络 / MCP 显示「规划中」。
+- `TaskPanel` 新增「工具执行」区（步骤状态点、工具调用行、等待工具审批提示）；审批通过文案改为「已批准 · 进入工具执行」。
+- 设置页新增 `TOOL GATEWAY · 工具执行护栏` 区块。
+
+### 测试结果（v0.4.1）
+
+| 项 | 结果 |
+| --- | --- |
+| 后端 `pytest` | **155 passed, 3 skipped**（新增 `test_tools.py` 19 项、`test_tool_gateway_flow.py` 4 项：命令策略、路径沙箱、脱敏、审批生命周期 / 过期 / 一次性、高风险挂起、批准后续跑、无工具步骤跳过、工具中心 API） |
+| 前端 `tsc + vite build` | 通过（2251 modules；JS 455.9 kB / gzip 131.3 kB） |
+| 浏览器截图自检 | `docs/screenshots/stage4/` 5 张（目录 / 审批 / 审计 / 待审批 / 设置），`console.error` 0 |
+
+### 未解决 / 限制
+
+1. **浏览器 / 网络 / MCP 工具未实现**：网关返回 `unknown_tool` / 权限表标 `planned`，不伪装可用。
+2. **执行器依赖模型翻译工具调用**：模型给不出合法 JSON 时该步骤记「无需工具调用」并跳过自动执行，不会盲执行猜测参数。
+3. **暂停在阶段切换点生效**；执行取消为协作式（当前单次工具调用返回后停止）。
+4. **任务 / 执行状态不跨进程续跑**：后端重启时 `executing` / `awaiting_tool_approval` 标为 `failed`（与既有任务运行器一致）。

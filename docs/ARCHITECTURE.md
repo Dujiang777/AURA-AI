@@ -264,7 +264,7 @@ POST /tasks/{id}/approve  {decision: approve|reject|rework, note}
 5. **自检脚本定位竞态**：候选席位徽标计数把简介段落算进去 → 改为按 `article` 卡片计数；从「智能体团队」点「最近对话」后仍停在原会话 → `onNavigate('recent')` 清空当前会话；任务卡片定位取到置顶的阶段二会话 → 按 `hasText: '多智能体任务'` 定位。
 6. **`browser.close()` 偶发挂起**：自检 `finally` 用 `Promise.race([browser.close(), sleep(8000)])` 兜底。
 
-## 6. Tool Gateway（阶段四落地）
+## 6. Tool Gateway（阶段四已落地）
 
 所有工具实现同一协议：
 
@@ -286,7 +286,16 @@ class Tool(Protocol):
 5. 结果脱敏（截断超长输出、抹除凭据样式字符串）+ 写入 `tool_calls` 审计；
 6. 失败分类：可重试（网络/超时）→ 退避重试；不可重试 → 上抛给编排层。
 
-阶段三已落地的部分：任务级审批门（`approvals` 表的创建 / 决策 / 过期 / 409 守卫）、`approvals` 序列化、审批门前端、事件协议；工具级审批（15 分钟过期、一次性消费、TOCTOU 重校验）与工具执行在阶段四补齐。安全细节见 `docs/SECURITY.md`。
+**阶段四实现（v0.4.1）**
+
+- 代码：`app/tools/{base,sanitize,file_tools,shell_tools,registry,gateway}.py`、`app/security/commands.py`、`app/approvals/service.py`、`app/orchestration/executor.py`、`app/api/routes/tools.py`。
+- 已注册工具：`list_dir` / `read_file`（low）、`write_file` / `make_dir`（medium，覆盖前备份）、`delete_file`（high）、`run_command`（风险由命令策略判定）。
+- 命令策略：无 shell 元字符、默认拒绝未知命令、白名单只读 / 受控写入 / 危险高风险；环境变量白名单透传。
+- 工具级审批：15 分钟过期、一次性消费、TOCTOU 重校验；批准后 `resume_after_tool_approval` 从断点继续执行器。
+- 方案执行器：任务 `approved` 后按 `depends_on` 拓扑序推进 `plan.steps`；模型输出工具提案 JSON，网关决定是否执行；进度写 `task.result.execution`。
+- 浏览器 / 网络 / MCP 在 `describe_registry()` 标 `planned`，调用即 `unknown_tool`，不伪装可用。
+
+阶段三已落地的部分：任务级审批门（`approvals` 表的创建 / 决策 / 过期 / 409 守卫）、`approvals` 序列化、审批门前端、事件协议。安全细节见 `docs/SECURITY.md`。
 
 ## 7. 记忆分层
 
