@@ -24,7 +24,7 @@ export default function SettingsView({ status, onBack }: Props) {
                 className="mono rounded-full px-2.5 py-1 text-[10px] tracking-[0.06em]"
                 style={{ background: 'var(--ok-soft)', color: 'var(--ok)' }}
               >
-                阶段三 · 讨论室与审批门生效中
+                阶段升级 · 双模式与讨论护栏生效中
               </span>
             </div>
             <div className="mt-1.5 text-[12.5px] text-muted">本地服务边界 · 凭据库 · 讨论室护栏 · 数据目录</div>
@@ -72,6 +72,20 @@ export default function SettingsView({ status, onBack }: Props) {
               <SettingRow icon={Timer} label="讨论超时" value={`默认 ${status.discussion.timeout_seconds} 秒 · 到时强制收敛`} />
               <SettingRow icon={ShieldCheck} label="审批门" value="方案必须由本机用户明确批准；Agent 输出无法自我批准" />
               <SettingRow icon={ShieldCheck} label="注入防护" value="方案 JSON 逐字段清洗，approved / status 等字段一律忽略" />
+            </div>
+          </div>
+        )}
+
+        {status?.debate && (
+          <div className="mt-7 border-t border-line pt-6">
+            <div className="mono mb-3 text-[9.5px] tracking-[0.22em] text-faint">MULTI-MODEL DEBATE · 多模型讨论护栏</div>
+            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              <SettingRow icon={Users} label="参与模型" value={`最多 ${status.debate.max_participants} 个模型 · 可跨供应商自由组合，至少 1 个即可运行`} />
+              <SettingRow icon={Gauge} label="讨论轮数" value={`默认 ${status.debate.default_rounds} 轮 · 硬上限 ${status.debate.max_rounds} 轮`} />
+              <SettingRow icon={Gauge} label="Token 预算" value={`默认 ${status.debate.token_budget} tokens · 触发后停止新调用并产出降级结论`} />
+              <SettingRow icon={Timer} label="超时 / 费用预算" value={`默认 ${status.debate.timeout_seconds} 秒 · 费用上限 ${status.debate.cost_budget > 0 ? status.debate.cost_budget : '不限制（0）'}`} />
+              <SettingRow icon={ShieldCheck} label="模型间共享控制" value="模型只收到目标与公开方案 / 意见；不共享 API Key、系统配置、历史对话与文件" />
+              <SettingRow icon={ShieldCheck} label="输出白名单校验" value="意见 / 修改 / 结论逐字段归一化，审批、权限、工具调用等控制字段一律丢弃" />
             </div>
           </div>
         )}

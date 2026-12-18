@@ -8,6 +8,7 @@ import {
   MessagesSquare,
   Plug,
   Settings,
+  Swords,
   Workflow,
   Wrench,
   type LucideIcon,
@@ -19,6 +20,7 @@ export type ViewKey =
   | 'projects'
   | 'history'
   | 'agents'
+  | 'debate'
   | 'workflows'
   | 'knowledge'
   | 'tools'
@@ -51,6 +53,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: '智能协作',
     items: [
       { key: 'agents', label: '智能体团队', icon: Bot },
+      { key: 'debate', label: '模型讨论室', icon: Swords },
       { key: 'workflows', label: '工作流', icon: Workflow },
       { key: 'knowledge', label: '知识库', icon: BookOpen },
     ],
@@ -84,6 +87,13 @@ export const PHASES: PhaseInfo[] = [
   { code: '04', name: '阶段四', title: '工具执行', desc: 'Tool Gateway、文件 / 浏览器 / 终端工具、MCP 与统一权限审批。', status: 'planned' },
   { code: '05', name: '阶段五', title: '任务执行中心', desc: '任务计划、实时进度、暂停 / 继续 / 取消 / 恢复与验收交付。', status: 'planned' },
   { code: '06', name: '阶段六', title: '测试与打包', desc: '自动化测试矩阵、Windows 安装包与首次启动向导。', status: 'planned' },
+  {
+    code: 'U1',
+    name: '升级',
+    title: '多模型讨论模式',
+    desc: '独立的多模型讨论引擎、模型讨论室实时状态、供应商管理中心与模型目录 / 费用统计。',
+    status: 'done',
+  },
 ];
 
 export interface ModuleInfo {

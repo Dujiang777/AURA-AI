@@ -9,6 +9,7 @@ import {
   Send,
   ShieldCheck,
   Star,
+  Swords,
   Trash2,
   TriangleAlert,
   Users,
@@ -304,7 +305,13 @@ export default function RecentView({
                       className="grid h-10 w-10 shrink-0 place-items-center rounded-xl"
                       style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
                     >
-                      {c.mode === 'task' ? <Users size={17} strokeWidth={1.9} /> : <MessageSquare size={17} strokeWidth={1.9} />}
+                      {c.mode === 'task' ? (
+                        <Users size={17} strokeWidth={1.9} />
+                      ) : c.mode === 'debate' ? (
+                        <Swords size={17} strokeWidth={1.9} />
+                      ) : (
+                        <MessageSquare size={17} strokeWidth={1.9} />
+                      )}
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-2">
@@ -316,6 +323,14 @@ export default function RecentView({
                             style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
                           >
                             多智能体任务
+                          </span>
+                        )}
+                        {c.mode === 'debate' && (
+                          <span
+                            className="mono shrink-0 rounded-full px-1.5 py-0.5 text-[9px]"
+                            style={{ background: 'color-mix(in srgb, var(--accent2) 14%, transparent)', color: 'var(--accent2)' }}
+                          >
+                            多模型讨论
                           </span>
                         )}
                       </span>

@@ -2,12 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { X } from 'lucide-react';
 import AgentPanel from './components/AgentPanel';
 import Sidebar from './components/Sidebar';
-import TopBar from './components/TopBar';
+import TopBar, { type AppMode } from './components/TopBar';
 import { ApiError, apiDelete, apiGet, apiPatch, apiPost, fetchSystemStatus } from './lib/api';
 import { MODULES, NAV_GROUPS, type ViewKey } from './lib/nav';
 import type { ConversationSummary, Provider, SystemStatus, TaskInfo, TaskViewState } from './lib/types';
 import AgentsView from './views/AgentsView';
 import ChatView from './views/ChatView';
+import DebateView from './views/DebateView';
 import ModelCenterView from './views/ModelCenterView';
 import PlannedView from './views/PlannedView';
 import RecentView from './views/RecentView';
@@ -60,6 +61,12 @@ export default function App() {
   const [taskView, setTaskView] = useState<TaskViewState | null>(null);
   const [creatingTask, setCreatingTask] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+
+  // 双模式：collab = 智能体协作（保留原有多智能体任务），debate = 多模型讨论。
+  // 两套状态各自保留：切换模式只切视图，不清空 activeChatId / taskView / activeDebateId。
+  const [mode, setMode] = useState<AppMode>('collab');
+  const [lastCollabView, setLastCollabView] = useState<ViewKey>('recent');
+  const [activeDebateId, setActiveDebateId] = useState<string | null>(null);
 
   const mounted = useRef(true);
   const online = Boolean(status) && !error;
@@ -159,6 +166,8 @@ export default function App() {
   const startNewChat = async (prompt?: string) => {
     if (creatingChat) return;
     if (providers.filter((p) => p.enabled).length === 0) {
+      setMode('collab');
+      setLastCollabView('models');
       setView('models');
       setNotice('还没有可用的模型服务，请先添加并配置 API Key');
       return;
@@ -170,6 +179,7 @@ export default function App() {
       setTaskView(null);
       setActiveChatId(res.conversation.id);
       setChatTitle(res.conversation.title);
+      setMode('collab');
       setView('recent');
       void loadConversations();
     } catch (err) {
@@ -184,6 +194,8 @@ export default function App() {
     const text = goal.trim();
     if (!text) return;
     if (providers.filter((p) => p.enabled).length === 0) {
+      setMode('collab');
+      setLastCollabView('models');
       setView('models');
       setNotice('还没有可用的模型服务，请先添加并配置 API Key');
       return;
@@ -195,6 +207,7 @@ export default function App() {
       setTaskView(null);
       setActiveChatId(res.conversation.id);
       setChatTitle(res.conversation.title);
+      setMode('collab');
       setView('recent');
       void loadConversations();
     } catch (err) {
@@ -204,7 +217,21 @@ export default function App() {
     }
   };
 
-  const openConversation = (id: string) => {
+  const openConversation = async (id: string) => {
+    const conv = conversations.find((c) => c.id === id);
+    if (conv?.mode === 'debate') {
+      try {
+        const res = await apiGet<{ debates: { id: string }[] }>(`/api/v1/debates?conversation_id=${id}`, 10000);
+        if (res.debates.length > 0) {
+          setMode('debate');
+          setActiveDebateId(res.debates[0].id);
+          setView('debate');
+          return;
+        }
+      } catch {
+        /* 讨论记录读取失败时回退到普通对话视图 */
+      }
+    }
     setPendingPrompt(null);
     setTaskView(null);
     setChatTitle('');
@@ -243,8 +270,29 @@ export default function App() {
   };
 
   const goChatFromModels = () => {
+    setMode('collab');
+    setLastCollabView('recent');
     setView('recent');
     if (!activeChatId) void startNewChat();
+  };
+
+  /** 顶部模式切换：只切换工作视图，双方各自的对话 / 任务 / 讨论状态都保留 */
+  const changeMode = (next: AppMode) => {
+    if (next === mode) return;
+    if (next === 'debate') {
+      if (view !== 'debate') setLastCollabView(view);
+      setMode('debate');
+      setView('debate');
+      return;
+    }
+    setMode('collab');
+    setView(lastCollabView === 'debate' ? 'recent' : lastCollabView);
+  };
+
+  const openModels = () => {
+    setMode('collab');
+    setLastCollabView('models');
+    setView('models');
   };
 
   // ------------------------------------------------------------------ 渲染
@@ -252,6 +300,14 @@ export default function App() {
   const { group, label } = useMemo(() => locate(view), [view]);
   const moduleInfo = MODULES[view];
   const inChat = view === 'recent' && Boolean(activeChatId);
+  const inDebate = view === 'debate';
+  const quest = inDebate
+    ? activeDebateId
+      ? '多模型讨论'
+      : '讨论大厅'
+    : taskView?.task
+      ? `任务 · ${taskView.task.goal}`
+      : undefined;
 
   let content: ReactNode;
   if (view === 'recent') {
@@ -263,7 +319,7 @@ export default function App() {
         pendingPrompt={pendingPrompt}
         onPendingConsumed={() => setPendingPrompt(null)}
         onBack={backToRecent}
-        onOpenModels={() => setView('models')}
+        onOpenModels={openModels}
         onConversationsChanged={() => void loadConversations()}
         onTitleChange={(t) => setChatTitle(t)}
         onTaskView={setTaskView}
@@ -285,7 +341,7 @@ export default function App() {
         onOpenConversation={openConversation}
         onDeleteConversation={(id) => deleteConversation(id)}
         onTogglePin={togglePin}
-        onOpenModels={() => setView('models')}
+        onOpenModels={openModels}
         onRefreshConversations={() => void loadConversations()}
       />
     );
@@ -302,6 +358,17 @@ export default function App() {
         }}
         onBack={() => setView('recent')}
         onOpenChat={goChatFromModels}
+      />
+    );
+  } else if (view === 'debate') {
+    content = (
+      <DebateView
+        providers={providers}
+        limits={status?.debate ?? null}
+        activeSessionId={activeDebateId}
+        onActiveSessionChange={setActiveDebateId}
+        onOpenModels={openModels}
+        onConversationsChanged={() => void loadConversations()}
       />
     );
   } else if (view === 'agents') {
@@ -328,7 +395,7 @@ export default function App() {
         onOpenConversation={openConversation}
         onDeleteConversation={(id) => deleteConversation(id)}
         onTogglePin={togglePin}
-        onOpenModels={() => setView('models')}
+        onOpenModels={openModels}
         onRefreshConversations={() => void loadConversations()}
       />
     );
@@ -348,6 +415,13 @@ export default function App() {
         creating={creatingChat}
         version={status?.app.version}
         onNavigate={(v) => {
+          if (v === 'debate') {
+            if (view !== 'debate') setLastCollabView(view);
+            setMode('debate');
+            setView('debate');
+            return;
+          }
+          if (mode === 'debate') setMode('collab');
           // 点「最近对话」始终回到会话列表；进入其他模块时保留当前会话，回来可继续
           if (v === 'recent') {
             setActiveChatId(null);
@@ -356,6 +430,7 @@ export default function App() {
             setPendingPrompt(null);
             void loadConversations();
           }
+          setLastCollabView(v);
           setView(v);
         }}
         onNewChat={() => void startNewChat()}
@@ -366,11 +441,14 @@ export default function App() {
         <TopBar
           title={inChat && chatTitle ? chatTitle : label}
           group={group}
+          mode={mode}
+          quest={quest}
           online={online}
           loading={loading}
           port={status?.security.port ?? null}
           theme={theme}
-          panelOpen={panelOpen}
+          panelOpen={!inDebate && panelOpen}
+          onModeChange={changeMode}
           onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
           onTogglePanel={() => setPanelOpen((o) => !o)}
           onRefresh={() => void load(true)}
@@ -378,12 +456,14 @@ export default function App() {
         <main className={`min-h-0 flex-1 ${inChat ? 'overflow-hidden' : 'overflow-y-auto'}`}>{content}</main>
       </div>
 
-      <AgentPanel
-        open={panelOpen}
-        onClose={() => setPanelOpen(false)}
-        taskView={view === 'recent' && activeChatId ? taskView : null}
-        discussion={status?.discussion ?? null}
-      />
+      {!inDebate && (
+        <AgentPanel
+          open={panelOpen}
+          onClose={() => setPanelOpen(false)}
+          taskView={view === 'recent' && activeChatId ? taskView : null}
+          discussion={status?.discussion ?? null}
+        />
+      )}
 
       {notice && (
         <div className="toast fade-up" role="status">

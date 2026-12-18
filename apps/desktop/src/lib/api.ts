@@ -3,7 +3,7 @@
  * - 开发环境：请求同源 /api，由 Vite 代理注入令牌（页面里没有令牌）
  * - Tauri 环境：动态 import @tauri-apps/api，经 IPC 取端口与令牌后直连 127.0.0.1
  */
-import type { ChatEvent, SystemStatus, TaskEvent } from './types';
+import type { ChatEvent, DebateEvent, SystemStatus, TaskEvent } from './types';
 
 export type { SystemStatus } from './types';
 
@@ -208,4 +208,19 @@ export async function streamTaskEvents(
 ): Promise<void> {
   const res = await openSSE(`/api/v1/tasks/${taskId}/events?after=${Math.max(0, Math.floor(after))}`, { method: 'GET' }, signal);
   await pumpSSE<TaskEvent>(res, onEvent);
+}
+
+/**
+ * 订阅多模型讨论事件流（GET SSE，按 seq 续传）。
+ * 流在讨论进入终态（completed / failed / cancelled）且无新事件后由后端结束；
+ * 断线时调用方可用最后收到的 seq 作为 after 重新订阅。
+ */
+export async function streamDebateEvents(
+  sessionId: string,
+  after: number,
+  onEvent: (ev: DebateEvent) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const res = await openSSE(`/api/v1/debates/${sessionId}/events?after=${Math.max(0, Math.floor(after))}`, { method: 'GET' }, signal);
+  await pumpSSE<DebateEvent>(res, onEvent);
 }

@@ -1,10 +1,11 @@
 /** 前端共享类型（与后端接口字段一一对应）。 */
 
-export type ProviderKind = 'openai' | 'anthropic' | 'openai_compatible' | 'ollama';
+export type ProviderKind = 'openai' | 'anthropic' | 'gemini' | 'openai_compatible' | 'ollama';
 
 export const KIND_LABELS: Record<ProviderKind, string> = {
   openai: 'OpenAI',
   anthropic: 'Anthropic',
+  gemini: 'Google Gemini',
   openai_compatible: 'OpenAI 兼容',
   ollama: 'Ollama（本地）',
 };
@@ -12,6 +13,7 @@ export const KIND_LABELS: Record<ProviderKind, string> = {
 export const KIND_DEFAULT_URL: Record<ProviderKind, string> = {
   openai: 'https://api.openai.com/v1',
   anthropic: 'https://api.anthropic.com/v1',
+  gemini: 'https://generativelanguage.googleapis.com/v1beta',
   openai_compatible: '',
   ollama: 'http://127.0.0.1:11434',
 };
@@ -19,6 +21,7 @@ export const KIND_DEFAULT_URL: Record<ProviderKind, string> = {
 export const KIND_NEEDS_KEY: Record<ProviderKind, boolean> = {
   openai: true,
   anthropic: true,
+  gemini: true,
   openai_compatible: true,
   ollama: false,
 };
@@ -44,6 +47,15 @@ export interface DiscussionConfig {
   timeout_seconds: number;
 }
 
+export interface DebateLimits {
+  default_rounds: number;
+  max_rounds: number;
+  max_participants: number;
+  token_budget: number;
+  timeout_seconds: number;
+  cost_budget: number;
+}
+
 export interface SystemStatus {
   app: { name: string; version: string; phase: string };
   platform: { os: string; release: string; python: string };
@@ -52,16 +64,69 @@ export interface SystemStatus {
   security: { auth: string; bind: string; port: number; cors_origins: string[]; max_file_size_mb: number };
   credentials: CredentialsInfo;
   discussion: DiscussionConfig;
+  debate?: DebateLimits;
   features: FeatureInfo[];
+}
+
+export interface PricingConfig {
+  input_per_mtok?: number;
+  output_per_mtok?: number;
+  currency?: string;
+}
+
+export interface ModelCapabilities {
+  chat?: boolean;
+  stream?: boolean;
+  usage?: boolean;
+  tools?: boolean;
+  structured_output?: boolean;
+  [key: string]: boolean | undefined;
+}
+
+export interface ModelCatalogItem {
+  id: string;
+  provider_id: string;
+  model_id: string;
+  label: string;
+  context_window: number;
+  input_price: number;
+  output_price: number;
+  currency: string;
+  capabilities: ModelCapabilities;
+  source: string;
+  enabled: boolean;
+  is_default: boolean;
+}
+
+export interface VendorPreset {
+  key: string;
+  label: string;
+  kind: ProviderKind;
+  base_url: string;
+  models: string[];
+  needs_key: boolean;
+}
+
+export interface FetchModelsResult {
+  ok: boolean;
+  code?: string;
+  message?: string;
+  fetched?: number;
+  added?: number;
+  models?: ModelCatalogItem[];
 }
 
 export interface Provider {
   id: string;
   name: string;
   kind: ProviderKind;
+  vendor?: string;
   base_url: string;
   default_model: string;
   fallback_models: string[];
+  pricing?: PricingConfig;
+  capabilities?: ModelCapabilities;
+  models?: ModelCatalogItem[];
   enabled: boolean;
   is_default: boolean;
   has_key: boolean;
@@ -87,9 +152,11 @@ export interface ProviderTestResult {
 export interface ProviderPayload {
   name: string;
   kind: ProviderKind;
+  vendor?: string;
   base_url: string;
   default_model: string;
   fallback_models: string[];
+  pricing?: PricingConfig;
   api_key?: string;
   enabled?: boolean;
   is_default?: boolean;
@@ -165,12 +232,13 @@ export interface ModelOption {
   enabled: boolean;
 }
 
-/** 把供应商列表展开成可选模型列表（默认模型 + 备用模型）。 */
+/** 把供应商列表展开成可选模型列表（默认模型 + 备用模型 + 模型目录中启用的模型）。 */
 export function buildModelOptions(providers: Provider[]): ModelOption[] {
   const out: ModelOption[] = [];
   const sorted = [...providers].sort((a, b) => Number(b.is_default) - Number(a.is_default) || a.created_at - b.created_at);
   for (const p of sorted) {
-    const models = [p.default_model, ...p.fallback_models].filter(Boolean);
+    const catalog = (p.models ?? []).filter((m) => m.enabled !== false).map((m) => m.model_id);
+    const models = [p.default_model, ...p.fallback_models, ...catalog].filter(Boolean);
     for (const model of Array.from(new Set(models))) {
       out.push({ providerId: p.id, providerName: p.name, model, isDefaultProvider: p.is_default, enabled: p.enabled });
     }
@@ -366,3 +434,228 @@ export const TASK_STATUS_LABELS: Record<string, string> = {
   cancelled: '已取消',
   failed: '任务失败',
 };
+
+// --------------------------------------------------------------------------- 升级：多模型讨论模式
+
+export type DebateStatus = 'queued' | 'running' | 'paused' | 'completed' | 'failed' | 'cancelled';
+export type DebateStageKey = 'independent' | 'cross_review' | 'revise' | 'review' | 'done' | '';
+export type ParticipantStatus =
+  | 'idle'
+  | 'queued'
+  | 'thinking'
+  | 'streaming'
+  | 'reviewing'
+  | 'challenging'
+  | 'revising'
+  | 'completed'
+  | 'failed'
+  | 'cancelled'
+  | 'waiting_approval'
+  | 'removed'
+  | string;
+
+export interface DebateOptions {
+  rounds?: number;
+  token_budget?: number;
+  timeout_seconds?: number;
+  cost_budget?: number;
+  reviewer_participant_id?: string;
+  [key: string]: unknown;
+}
+
+export interface DebateCost {
+  tokens_used?: number;
+  prompt_tokens?: number;
+  completion_tokens?: number;
+  model_calls?: number;
+  cost?: number;
+  cost_budget?: number;
+  currency?: string;
+  pricing_configured?: boolean;
+  budget?: number;
+  rounds?: number;
+}
+
+export interface DebateSession {
+  id: string;
+  conversation_id: string | null;
+  goal: string;
+  status: DebateStatus;
+  stage: DebateStageKey;
+  round: number;
+  rounds: number;
+  options: DebateOptions;
+  conclusion: DebateConclusion | null;
+  cost: DebateCost;
+  error: string;
+  created_at: number;
+  updated_at: number;
+  participants?: DebateParticipant[];
+}
+
+export interface DebateParticipant {
+  id: string;
+  session_id: string;
+  position: number;
+  provider_id: string;
+  provider_name: string;
+  vendor: string;
+  model: string;
+  display_name: string;
+  status: ParticipantStatus;
+  stage: string;
+  round: number;
+  tokens_used: number;
+  prompt_tokens: number;
+  completion_tokens: number;
+  calls: number;
+  cost: number;
+  last_latency_ms: number;
+  error: string;
+  created_at: number;
+  updated_at: number;
+}
+
+export interface DebateMessage {
+  id: string;
+  session_id: string;
+  participant_id: string;
+  participant_label: string;
+  round: number;
+  stage: string;
+  kind: 'analysis' | 'review' | 'revision' | 'final' | string;
+  content: string;
+  structured: Record<string, any> | null;
+  token_in: number;
+  token_out: number;
+  duration_ms: number;
+  seq: number;
+  created_at: number;
+}
+
+export interface DebateOpinion {
+  id: string;
+  session_id: string;
+  round: number;
+  from_participant_id: string;
+  from_label: string;
+  target_participant_id: string;
+  target_label: string;
+  kind: string;
+  claim: string;
+  rationale: string;
+  severity: string;
+  accepted: boolean | null;
+  response: string;
+  created_at: number;
+  updated_at: number;
+}
+
+export interface DebateRevision {
+  id: string;
+  session_id: string;
+  participant_id: string;
+  participant_label: string;
+  round: number;
+  original_content: string;
+  revised_content: string;
+  accepted: { opinion_id: string; claim: string; reason: string }[];
+  rejected: { opinion_id: string; claim: string; reason: string }[];
+  change_summary: string;
+  created_at: number;
+}
+
+export interface DebateConclusion {
+  id: string;
+  session_id: string;
+  reviewer_participant_id: string;
+  reviewer_label: string;
+  summary: string;
+  consensus: string[];
+  disagreements: { topic: string; positions: { model: string; stance: string }[]; reason: string }[];
+  tradeoffs: string[];
+  risks: string[];
+  recommendation: { choice?: string; reason?: string; alternatives?: string[] };
+  tasks: { title: string; detail: string; priority: string }[];
+  degraded: boolean;
+  stop_reason: string;
+  created_at: number;
+}
+
+export interface DebateDetail {
+  session: DebateSession;
+  participants: DebateParticipant[];
+  messages: DebateMessage[];
+  opinions: DebateOpinion[];
+  revisions: DebateRevision[];
+  conclusion: DebateConclusion | null;
+}
+
+export interface DebateEvent {
+  seq: number;
+  type: string;
+  session_id: string;
+  payload: Record<string, any>;
+  created_at: number;
+}
+
+export interface DebateLogEntry {
+  seq: number;
+  type: string;
+  text: string;
+  tone: 'info' | 'ok' | 'warn' | 'danger' | 'accent';
+  created_at: number;
+}
+
+export const DEBATE_STAGE_LABELS: Record<string, string> = {
+  independent: '独立分析',
+  cross_review: '交叉阅读',
+  revise: '修改方案',
+  review: '最终评审',
+  done: '已完成',
+  '': '准备中',
+};
+
+export const DEBATE_STAGE_SHORT: Record<string, string> = {
+  independent: '独立分析',
+  cross_review: '交叉质疑',
+  revise: '修改方案',
+  review: '最终评审',
+  done: '完成',
+};
+
+export const DEBATE_STATUS_LABELS: Record<string, string> = {
+  queued: '排队中',
+  running: '进行中',
+  paused: '已暂停',
+  completed: '已完成',
+  failed: '失败',
+  cancelled: '已取消',
+};
+
+export const PARTICIPANT_STATUS_LABELS: Record<string, string> = {
+  idle: '待命',
+  queued: '排队中',
+  thinking: '思考中',
+  streaming: '生成中',
+  reviewing: '评审中',
+  challenging: '提出异议',
+  revising: '修改方案',
+  completed: '已完成',
+  failed: '调用失败',
+  cancelled: '已取消',
+  waiting_approval: '等待批准',
+  removed: '已移出',
+};
+
+export const OPINION_KIND_LABELS: Record<string, string> = {
+  factual_error: '事实错误',
+  logical_error: '逻辑错误',
+  technical_disagreement: '技术分歧',
+  preference: '个人偏好',
+  acceptable_alternative: '可接受的不同方案',
+};
+
+export const SEVERITY_LABELS: Record<string, string> = { high: '高', medium: '中', low: '低' };
+export const DEBATE_ACTIVE_STATUSES: DebateStatus[] = ['queued', 'running', 'paused'];
+export const DEBATE_TERMINAL_STATUSES: DebateStatus[] = ['completed', 'failed', 'cancelled'];

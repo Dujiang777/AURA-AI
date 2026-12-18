@@ -1,9 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  Boxes,
   Check,
   Cpu,
+  Download,
   Eye,
   EyeOff,
   KeyRound,
@@ -17,17 +19,21 @@ import {
   TriangleAlert,
   X,
 } from 'lucide-react';
-import { ApiError, apiPatch, apiPost, apiDelete } from '../lib/api';
+import { ApiError, apiPatch, apiPost, apiDelete, apiGet } from '../lib/api';
 import {
   KIND_DEFAULT_URL,
   KIND_LABELS,
   KIND_NEEDS_KEY,
   type CredentialsInfo,
+  type FetchModelsResult,
+  type ModelCatalogItem,
   type Provider,
   type ProviderKind,
   type ProviderPayload,
   type ProviderTestResult,
+  type VendorPreset,
 } from '../lib/types';
+import { vendorLabel } from '../lib/debate';
 
 interface Props {
   providers: Provider[];
@@ -43,9 +49,13 @@ interface FormState {
   id: string | null;
   name: string;
   kind: ProviderKind;
+  vendor: string;
   base_url: string;
   default_model: string;
   fallback: string;
+  input_price: string;
+  output_price: string;
+  currency: string;
   api_key: string;
   enabled: boolean;
 }
@@ -54,35 +64,25 @@ const EMPTY_FORM: FormState = {
   id: null,
   name: '',
   kind: 'openai_compatible',
+  vendor: 'custom',
   base_url: '',
   default_model: '',
   fallback: '',
+  input_price: '',
+  output_price: '',
+  currency: 'CNY',
   api_key: '',
   enabled: true,
 };
 
-const PRESETS: { label: string; hint: string; patch: Partial<FormState> }[] = [
-  {
-    label: 'DeepSeek',
-    hint: 'OpenAI 兼容',
-    patch: { name: 'DeepSeek', kind: 'openai_compatible', base_url: 'https://api.deepseek.com/v1', default_model: 'deepseek-chat', fallback: 'deepseek-reasoner' },
-  },
-  {
-    label: 'OpenAI',
-    hint: '官方',
-    patch: { name: 'OpenAI', kind: 'openai', base_url: '', default_model: '' },
-  },
-  {
-    label: 'Anthropic',
-    hint: '官方',
-    patch: { name: 'Anthropic', kind: 'anthropic', base_url: '', default_model: '' },
-  },
-  {
-    label: 'Ollama 本地',
-    hint: '无需 Key',
-    patch: { name: 'Ollama', kind: 'ollama', base_url: '', default_model: '', fallback: '' },
-  },
-];
+const VENDOR_KIND_LABEL: Record<string, string> = {
+  openai: '官方',
+  anthropic: '官方',
+  google: 'Gemini 协议',
+  ollama: '无需 Key',
+  openai_compatible: 'OpenAI 兼容',
+  custom: '自定义',
+};
 
 function splitModels(raw: string): string[] {
   return Array.from(new Set(raw.split(/[,，\n]/).map((s) => s.trim()).filter(Boolean)));
@@ -110,15 +110,57 @@ export default function ModelCenterView({ providers, loading, error, credentials
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
+  // 供应商预置（来自后端 /providers/vendors，前端不硬编码模型名与端点）
+  const [vendors, setVendors] = useState<VendorPreset[]>([]);
+  // 模型目录展开状态与管理输入
+  const [catalogOpenId, setCatalogOpenId] = useState<string | null>(null);
+  const [newModel, setNewModel] = useState<Record<string, string>>({});
+  const [catalogBusy, setCatalogBusy] = useState<string | null>(null);
+  const [catalogMsg, setCatalogMsg] = useState<Record<string, { ok: boolean; text: string }>>({});
+
+  useEffect(() => {
+    let alive = true;
+    apiGet<{ vendors: VendorPreset[] }>('/api/v1/providers/vendors')
+      .then((res) => {
+        if (alive) setVendors(res.vendors);
+      })
+      .catch(() => {
+        /* 预置读取失败不影响已有服务的编辑 */
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   const enabledCount = useMemo(() => providers.filter((p) => p.enabled).length, [providers]);
+
+  const presetOf = (vendor: string) => vendors.find((v) => v.key === vendor);
 
   // ------------------------------------------------------------------ 表单
 
-  const openCreate = (preset?: Partial<FormState>) => {
-    setForm({ ...EMPTY_FORM, ...(preset ?? {}) });
+  const openCreate = (patch?: Partial<FormState>) => {
+    setForm({ ...EMPTY_FORM, ...(patch ?? {}) });
     setFormError(null);
     setFormTest(null);
     setShowKey(false);
+  };
+
+  const applyVendor = (vendorKey: string) => {
+    const preset = presetOf(vendorKey);
+    if (!preset) {
+      patchForm({ vendor: vendorKey });
+      return;
+    }
+    const oldDefault = KIND_DEFAULT_URL[form?.kind ?? 'openai_compatible'];
+    const keepBase = form && form.base_url && form.base_url !== oldDefault;
+    patchForm({
+      vendor: preset.key,
+      kind: preset.kind,
+      name: form && form.name.trim() ? form.name : preset.label,
+      base_url: keepBase ? form?.base_url ?? '' : preset.base_url,
+      default_model: preset.models[0] ?? '',
+      fallback: preset.models.slice(1).join(', '),
+    });
   };
 
   const openEdit = (p: Provider) => {
@@ -126,9 +168,13 @@ export default function ModelCenterView({ providers, loading, error, credentials
       id: p.id,
       name: p.name,
       kind: p.kind,
+      vendor: p.vendor || 'custom',
       base_url: p.base_url,
       default_model: p.default_model,
       fallback: p.fallback_models.join(', '),
+      input_price: p.pricing?.input_per_mtok ? String(p.pricing.input_per_mtok) : '',
+      output_price: p.pricing?.output_per_mtok ? String(p.pricing.output_per_mtok) : '',
+      currency: p.pricing?.currency || 'CNY',
       api_key: '',
       enabled: p.enabled,
     });
@@ -155,9 +201,15 @@ export default function ModelCenterView({ providers, loading, error, credentials
     return {
       name: form.name.trim(),
       kind: form.kind,
+      vendor: form.vendor || 'custom',
       base_url: form.base_url.trim(),
       default_model: form.default_model.trim(),
       fallback_models: splitModels(form.fallback),
+      pricing: {
+        input_per_mtok: Number(form.input_price) || 0,
+        output_per_mtok: Number(form.output_price) || 0,
+        currency: (form.currency || 'CNY').trim().toUpperCase() || 'CNY',
+      },
       enabled: form.enabled,
     };
   };
@@ -204,9 +256,11 @@ export default function ModelCenterView({ providers, loading, error, credentials
       if (form.id) {
         const body: Record<string, unknown> = {
           name: base.name,
+          vendor: base.vendor,
           base_url: base.base_url,
           default_model: base.default_model,
           fallback_models: base.fallback_models,
+          pricing: base.pricing,
           enabled: base.enabled,
         };
         if (form.api_key.trim()) body.api_key = form.api_key.trim();
@@ -269,6 +323,58 @@ export default function ModelCenterView({ providers, loading, error, credentials
     }
   };
 
+  // ------------------------------------------------------------------ 模型目录
+
+  const fetchRemoteModels = async (p: Provider) => {
+    setCatalogBusy(`fetch-${p.id}`);
+    setCatalogMsg((m) => ({ ...m, [p.id]: { ok: true, text: '正在从供应商接口获取模型列表…' } }));
+    try {
+      const res = await apiPost<FetchModelsResult>(`/api/v1/providers/${p.id}/fetch-models`, {}, 40000);
+      if (res.ok) {
+        setCatalogMsg((m) => ({
+          ...m,
+          [p.id]: { ok: true, text: `远端返回 ${res.fetched ?? 0} 个模型，新增 ${res.added ?? 0} 个到目录` },
+        }));
+        await onChanged();
+      } else {
+        setCatalogMsg((m) => ({ ...m, [p.id]: { ok: false, text: `获取失败：${res.message || res.code || '未知错误'}` } }));
+      }
+    } catch (err) {
+      setCatalogMsg((m) => ({ ...m, [p.id]: { ok: false, text: err instanceof ApiError ? err.message : '获取模型列表失败' } }));
+    } finally {
+      setCatalogBusy(null);
+    }
+  };
+
+  const addCatalogModel = async (p: Provider) => {
+    const modelId = (newModel[p.id] || '').trim();
+    if (!modelId) return;
+    setCatalogBusy(`add-${p.id}`);
+    try {
+      await apiPost(`/api/v1/providers/${p.id}/models`, { model_id: modelId });
+      setNewModel((m) => ({ ...m, [p.id]: '' }));
+      setCatalogMsg((m) => ({ ...m, [p.id]: { ok: true, text: `已手动添加模型 ${modelId}` } }));
+      await onChanged();
+    } catch (err) {
+      setCatalogMsg((m) => ({ ...m, [p.id]: { ok: false, text: err instanceof ApiError ? err.message : '添加模型失败' } }));
+    } finally {
+      setCatalogBusy(null);
+    }
+  };
+
+  const removeCatalogModel = async (p: Provider, modelId: string) => {
+    setCatalogBusy(`del-${p.id}-${modelId}`);
+    try {
+      await apiDelete(`/api/v1/providers/${p.id}/models?model_id=${encodeURIComponent(modelId)}`);
+      setCatalogMsg((m) => ({ ...m, [p.id]: { ok: true, text: `已移除模型 ${modelId}` } }));
+      await onChanged();
+    } catch (err) {
+      setCatalogMsg((m) => ({ ...m, [p.id]: { ok: false, text: err instanceof ApiError ? err.message : '移除模型失败' } }));
+    } finally {
+      setCatalogBusy(null);
+    }
+  };
+
   // ------------------------------------------------------------------ 渲染
 
   return (
@@ -283,14 +389,14 @@ export default function ModelCenterView({ providers, loading, error, credentials
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-[24px] font-semibold tracking-tight text-ink">模型中心</h1>
               <span className="mono rounded-full px-2.5 py-1 text-[10px] tracking-[0.06em]" style={{ background: 'var(--ok-soft)', color: 'var(--ok)' }}>
-                阶段二 · 已启用
+                供应商管理中心 · 已启用
               </span>
             </div>
             <div className="mt-1.5 text-[12.5px] text-muted">
-              已配置 {providers.length} 个服务 · {enabledCount} 个启用中 · OpenAI / Anthropic / OpenAI 兼容 / 本地 Ollama
+              已配置 {providers.length} 个服务 · {enabledCount} 个启用中 · OpenAI / Anthropic / Gemini / DeepSeek / 智谱 / 通义千问 / 月之暗面 / Ollama / OpenAI 兼容 / 自定义
             </div>
             <p className="mt-3 max-w-[640px] text-[13px] leading-[1.85] text-muted">
-              添加模型服务后即可在对话中切换使用。API Key 通过系统凭据库保存，数据库只记录凭据引用名，界面只显示掩码。
+              每个供应商独立配置 Base URL、模型目录、请求参数与费用单价，可按模型测试响应。API Key 只保存在系统凭据库，数据库仅记录凭据引用与掩码；模型与端点不做硬编码，支持从供应商接口动态获取模型列表。
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -363,13 +469,31 @@ export default function ModelCenterView({ providers, loading, error, credentials
               选择一个常用服务快速填入模板，再填写你的 API Key 与模型名称。Key 只会保存在本机系统凭据库。
             </p>
             <div className="mt-5 flex flex-wrap justify-center gap-2">
-              {PRESETS.map((p) => (
-                <button key={p.label} type="button" className="ghost-btn h-9" onClick={() => openCreate(p.patch)}>
+              {(vendors.length > 0 ? vendors : []).map((v) => (
+                <button
+                  key={v.key}
+                  type="button"
+                  className="ghost-btn h-9"
+                  onClick={() =>
+                    openCreate({
+                      name: v.label,
+                      vendor: v.key,
+                      kind: v.kind,
+                      base_url: v.base_url,
+                      default_model: v.models[0] ?? '',
+                      fallback: v.models.slice(1).join(', '),
+                    })
+                  }
+                >
                   <Plus size={13} />
-                  {p.label}
-                  <span className="mono text-[9.5px] text-faint">{p.hint}</span>
+                  {v.label}
+                  <span className="mono text-[9.5px] text-faint">{VENDOR_KIND_LABEL[v.key] || v.kind}</span>
                 </button>
               ))}
+              <button type="button" className="ghost-btn h-9" onClick={() => openCreate()}>
+                <Plus size={13} />
+                自定义供应商
+              </button>
             </div>
           </div>
         )}
@@ -392,6 +516,9 @@ export default function ModelCenterView({ providers, loading, error, credentials
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[14.5px] font-medium text-ink">{p.name}</span>
                   <span className="mono rounded-full border border-line px-2 py-0.5 text-[9.5px] tracking-[0.05em] text-muted">{KIND_LABELS[p.kind]}</span>
+                  <span className="mono rounded-full px-2 py-0.5 text-[9.5px]" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
+                    {vendorLabel(p.vendor)}
+                  </span>
                   {p.is_default && (
                     <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
                       <Star size={10} fill="currentColor" />
@@ -495,6 +622,115 @@ export default function ModelCenterView({ providers, loading, error, credentials
                   </div>
                 </div>
 
+                {/* 费用 · 能力标记 · 模型目录 */}
+                <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-line bg-panel-strong px-3 py-2 text-[11px] text-muted">
+                  <span>
+                    <span className="text-faint">费用单价：</span>
+                    {Number(p.pricing?.input_per_mtok || 0) > 0 || Number(p.pricing?.output_per_mtok || 0) > 0 ? (
+                      <span className="mono text-[10.5px] text-ink">
+                        输入 {Number(p.pricing?.input_per_mtok || 0)} / 输出 {Number(p.pricing?.output_per_mtok || 0)} {p.pricing?.currency || 'CNY'} · 每百万 tokens
+                      </span>
+                    ) : (
+                      <span className="text-faint">未配置（讨论费用按 0 统计）</span>
+                    )}
+                  </span>
+                  <span className="hidden h-3 w-px sm:inline-block" style={{ background: 'var(--line)' }} />
+                  <span className="flex flex-wrap items-center gap-1">
+                    {(['chat', 'stream', 'usage', 'tools', 'structured_output'] as const).map((cap) => {
+                      const on = Boolean(p.capabilities?.[cap]);
+                      const label = { chat: '对话', stream: '流式', usage: 'Token 统计', tools: '工具调用', structured_output: '结构化输出' }[cap];
+                      return (
+                        <span
+                          key={cap}
+                          className="rounded-full px-1.5 py-0.5 text-[9.5px]"
+                          style={{
+                            background: on ? 'var(--ok-soft)' : 'var(--panel)',
+                            color: on ? 'var(--ok)' : 'var(--faint)',
+                            border: `1px solid ${on ? 'color-mix(in srgb, var(--ok) 30%, transparent)' : 'var(--line)'}`,
+                          }}
+                          title={on ? '适配层支持' : '当前适配层不支持该能力（如实标记，不会假装支持）'}
+                        >
+                          {label}
+                          {on ? '' : ' · 不支持'}
+                        </span>
+                      );
+                    })}
+                  </span>
+                  <button
+                    type="button"
+                    className="ghost-btn ml-auto h-7"
+                    onClick={() => setCatalogOpenId(catalogOpenId === p.id ? null : p.id)}
+                  >
+                    <Boxes size={12} />
+                    模型目录{(p.models ?? []).length} 个
+                  </button>
+                </div>
+
+                {catalogOpenId === p.id && (
+                  <div className="mt-2 rounded-xl border border-line bg-panel-strong px-3 py-2.5">
+                    <div className="flex flex-wrap gap-1.5">
+                      {(p.models ?? []).length === 0 && <span className="text-[11.5px] text-faint">目录为空，可手动添加或从远端获取</span>}
+                      {(p.models ?? []).map((m: ModelCatalogItem) => (
+                        <span key={m.id} className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-panel px-2 py-1 text-[11px]">
+                          <span className="mono text-[11px] text-ink">{m.model_id}</span>
+                          {m.is_default && (
+                            <span className="rounded-full px-1.5 text-[9px]" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
+                              默认
+                            </span>
+                          )}
+                          <span className="mono text-[9px] text-faint">{m.source === 'remote' ? '远端' : m.source === 'preset' ? '预置' : '手动'}</span>
+                          {!m.is_default && (
+                            <button
+                              type="button"
+                              className="text-faint transition-colors hover:text-danger"
+                              disabled={catalogBusy === `del-${p.id}-${m.model_id}`}
+                              onClick={() => void removeCatalogModel(p, m.model_id)}
+                              title="从模型目录移除（不影响默认模型）"
+                              aria-label={`移除模型 ${m.model_id}`}
+                            >
+                              <X size={11} />
+                            </button>
+                          )}
+                        </span>
+                      ))}
+                    </div>
+                    <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                      <input
+                        className="field mono"
+                        style={{ height: 32, maxWidth: 220, fontSize: 12 }}
+                        placeholder="手动添加模型 ID"
+                        value={newModel[p.id] ?? ''}
+                        spellCheck={false}
+                        onChange={(e) => setNewModel((mm) => ({ ...mm, [p.id]: e.target.value }))}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') void addCatalogModel(p);
+                        }}
+                      />
+                      <button type="button" className="ghost-btn h-8" disabled={catalogBusy === `add-${p.id}` || !(newModel[p.id] || '').trim()} onClick={() => void addCatalogModel(p)}>
+                        <Plus size={12} />
+                        手动添加
+                      </button>
+                      <button type="button" className="ghost-btn h-8" disabled={catalogBusy === `fetch-${p.id}`} onClick={() => void fetchRemoteModels(p)}>
+                        <Download size={12} className={catalogBusy === `fetch-${p.id}` ? 'animate-spin' : ''} />
+                        {catalogBusy === `fetch-${p.id}` ? '获取中…' : '获取模型列表'}
+                      </button>
+                      <span className="text-[10.5px] text-faint">动态拉取不会改变默认 / 备用模型</span>
+                    </div>
+                    {catalogMsg[p.id] && (
+                      <div
+                        className="mt-2 rounded-lg border px-2.5 py-1.5 text-[11.5px]"
+                        style={{
+                          borderColor: catalogMsg[p.id].ok ? 'color-mix(in srgb, var(--ok) 32%, transparent)' : 'color-mix(in srgb, var(--danger) 40%, transparent)',
+                          background: catalogMsg[p.id].ok ? 'var(--ok-soft)' : 'var(--danger-soft)',
+                          color: 'var(--text)',
+                        }}
+                      >
+                        {catalogMsg[p.id].text}
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {result && (
                   <div
                     className="mt-3 flex items-start gap-2 rounded-xl border px-3 py-2 text-[12px]"
@@ -554,22 +790,42 @@ export default function ModelCenterView({ providers, loading, error, credentials
 
             {!form.id && (
               <div className="mt-4">
-                <div className="mb-2 text-[11px] text-faint">快速模板</div>
+                <div className="mb-2 text-[11px] text-faint">厂商预置（来自后端供应商目录，可再手动修改）</div>
                 <div className="flex flex-wrap gap-2">
-                  {PRESETS.map((p) => (
+                  {vendors.map((v) => (
                     <button
-                      key={p.label}
+                      key={v.key}
                       type="button"
                       className="chip cursor-pointer transition-colors hover:border-line-strong"
+                      title={v.base_url || '自定义 Base URL'}
                       onClick={() => {
-                        setForm({ ...EMPTY_FORM, ...p.patch });
+                        const patch: Partial<FormState> = {
+                          name: v.label,
+                          vendor: v.key,
+                          kind: v.kind,
+                          base_url: v.base_url,
+                          default_model: v.models[0] ?? '',
+                          fallback: v.models.slice(1).join(', '),
+                        };
+                        setForm({ ...EMPTY_FORM, ...patch });
                         setFormTest(null);
                         setFormError(null);
                       }}
                     >
-                      {p.label}
+                      {v.label}
                     </button>
                   ))}
+                  <button
+                    type="button"
+                    className="chip cursor-pointer transition-colors hover:border-line-strong"
+                    onClick={() => {
+                      setForm({ ...EMPTY_FORM });
+                      setFormTest(null);
+                      setFormError(null);
+                    }}
+                  >
+                    自定义
+                  </button>
                 </div>
               </div>
             )}
@@ -588,13 +844,27 @@ export default function ModelCenterView({ providers, loading, error, credentials
                   />
                 </label>
                 <label className="block">
-                  <span className="mb-1.5 block text-[12px] text-muted">服务类型</span>
+                  <span className="mb-1.5 block text-[12px] text-muted">厂商标识</span>
+                  <select className="field" value={form.vendor} onChange={(e) => applyVendor(e.target.value)}>
+                    <option value="custom">自定义 / 其他</option>
+                    {vendors.map((v) => (
+                      <option key={v.key} value={v.key}>
+                        {v.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="block">
+                  <span className="mb-1.5 block text-[12px] text-muted">协议适配器（服务类型）</span>
                   <select
                     className="field"
                     value={form.kind}
                     disabled={Boolean(form.id)}
                     onChange={(e) => changeKind(e.target.value as ProviderKind)}
-                    title={form.id ? '已有服务的类型不可修改' : undefined}
+                    title={form.id ? '已有服务的协议类型不可修改' : undefined}
                   >
                     {(Object.keys(KIND_LABELS) as ProviderKind[]).map((k) => (
                       <option key={k} value={k}>
@@ -603,12 +873,23 @@ export default function ModelCenterView({ providers, loading, error, credentials
                     ))}
                   </select>
                 </label>
+                <label className="block">
+                  <span className="mb-1.5 block text-[12px] text-muted">当前适配层能力（如实标记）</span>
+                  <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-line bg-panel px-2.5 py-2 text-[10.5px]">
+                    {(['chat', 'stream', 'usage', 'tools', 'structured_output'] as const).map((ck) => (
+                      <span key={ck} className="rounded-full px-1.5 py-0.5" style={{ background: 'var(--panel-strong)', color: 'var(--faint)' }}>
+                        {{ chat: '对话', stream: '流式', usage: 'Token 统计', tools: '工具调用', structured_output: '结构化输出' }[ck]}
+                        {ck === 'tools' || ck === 'structured_output' ? ' · 不支持' : ''}
+                      </span>
+                    ))}
+                  </div>
+                </label>
               </div>
 
               <label className="block">
                 <span className="mb-1.5 block text-[12px] text-muted">
                   Base URL
-                  {form.kind === 'openai_compatible' ? <span style={{ color: 'var(--warn)' }}>（必填）</span> : <span className="text-faint">（留空使用默认地址）</span>}
+                  {form.kind === 'openai_compatible' && form.vendor === 'custom' ? <span style={{ color: 'var(--warn)' }}>（必填）</span> : <span className="text-faint">（留空使用默认地址）</span>}
                 </span>
                 <input
                   className="field mono"
@@ -626,7 +907,7 @@ export default function ModelCenterView({ providers, loading, error, credentials
                     className="field mono"
                     value={form.default_model}
                     onChange={(e) => patchForm({ default_model: e.target.value })}
-                    placeholder={form.kind === 'ollama' ? '例如 qwen2.5' : form.kind === 'anthropic' ? '例如 claude-sonnet-4-5' : '例如 deepseek-chat'}
+                    placeholder={form.kind === 'ollama' ? '例如 qwen2.5' : form.kind === 'anthropic' ? '例如 claude-sonnet-4-5' : form.kind === 'gemini' ? '例如 gemini-2.5-pro' : '例如 deepseek-chat'}
                     spellCheck={false}
                   />
                 </label>
@@ -640,6 +921,46 @@ export default function ModelCenterView({ providers, loading, error, credentials
                     spellCheck={false}
                   />
                 </label>
+              </div>
+
+              <div className="rounded-2xl border border-line bg-panel px-3.5 py-3">
+                <div className="mb-2 text-[12px] text-muted">
+                  费用单价<span className="text-faint">（每百万 tokens，用于多模型讨论的独立费用统计；留空按 0 计）</span>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <label className="block">
+                    <span className="mb-1 block text-[11px] text-faint">输入单价</span>
+                    <input
+                      className="field mono"
+                      type="number"
+                      min={0}
+                      step={0.01}
+                      value={form.input_price}
+                      onChange={(e) => patchForm({ input_price: e.target.value })}
+                      placeholder="0"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block text-[11px] text-faint">输出单价</span>
+                    <input
+                      className="field mono"
+                      type="number"
+                      min={0}
+                      step={0.01}
+                      value={form.output_price}
+                      onChange={(e) => patchForm({ output_price: e.target.value })}
+                      placeholder="0"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block text-[11px] text-faint">币种</span>
+                    <select className="field" value={form.currency} onChange={(e) => patchForm({ currency: e.target.value })}>
+                      <option value="CNY">CNY</option>
+                      <option value="USD">USD</option>
+                      <option value="EUR">EUR</option>
+                    </select>
+                  </label>
+                </div>
               </div>
 
               <label className="block">
