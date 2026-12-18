@@ -1,0 +1,211 @@
+/**
+ * 后端访问层。
+ * - 开发环境：请求同源 /api，由 Vite 代理注入令牌（页面里没有令牌）
+ * - Tauri 环境：动态 import @tauri-apps/api，经 IPC 取端口与令牌后直连 127.0.0.1
+ */
+import type { ChatEvent, SystemStatus, TaskEvent } from './types';
+
+export type { SystemStatus } from './types';
+
+export class ApiError extends Error {
+  code: string;
+  status: number;
+  constructor(message: string, code: string, status: number) {
+    super(message);
+    this.code = code;
+    this.status = status;
+  }
+}
+
+interface RuntimeInfo {
+  baseUrl: string;
+  token: string | null;
+}
+
+let runtimePromise: Promise<RuntimeInfo> | null = null;
+
+function isTauri(): boolean {
+  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+}
+
+async function detectRuntime(): Promise<RuntimeInfo> {
+  if (isTauri()) {
+    const { invoke } = await import('@tauri-apps/api/core');
+    const info = await invoke<{ port: number; token: string }>('get_runtime_info');
+    return { baseUrl: `http://127.0.0.1:${info.port}`, token: info.token };
+  }
+  return { baseUrl: '', token: null };
+}
+
+function getRuntime(): Promise<RuntimeInfo> {
+  if (!runtimePromise) runtimePromise = detectRuntime().catch(() => ({ baseUrl: '', token: null }));
+  return runtimePromise;
+}
+
+async function authHeaders(extra?: Record<string, string>): Promise<Record<string, string>> {
+  const rt = await getRuntime();
+  const headers: Record<string, string> = { 'X-AURA-Client': 'desktop', ...extra };
+  if (rt.token) headers.Authorization = `Bearer ${rt.token}`;
+  return headers;
+}
+
+function parseErrorPayload(data: unknown): { code?: string; message?: string } | null {
+  if (!data || typeof data !== 'object') return null;
+  const err = (data as { error?: { code?: string; message?: string } }).error;
+  return err && typeof err === 'object' ? err : null;
+}
+
+async function request<T>(method: string, path: string, body?: unknown, timeoutMs = 8000): Promise<T> {
+  const rt = await getRuntime();
+  const headers = await authHeaders();
+  const init: RequestInit = { method, headers, cache: 'no-store' };
+  if (body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+    init.body = JSON.stringify(body);
+  }
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  init.signal = controller.signal;
+  try {
+    const res = await fetch(`${rt.baseUrl}${path}`, init);
+    const raw = await res.text();
+    let data: unknown = null;
+    if (raw) {
+      try {
+        data = JSON.parse(raw);
+      } catch {
+        data = null;
+      }
+    }
+    if (!res.ok) {
+      const err = parseErrorPayload(data);
+      throw new ApiError(err?.message || `请求失败（HTTP ${res.status}）`, err?.code || 'http_error', res.status);
+    }
+    return (raw ? data : undefined) as T;
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw new ApiError('本地服务响应超时', 'timeout', 0);
+    }
+    throw new ApiError('无法连接本地服务，请确认后端已启动（或 Tauri 壳已拉起 sidecar）', 'network', 0);
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+export function apiGet<T>(path: string, timeoutMs = 8000): Promise<T> {
+  return request<T>('GET', path, undefined, timeoutMs);
+}
+
+export function apiPost<T>(path: string, body: unknown = {}, timeoutMs = 20000): Promise<T> {
+  return request<T>('POST', path, body, timeoutMs);
+}
+
+export function apiPatch<T>(path: string, body: unknown, timeoutMs = 15000): Promise<T> {
+  return request<T>('PATCH', path, body, timeoutMs);
+}
+
+export function apiDelete<T>(path: string, timeoutMs = 15000): Promise<T> {
+  return request<T>('DELETE', path, undefined, timeoutMs);
+}
+
+export function fetchSystemStatus(): Promise<SystemStatus> {
+  return apiGet<SystemStatus>('/api/v1/system/status');
+}
+
+/** 读取 SSE 响应体：按 `\n\n` 分块，把每个 data 负载解析为 JSON 交给 onEvent。 */
+async function pumpSSE<T>(res: Response, onEvent: (ev: T) => void): Promise<void> {
+  if (!res.body) throw new ApiError('当前环境不支持流式响应', 'stream_unsupported', 0);
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+
+  const handleBlock = (block: string) => {
+    const dataLines: string[] = [];
+    for (const line of block.split('\n')) {
+      if (line.startsWith('data:')) dataLines.push(line.slice(5).trimStart());
+    }
+    if (!dataLines.length) return;
+    try {
+      onEvent(JSON.parse(dataLines.join('\n')) as T);
+    } catch {
+      /* 忽略无法解析的块，不中断流 */
+    }
+  };
+
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
+      let idx: number;
+      while ((idx = buffer.indexOf('\n\n')) !== -1) {
+        const block = buffer.slice(0, idx);
+        buffer = buffer.slice(idx + 2);
+        if (block.trim()) handleBlock(block);
+      }
+    }
+    buffer += decoder.decode();
+    if (buffer.trim()) handleBlock(buffer);
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') throw err;
+    throw new ApiError('流式连接中断', 'stream_interrupted', 0);
+  } finally {
+    try {
+      reader.releaseLock();
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+async function openSSE(path: string, init: { method: string; body?: unknown }, signal?: AbortSignal): Promise<Response> {
+  const rt = await getRuntime();
+  const headers = await authHeaders({ Accept: 'text/event-stream' });
+  const requestInit: RequestInit = { method: init.method, headers, cache: 'no-store', signal };
+  if (init.body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+    requestInit.body = JSON.stringify(init.body);
+  }
+  let res: Response;
+  try {
+    res = await fetch(`${rt.baseUrl}${path}`, requestInit);
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') throw err;
+    throw new ApiError('无法连接本地服务，请确认后端已启动', 'network', 0);
+  }
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    const err = parseErrorPayload(data);
+    throw new ApiError(err?.message || `请求失败（HTTP ${res.status}）`, err?.code || 'http_error', res.status);
+  }
+  return res;
+}
+
+/**
+ * 以 SSE 方式调用对话接口。每个 `data:` 负载解析为一个 ChatEvent 回调。
+ * 调用方通过 AbortSignal 停止生成；中止时抛出 DOMException(AbortError)。
+ */
+export async function streamChat(
+  path: string,
+  body: unknown,
+  onEvent: (ev: ChatEvent) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const res = await openSSE(path, { method: 'POST', body }, signal);
+  await pumpSSE<ChatEvent>(res, onEvent);
+}
+
+/**
+ * 订阅任务事件流（GET SSE，带 seq 可续传：after 之后只收新事件）。
+ * 流在任务到达待审批 / 终态后由后端主动结束。
+ */
+export async function streamTaskEvents(
+  taskId: string,
+  after: number,
+  onEvent: (ev: TaskEvent) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const res = await openSSE(`/api/v1/tasks/${taskId}/events?after=${Math.max(0, Math.floor(after))}`, { method: 'GET' }, signal);
+  await pumpSSE<TaskEvent>(res, onEvent);
+}

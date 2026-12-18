@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "主窗口最小权限：仅核心默认能力。明确不授予 shell / fs / http / process 等插件权限——前端不能直接执行命令或读写任意文件；后端端口与令牌只通过应用自身的 get_runtime_info 命令获取。",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

@@ -1,0 +1,124 @@
+import { ArrowLeft, Database, Gauge, HardDrive, KeyRound, Lock, ServerCog, ShieldCheck, Timer, Users } from 'lucide-react';
+import type { SystemStatus } from '../lib/types';
+
+interface Props {
+  status: SystemStatus | null;
+  onBack: () => void;
+}
+
+export default function SettingsView({ status, onBack }: Props) {
+  return (
+    <div className="mx-auto w-full max-w-[860px] px-7 pb-14 pt-3">
+      <div className="fade-up glass rounded-[28px] p-8">
+        <div className="flex items-start gap-4">
+          <div
+            className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl"
+            style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
+          >
+            <ServerCog size={22} strokeWidth={1.9} />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-[24px] font-semibold tracking-tight text-ink">系统设置</h1>
+              <span
+                className="mono rounded-full px-2.5 py-1 text-[10px] tracking-[0.06em]"
+                style={{ background: 'var(--ok-soft)', color: 'var(--ok)' }}
+              >
+                阶段三 · 讨论室与审批门生效中
+              </span>
+            </div>
+            <div className="mt-1.5 text-[12.5px] text-muted">本地服务边界 · 凭据库 · 讨论室护栏 · 数据目录</div>
+            <p className="mt-4 max-w-[620px] text-[13.5px] leading-[1.85] text-muted">
+              以下配置由后端在启动时校验并强制执行，前端只能读取结果，不能修改或绕过。模型服务与 API Key 在「模型中心」管理；讨论室的轮数、席位、Token 预算与超时上限在任务发起时按此护栏校验，其余偏好设置将在后续阶段随对应模块开放。
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-7 border-t border-line pt-6">
+          <div className="mono mb-3 text-[9.5px] tracking-[0.22em] text-faint">SECURITY BASELINE</div>
+          {status ? (
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              <SettingRow icon={Lock} label="访问鉴权" value={`${status.security.auth === 'bearer' ? 'Bearer 令牌（32 字节随机）' : status.security.auth}`} />
+              <SettingRow icon={ShieldCheck} label="监听地址" value={`${status.security.bind}:${status.security.port}（仅回环）`} mono />
+              <SettingRow icon={ServerCog} label="CORS 白名单" value={status.security.cors_origins.join('  ·  ')} mono />
+              <SettingRow icon={ShieldCheck} label="请求体限制" value={`仅接受 application/json · 文件上限 ${status.security.max_file_size_mb} MB`} />
+              <SettingRow
+                icon={KeyRound}
+                label="系统凭据库"
+                value={
+                  status.credentials
+                    ? `${status.credentials.backend} · ${status.credentials.available ? '可用' : '不可用'}（服务名 ${status.credentials.service}）`
+                    : '未知'
+                }
+                mono
+              />
+              <SettingRow icon={HardDrive} label="数据目录" value={status.paths.data_dir} mono />
+              <SettingRow icon={Database} label="SQLite 数据库" value={`${status.paths.db} · ${status.database.ok ? `完整性校验通过 · ${Object.keys(status.database.tables).length} 张表` : '校验失败'}`} mono />
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-dashed border-line px-4 py-6 text-center text-[12.5px] text-muted">
+              本地服务未连接，暂时无法读取安全配置。
+            </div>
+          )}
+        </div>
+
+        {status?.discussion && (
+          <div className="mt-7 border-t border-line pt-6">
+            <div className="mono mb-3 text-[9.5px] tracking-[0.22em] text-faint">DISCUSSION GUARDRAILS</div>
+            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              <SettingRow icon={Users} label="讨论轮数" value={`默认 ${status.discussion.default_rounds} 轮 · 硬上限 ${status.discussion.max_rounds} 轮`} />
+              <SettingRow icon={Users} label="每轮席位" value={`最多 ${status.discussion.max_seats} 席（候选：研究员 / 策划师 / 分析师 / 审核员）`} />
+              <SettingRow icon={Gauge} label="Token 预算" value={`默认 ${status.discussion.token_budget} tokens · 超出即停止模型调用并降级`} />
+              <SettingRow icon={Timer} label="讨论超时" value={`默认 ${status.discussion.timeout_seconds} 秒 · 到时强制收敛`} />
+              <SettingRow icon={ShieldCheck} label="审批门" value="方案必须由本机用户明确批准；Agent 输出无法自我批准" />
+              <SettingRow icon={ShieldCheck} label="注入防护" value="方案 JSON 逐字段清洗，approved / status 等字段一律忽略" />
+            </div>
+          </div>
+        )}
+
+        <div className="mt-7 border-t border-line pt-6">
+          <div className="mono mb-3 text-[9.5px] tracking-[0.22em] text-faint">COMING NEXT</div>
+          <ul className="grid gap-2.5 sm:grid-cols-2">
+            {['工作区目录授权（阶段四）', '工具权限与审批策略（阶段四）', '任务执行中心与实时进度（阶段五）', '数据备份、导出与清除（阶段五）'].map((t) => (
+              <li key={t} className="rounded-xl border border-line bg-panel px-3.5 py-3 text-[12.5px] text-muted">
+                {t}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="mt-7 flex flex-wrap items-center gap-3 border-t border-line pt-6">
+          <button type="button" className="ghost-btn" onClick={onBack}>
+            <ArrowLeft size={13} />
+            返回启动台
+          </button>
+          <span className="text-[11.5px] leading-relaxed text-faint">
+            主题切换在右上角，立即生效并记住你的选择。
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SettingRow({
+  icon: Icon,
+  label,
+  value,
+  mono,
+}: {
+  icon: typeof Lock;
+  label: string;
+  value: string;
+  mono?: boolean;
+}) {
+  return (
+    <div className="rounded-xl border border-line bg-panel px-3.5 py-3">
+      <div className="flex items-center gap-2 text-[11px] text-faint">
+        <Icon size={12} />
+        <span>{label}</span>
+      </div>
+      <div className={`mt-1.5 break-all text-[12.5px] leading-relaxed text-ink ${mono ? 'mono text-[11.5px]' : ''}`}>{value}</div>
+    </div>
+  );
+}

@@ -1,0 +1,273 @@
+# AURA AI 路线图与阶段报告
+
+## 总览
+
+| 阶段 | 主题 | 状态 | 交付物 |
+| --- | --- | --- | --- |
+| 01 | 产品骨架 | ✅ 已完成（2026-12-18） | 桌面壳层、导航主题、本地后端、SQLite 初始化、安全基线、开发与自检脚本 |
+| 02 | 基础 AI 能力 | ✅ 已完成（2026-12-18） | 模型中心、系统凭据库、统一模型适配层、流式对话、Markdown、多轮历史、停止 / 重生成 / 模型切换 |
+| 03 | 多智能体 | ✅ 已完成（2026-12-18） | LangGraph 编排、六席预置 Agent、AI 讨论室、结构化方案、人工审批门、任务事件流、暂停 / 继续 / 取消、智能体团队页 |
+| 04 | 工具执行 | ⏳ 下一步 | Tool Gateway、文件 / 浏览器 / 终端 / MCP、审批机制 |
+| 05 | 任务执行中心 | 规划中 | 任务计划、实时进度、暂停 / 继续 / 取消 / 恢复、项目与知识库 |
+| 06 | 测试与打包 | 规划中 | 测试矩阵、Windows 安装包（NSIS / MSI）、首次启动向导 |
+
+界面中的「规划中」模块页由 `apps/desktop/src/lib/nav.ts` 的 `MODULES` 与后端 `/api/v1/system/features` 的 `FEATURE_MATRIX` 驱动，后者当前为 `skeleton / chat / models / roundtable = ready`，其余 `planned`。
+
+---
+
+## 阶段一完成报告（产品骨架）
+
+### 已完成
+
+**后端（`backend/`）**
+- FastAPI 应用工厂：生命周期初始化目录、生成 / 读取令牌、执行 Alembic 迁移；关闭 Swagger / ReDoc。
+- 访问控制：`/api/*` 全部校验 Bearer 令牌（恒定时间比较，支持 `X-AURA-Token` 备用头）；`/healthz` 免鉴权且只返回 `{"status":"ok"}`；写请求仅接受 `application/json`（否则 415）；统一错误格式 `{"error":{"code","message"}}`。
+- 配置安全：`Settings` 校验器拒绝非回环监听地址（除非 `AURA_ALLOW_EXTERNAL_BIND=true`），拒绝 `*` CORS。
+- 数据层：SQLAlchemy 2.1（asyncio + aiosqlite）声明式模型，13 张表：`projects / conversations / messages / agents / tasks / task_events / approvals / tool_calls / model_providers / settings / memories / documents / document_chunks`；Alembic `0001` 迁移与模型零漂移（测试用 `compare_metadata` 验证）。
+- 安全基元：风险分级（`LOW/MEDIUM/HIGH`，`requires_human_approval`）；路径沙箱（穿越、绝对路径、盘符、UNC、ADS、空字节、符号链接、junction、`realpath + commonpath`）。
+- 系统接口：`GET /api/v1/system/status`（平台、路径、数据库健康与各表行数、安全配置、功能矩阵）、`GET /api/v1/system/features`。
+
+**桌面前端（`apps/desktop/`）**
+- Vite 8 + React 19 + TypeScript 7 + Tailwind 4（`@theme inline` 映射 CSS 变量）；`data-theme="dark|light"` 双主题。
+- 视图：启动台（极光主卡、状态 chips、六阶段进度、本机运行信息、离线横幅与重试）、规划中模块页（含「交付轨」）、系统设置（只读安全基线）。
+- 壳层：可折叠侧栏（258 ↔ 68 px，11 个模块 + 新建入口）、顶栏（面包屑、在线状态、主题切换、面板开关）、右侧任务面板（预置六席说明）。
+- 运行时适配：`api.ts` 自动区分 Vite 代理模式与 Tauri 模式（IPC 取端口与令牌）；离线时 2.5s 快速重试，在线后 15s 心跳，窗口重新聚焦时刷新。
+
+**Tauri 2 工程（`apps/desktop/src-tauri/`）**
+- `main.rs`：CSPRNG 生成 32 字节令牌、向系统申请空闲回环端口、以 `tauri-plugin-shell` sidecar 方式拉起后端并注入 `AURA_HOST/PORT/AUTH_TOKEN/DATA_DIR`、异步排空子进程输出、`get_runtime_info` IPC、应用退出时终止后端。
+- `tauri.conf.json`：窗口 1360×860（最小 1024×680）、生产 / 开发两套 CSP、打包目标 `nsis` + `msi`、`externalBin: ["binaries/aura-backend"]`、图标四件套。
+- `capabilities/default.json`：仅 `core:default`，不授予 shell / fs / http 权限。
+- 依赖锁定到具体版本：`tauri 2.13.1`、`tauri-build 2.8.1`、`tauri-plugin-shell 2.6.0`、`serde 1.0.230`、`getrandom 0.2.17`。
+
+**工程化**
+- `scripts/dev.mjs` 一键起后端 + 前端；`scripts/gen-icons.mjs` 零依赖生成 14 个 PNG + ICO + SVG；`scripts/selftest.mjs` 真实浏览器端到端自检；`scripts/build-sidecar.ps1` PyInstaller 打包入口（阶段六完整验证）。
+- `backend/sidecar.py` 作为 Tauri / PyInstaller 统一入口。
+
+### 技术选型（2026-12 当时最新稳定版）
+
+| 层 | 选型 | 版本 |
+| --- | --- | --- |
+| 桌面壳 | Tauri | 2.13.1（Rust 侧依赖锁定，本机未编译） |
+| 前端框架 | React + TypeScript | 19.3.1 / 7.1.2 |
+| 构建 | Vite + @vitejs/plugin-react | 8.4.4 / 6.3.1 |
+| 样式 | Tailwind CSS + @tailwindcss/vite | 4.3.5 |
+| 图标 | lucide-react | 1.94.0 |
+| 后端 | FastAPI + Uvicorn | 0.168.3 / 0.58.0 |
+| 数据 | SQLAlchemy（asyncio）+ Alembic + aiosqlite | 2.1.10 / 1.20.1 / 0.22.1 |
+| 校验 / 配置 | Pydantic + pydantic-settings | 2.14.4 / 2.16.4 |
+| 测试 | pytest + pytest-asyncio + httpx | 9.2.0 / 1.5.0 / 0.29.0 |
+
+**替代决策（均记录原因）**
+- 任务书建议「SQLite / SQLAlchemy / Alembic」→ 沿用；SQLAlchemy 必须是 `sqlalchemy[asyncio]`（缺 greenlet 会失败）。
+- 任务书未规定前端构建工具版本 → 采用 Vite 8 + TS 7 + Tailwind 4.3 的新稳定组合，配色与视觉完全自定义（未引入 shadcn 运行时依赖）。
+- 任务书未规定图标方案 → 自写 PNG/ICO 编码脚本，避免引入 `sharp` 等原生依赖。
+- 任务书建议「模型：统一适配层」→ 阶段二实现，阶段一不引入 LangChain / LangGraph 依赖，阶段三再锁定版本。
+
+### 阶段一测试结果
+
+| 项 | 结果 |
+| --- | --- |
+| 后端 `pytest` | 38 passed, 3 skipped（2.6s）；跳过项：symlink 目录 / 文件、junction（本机权限限制） |
+| 前端 `tsc --noEmit` | 通过（strict、noUnusedLocals、noUnusedParameters） |
+| 前端 `vite build` | 通过（约 0.8s，JS 259.7 kB / gzip 82.5 kB） |
+| 浏览器自检 | 22 / 22 通过（阶段一版本脚本） |
+| Tauri `cargo build` | **未执行**（本机无 Rust / MSVC） |
+
+---
+
+## 阶段二完成报告（基础 AI 能力）
+
+### 已完成
+
+**后端（`backend/`）**
+
+- **系统凭据库**（`app/security/credentials.py`）：`keyring 25.7.0` 封装；`service = "AURA-AI"`，条目名 `provider:<provider_id>`；`set_secret / get_secret / delete_secret / mask_secret / keyring_backend_name / keyring_available`；任何凭据库异常抛 `CredentialError`（路由层映射 503），**从不降级明文**；日志只记录异常类型。
+- **统一模型适配层**（`app/models/`）：
+  - `base.py`：`ChatTurn / ChatTarget / StreamChunk / ModelError`、`normalize_base_url()`（仅 http/https、必须有主机、不得内嵌凭据、≤300 字符、去尾部 `/`）、`build_http_client()`（`follow_redirects=False`，connect 10s / read 120s）、`iter_sse / extract_error_snippet / map_http_error / map_transport_error`（统一错误码 `invalid_api_key / not_found / rate_limited / bad_request / provider_unavailable / unexpected_redirect / timeout / unreachable / network_error / provider_error / empty_response / ...`）。
+  - `adapters.py`：`OpenAICompatAdapter`（`/chat/completions` SSE，`stream_options.include_usage`）、`AnthropicAdapter`（`/messages` SSE，`x-api-key` + `anthropic-version: 2023-06-01`，`max_tokens` 默认 1024，`system` 独立字段）、`OllamaAdapter`（`/api/chat` NDJSON）；`stream_chat()` 统一入口；`test_connection()`（发「请只回复：ok」，`max_tokens=16`，返回耗时 / 回复 / 用量）。
+  - `registry.py`：`resolve_target()` 按会话指定服务 / 模型或默认启用服务解析；停用、缺 Key、凭据库异常、无可用服务均返回明确的 `ModelError`。
+- **模型中心接口**（`app/api/routes/providers.py`）：列表（默认在前）、创建（201；首个服务自动默认；先规范化 URL 再写凭据；失败回滚已写凭据）、更新（部分字段；`api_key` 不传 = 保持、空串 = 删除、非空 = 覆盖；停用自动取消默认；停用服务不可设默认）、删除（删凭据 + 删记录 + 自动把默认转给最早启用的服务）、`POST /providers/test`（未保存配置的临时测试，不落库不写凭据）、`POST /providers/{id}/test`（已保存服务测试，可带临时覆盖，写 `last_test_status / last_test_at`）。
+- **会话与流式对话**（`app/api/routes/conversations.py` + `app/api/sse.py`）：
+  - 会话 CRUD：列表（`q` 搜索 + `pinned desc, updated_at desc`）、创建（需先解析到可用模型，失败 400/404 且不写库）、详情（含 `message_count / last_message_preview / last_message_role`）、更新（标题 / 置顶 / 切换模型）、删除（消息级联）。
+  - `POST /conversations/{id}/messages`：先 `resolve_target`（失败时不产生用户消息）、写入 user 消息、默认标题自动取自首问（单行化、≤24 字 + `…`）、读取最近 40 条历史（`HISTORY_LIMIT=40`，单条超长取尾部 `MAX_TURN_CHARS=24000`）、返回 SSE 流。
+  - SSE 协议：`id: N\ndata: <紧凑JSON>\n\n`；事件 `start / delta / usage / done / error`；`Cache-Control: no-cache, no-transform`、`X-Accel-Buffering: no`。`usage` 事件不发给前端只累计；`done` 携带落库后的完整消息、会话与新 token 统计；`error` 携带 `partial_message`。
+  - 停止生成：客户端中止 → 服务端 `CancelledError / GeneratorExit` → `asyncio.shield(_persist_assistant(...))` 保存已生成的部分文本后重新抛出；错误分支同样保存已到达的 partial。
+  - `POST /conversations/{id}/regenerate`：删除目标助手消息及其之后的消息并 commit，再按剩余历史重新生成；若只有末尾用户消息（上次在生成前失败），直接为该用户消息重试；请求历史**不含**被替换的旧回复。
+- **系统信息**：`/system/status` 新增 `credentials: {backend, available, service}`；`FEATURE_MATRIX` 中 `chat / models` 为 `ready`；未预期异常统一返回 JSON `{"error":{"code":"internal_error",...}}`。
+- **数据库稳定性修复**：`storage/db.py` 新增 `init_database()`（启动时一次性 `PRAGMA journal_mode=WAL` 并持有**常驻连接**），`dispose_engine()` 负责释放；连接级 hook 只保留 `foreign_keys=ON` 与 `busy_timeout=5000`。原因与复现见 [ARCHITECTURE.md §10](ARCHITECTURE.md)。
+
+**桌面前端（`apps/desktop/`）**
+
+- **数据层**：`lib/types.ts`（Provider / ConversationSummary / ChatMessage / ChatEvent / `buildModelOptions`）；`lib/api.ts` 重写为 `request()` 统一 JSON + `ApiError(message, code, status)`，新增 `apiGet / apiPost / apiPatch / apiDelete / streamChat()`；`streamChat` 用 `fetch` + `ReadableStream` 读取，按 `\n\n` 分块解析 `data:` 行。
+- **Markdown 渲染器**（`components/Markdown.tsx`）：零依赖、不注入 HTML；支持标题 / 段落 / 换行 / 粗体 / 行内代码 / 链接 / 列表 / 引用 / 分隔线 / GFM 表格 / 代码围栏（含未闭合，流式友好）；代码块带语言标签与复制按钮（`navigator.clipboard` 失败回退 `execCommand`，1.6s 后恢复）。
+- **模型中心**（`views/ModelCenterView.tsx`）：服务卡片（类型、默认 / 停用徽标、上次测试、Base URL、模型 + 备用模型、Key 掩码状态、测试连接 / 设为默认 / 停用启用 / 编辑 / 删除二次确认）；新增 / 编辑弹窗（快速模板 DeepSeek / OpenAI / Anthropic / Ollama 本地、类型联动默认 URL、密码框显示切换、未保存可测试连接、测试结果与错误就地展示）。
+- **对话视图**（`views/ChatView.tsx`）：SSE 流式渲染（临时用户消息 → start 落位 → delta 累积 → done 替换 / error 显示错误卡片并保留部分回复）；停止生成（`AbortController` → 轮询回读服务端已保存的部分回复）；重新生成；模型下拉切换；会话内搜索（匹配数 + 过滤）；重命名（Enter 保存 / Esc 取消）；删除二次确认；复制回复；Token 用量行；空会话建议卡片；自动滚动与「贴底」判断；输入框自适应高度（≤190px，Enter 发送、Shift+Enter 换行）。
+- **最近对话 / 启动台**（`views/RecentView.tsx`，取代阶段一的 `HomeView`）：极光主卡 + 状态 chips（在线 / 端口 / 表数 / 模型服务数 / 延迟）+ 快速提问输入框（Enter 或「开始对话」直接建会话并送出首问）；未配置模型时引导去模型中心；会话列表（搜索、置顶、刷新、删除、预览 / 消息数 / 模型 / 时间）；空态展示路线图（`2 / 6 已完成`）与本机运行信息（含凭据库后端）。
+- **壳层**：侧栏「新建对话」可用（无可用模型时跳转模型中心并提示）；`App.tsx` 统一管理状态、会话列表、主题与视图切换；系统设置新增「系统凭据库」行；预览徽标改为「阶段二 · 凭据库与安全基线生效中」；版本号 `v0.2.0`。
+
+**工程化**
+- `scripts/selftest.mjs` 重写为**阶段二真实模型端到端自检**（真实浏览器 + 真实 FastAPI 后端 + 真实 DeepSeek + 真实 Windows 凭据库，不 mock）：隔离数据目录 `.selftest/data`，后端日志写入 `.selftest/backend.log`，59 项断言 + 15 张截图。
+- 测试夹具：`MemoryKeyring`（内存凭据库，测试不触碰真实系统凭据库）、`FakeLLM`（基于 `httpx.MockTransport` 的假模型服务，按 `/chat/completions`、`/messages`、`/api/chat` 三种协议编码响应，可注入 HTTP 错误 / 中途错误 / 超时）。
+
+### 修改 / 新增文件（阶段二）
+
+- 新增后端：`app/security/credentials.py`、`app/models/{__init__,base,adapters,registry}.py`、`app/api/sse.py`、`app/api/routes/{providers,conversations}.py`、`tests/{fake_llm.py,test_credentials.py,test_adapters.py,test_providers.py,test_conversations.py}`
+- 修改后端：`pyproject.toml`（新增 `keyring==25.7.0`）、`app/core/config.py`（`version=0.2.0`、`phase=阶段二`）、`app/api/router.py`、`app/api/routes/system.py`、`app/main.py`（`init_database`、统一 500 JSON）、`app/storage/db.py`（WAL 常驻连接）、`tests/conftest.py`、`tests/test_db.py`
+- 新增前端：`src/lib/types.ts`、`src/components/Markdown.tsx`、`src/views/{ModelCenterView,ChatView,RecentView}.tsx`
+- 删除前端：`src/views/HomeView.tsx`（由 RecentView 取代）
+- 修改前端：`src/App.tsx`、`src/lib/api.ts`、`src/lib/nav.ts`、`src/components/Sidebar.tsx`、`src/views/SettingsView.tsx`、`src/styles.css`
+- 脚本：`scripts/selftest.mjs`（重写）
+
+### 技术选型（阶段二新增）
+
+| 能力 | 选型 | 说明 |
+| --- | --- | --- |
+| 凭据存储 | `keyring 25.7.0` | Windows 后端 `WinVaultKeyring`（已实测读写往返）；其他平台自动使用 Keychain / Secret Service |
+| 模型 HTTP | `httpx 0.29.0`（沿用） | `AsyncClient.stream` + 分块解析；测试用 `MockTransport`，不引入厂商 SDK |
+| 流式协议 | 自写 SSE 解析（后端 `iter_sse`、前端 `streamChat`） | 统一三协议的增量解析，不引第三方 SSE 库 |
+| Markdown | 自写渲染器 | 零依赖、不注入 HTML（防 XSS），流式友好 |
+| 数据库并发 | SQLite WAL + 启动时 `init_database` 常驻连接 | 修复 Windows + SQLite 3.53 并发首开导致连接永久只读的问题 |
+
+### 测试结果
+
+| 项 | 结果 |
+| --- | --- |
+| 后端 `pytest` | **93 passed, 3 skipped**（8.6s）；跳过项同阶段一（无符号链接 / junction 权限） |
+| 前端 `tsc --noEmit` | 通过（strict、noUnusedLocals、noUnusedParameters） |
+| 前端 `vite build` | 通过（约 0.8s，JS 316.2 kB / gzip 97.0 kB，CSS 31.1 kB / gzip 7.3 kB） |
+| 浏览器自检 `scripts/selftest.mjs`（真实 DeepSeek） | **59 / 59 通过**（约 42s，连续两次） |
+| Tauri `cargo build` | **未执行**（本机无 Rust / MSVC） |
+
+详细数据、逐项断言与截图见 [TEST_REPORT.md](TEST_REPORT.md)。
+
+### 未解决 / 限制
+
+1. **Windows 安装包未生成**：本机仍缺 Rust / MSVC；Tauri 壳代码未经编译验证。
+2. **自检依赖真实模型**：`scripts/selftest.mjs` 需要可用的 `DEEPSEEK_API_KEY`（沙箱环境提供，正式使用由用户在模型中心填写）；模型响应慢时会等待更久（`waitReplyDone` 上限 120s）。
+3. **重生成断言使用短回复**：长文生成耗时波动大（一次实测 800 字文章重生成超过 150s），自检把「重新生成」放在多轮短回复之后、「停止生成（长文）」之前，避免拿模型速度当断言。
+4. **`SystemStatus.credentials.available` 依赖系统凭据库**：无可用后端时（如无桌面会话的 Linux 容器）模型中心保存 Key 会返回 503，属于预期安全行为。
+5. **单进程单 worker**：未做多实例 / 高并发优化；桌面本地场景足够。
+
+---
+
+## 阶段三完成报告（多智能体）
+
+### 已完成
+
+**后端（`backend/`）**
+
+- **编排依赖**：`pyproject.toml` 锁定 `langgraph==1.3.4`、`langgraph-checkpoint-sqlite==3.2.0`、`langchain-core==1.9.5`，版本号升至 `0.3.0`（`phase = 阶段三 · 多智能体`）。
+- **六席预置智能体**（`app/agents/`）：
+  - `presets.py`：`BUILTIN_AGENTS` 六席 `supervisor`（总指挥，不参与讨论、不执行工具）、`researcher`（`read_files / network`）、`planner`、`analyst`（`read_files`）、`executor`（`read_files / write_files / run_terminal`，阶段四执行席位）、`reviewer`；每席含 `name / role / description / system_prompt / tool_allowlist`；公共规则 `_COMMON_RULES` 明确「输出只是提案、不得声称已批准、不得越权」；`DISCUSSION_CANDIDATES = (researcher, planner, analyst, reviewer)`、`DEFAULT_SEATS = (researcher, planner, analyst)`、`ROUND_LABELS = {1: 独立分析, 2: 交叉质询, 3: 收敛表态}`、`PERMISSION_KINDS` 权限枚举。
+  - `seed.py`：`seed_builtin_agents(session)` 在启动生命周期中幂等写入 `agents` 表（`builtin=true`，已存在则只同步预置文本与白名单）。
+  - `GET /api/v1/agents`（`app/api/routes/agents.py`）：返回六席定义（不含任何凭据）。
+- **LangGraph 状态图**（`app/orchestration/nodes.py`）：
+  - `TaskState`（TypedDict）：`task_id / conversation_id / goal / revision / feedback / max_rounds / token_budget / timeout_seconds / deadline_ms / tokens_used / prompt_tokens / completion_tokens / model_calls / complexity / reason / focus / seats / round / contributions / stopped_reason / stop_message / plan`。
+  - 图：`START → analyze → (simple | 已停止) verdict` / `(complex) round_1 → round_2 → [round_3] → verdict → END`；`_after_analyze` / `_after_round` 条件边在 `stopped_reason` 非空时直接跳到 `verdict`。
+  - `node_analyze`：调用总指挥输出 `{complexity, reason, focus, seats}` JSON；`complex` 时从候选席位中选 2–3 席（`_pick_seats`，非法 / 重复 / 超出 `max_seats` 的值被裁掉并回落默认席位）；写 `analysis.started / supervisor.decision` 事件并置任务 `analyzing`。
+  - 轮次节点 `_make_round_node(round_no)`：`round.started` → 按席位顺序逐个 `agent.thinking` → `_guarded_complete`（`MAX_AGENT_TURN_TOKENS=720`、`temperature=0.4`）→ 发言落库 `messages(role=agent, agent_id, content_type=agent.r{round_idx}, token_in/out)` → `agent.spoke`（含 `content / message_id / token_in / token_out`）→ `round.completed{duration_ms}`。每轮 prompt 带上任务目标、总指挥关注点、用户修改意见、此前各轮发言（`_clip_text(…, 800)`）与「本轮要求」；`R2 交叉质询` 要求点名其他席位并引用其观点；`R3 收敛表态` 要求给出明确立场。单条发言落库前裁剪到 `MAX_TURN_CHARS = 2200`。
+  - `node_verdict`：`verdict.started` → 置任务 `drafting` → 总指挥融合全部发言输出方案 JSON（`complex`：`MAX_VERDICT_TOKENS = 3072`；`simple`：`MAX_SIMPLE_PLAN_TOKENS = 800`，完全不进讨论室）→ `extract_json_object` 解析；解析失败时**同一轮内重试一次**（`MAX_VERDICT_RETRY_TOKENS = 2400`，把被截断的上一次输出（截 1200 字）作为 assistant 轮次附上，并要求更精简的 JSON）；仍失败或护栏触发 → `synthesize_plan` 确定性降级（`degraded=true`、`stop_reason ∈ {token_budget, timeout, invalid_plan}`，方案只有「汇总当前讨论纪要并人工裁决」一步，绝不伪造模型结论）。
+  - 用量：每次模型调用后写 `usage.updated`（`prompt_tokens / completion_tokens / tokens_used / token_budget / model_calls`）并回写 `tasks.cost`。
+- **结构化方案**（`app/orchestration/plan.py`）：
+  - `PlanStep` / `RawPlan`（全字段 `Any`、`extra="ignore"`）→ `normalize_plan` 逐字段收紧：步骤最多 `MAX_STEPS = 10`、重建 `s{idx}` id 并映射 `depends_on`（剔除自依赖 / 不存在的 id）、`owner` 非法回落 `executor`、`risk` 非法回落 `low`、`estimated_tokens` 夹在 0–200000、标题 ≤ 140 字、详情 ≤ 900 字、摘要 ≤ 2000 字、清单条数与单条长度上限、`required_permissions` 只保留 `PERMISSION_KINDS` 内的值（≤ 8 个）；步骤为空时补一个兜底步骤；产出 `goal / summary / steps / deliverables / risks / required_permissions / open_disagreements / revision / degraded / stop_reason / cost`。
+  - `extract_json_object`：容忍 ```json 围栏、前后解释文字、尾随逗号（`re.sub(r",\s*([}\]])", r"\1", …)`）与字符串内**未转义控制字符**（`json.loads(..., strict=False)`）；截断的 JSON 返回 `None`（触发重试 / 降级）。
+  - `synthesize_plan`：不调用任何模型，按每个席位最新发言（每条截 320 字）拼出降级方案。
+  - `plan_risk_level`：取所有步骤的最高风险，作为审批单 `risk_level`。
+- **执行器与生命周期**（`app/orchestration/runner.py`、`control.py`、`events.py`、`serialize.py`）：
+  - `runner._run`：用 `AsyncSqliteSaver.from_conn_string(<数据目录>/checkpoints.sqlite)` 编译图，`graph.ainvoke(state, configurable={thread_id: "<task_id>:r<revision>", recursion_limit: 40})`；`TaskCancelled / CancelledError → _finalize_cancelled`、`ModelError → _finalize_failed(code, message)`、未预期异常 → `unknown_error`（堆栈只进日志）。
+  - `TaskControl`：`pause()` 置暂停标志（`_guarded_complete` / 每轮 / 每席边界 `await control.checkpoint()` 挂起直到 `resume()`）、`cancel()` 抛 `TaskCancelled`、`checkpoint()` 同时检查暂停与取消；`register_control / set_runner / pop_runner` 维护内存中的运行表。
+  - `normalize_options`：`max_rounds` 夹在 1..`discussion_max_rounds`(3)、`token_budget` 200..200000、`timeout_seconds` 5..1800；默认值取自 `Settings`（`discussion_default_rounds=2 / discussion_max_rounds=3 / discussion_max_seats=3 / discussion_token_budget=24000 / discussion_timeout_seconds=240`）。
+  - `recover_interrupted_tasks()`：启动时把数据库中仍处于 `queued / analyzing / discussing / drafting / paused` 的任务标为 `failed(code=interrupted)` 并写事件；`shutdown_runners()` 在应用退出时取消后台任务。
+  - `emit_event`：同任务内 `max(seq)+1` 严格递增写入 `task_events`；`SSE_END_STATUSES = {awaiting_approval, approved, rejected, cancelled, failed}`。
+- **任务接口**（`app/api/routes/tasks.py`）：
+  - `POST /api/v1/tasks`（201）：`{goal(1–4000), conversation_id?, max_rounds?, token_budget?, timeout_seconds?}`；未指定会话时用默认模型新建 `mode=task` 会话（标题自动取目标前 24 字）；指定会话时校验存在、禁止同一会话重复建任务（409）、要求会话能解析到可用模型；写入用户目标消息；解析模型失败时不落库；随后 `start_task`。
+  - `GET /tasks`（`limit / offset`）、`GET /tasks/{id}`：返回 `{task, approval}`（`task.plan / cost / result / error`，`approval` 为当前待审批或最后一次审批单）。
+  - `POST /tasks/{id}/approve`：`{decision: approve|reject|rework, note(≤2000)}`；`rework` 必须带 `note`（否则 400）；任务不在 `awaiting_approval` 或审批单非 `pending` 一律 409；`approve` → 任务 / 审批单 `approved` + `task.approved` 事件；`reject` → `rejected` + `task.rejected`；`rework` → 旧审批单 `expired`、`revision+1`、清空 `cost`、写 `task.rework` 事件并以新 `thread_id` 重新 `start_task(..., feedback=note)`（用户意见注入总指挥分析与裁决 prompt）；审批单 `decided_by` 固定写 `"user"`。
+  - `POST /tasks/{id}/pause | resume | cancel`：仅活动任务可暂停 / 继续（409 守卫），`cancel` 对已终态任务幂等返回；事件 `task.paused / task.resumed / task.cancelled`。
+  - `GET /tasks/{id}/events`：SSE，`after` 查询参数或 `Last-Event-ID` 头决定起点（头优先，缺省 0），按 `seq asc` 重放持久化事件后持续轮询新事件，任务进入 `SSE_END_STATUSES` 且无新事件时发送 `: end` 注释并关闭；支持 `disconnect` 检测。
+  - 讨论消息落库后，`conversations._summary` 的 `_preview_text` 抹掉 Markdown 记号（粗体 / 标题 / 列表 / 代码围栏 / 链接）再截 140 字。
+- **系统信息**：`/system/status` 新增 `discussion: {default_rounds, max_rounds, max_seats, token_budget, timeout_seconds}`；`FEATURE_MATRIX` 中 `roundtable` 为 `ready`；启动生命周期增加 `seed_builtin_agents` 与 `recover_interrupted_tasks`，关闭时 `shutdown_runners`。
+
+**桌面前端（`apps/desktop/`）**
+
+- **数据层**：`lib/types.ts` 增加 `TaskInfo / TaskEvent / ApprovalInfo / AgentInfo / TaskViewState / TaskProgress / DiscussionConfig` 等；`lib/api.ts` 增加 `streamTaskEvents(taskId, after, onEvent, signal)`（GET SSE，解析 `id` 与 `data:`，忽略 `: ` 注释）；`lib/task.ts` 新增 `emptyProgress()` 与 `describeTaskEvent(ev)`（把 20 余种事件翻译成中文日志行）。
+- **任务面板**（`components/TaskPanel.tsx`，新）：任务目标 + 第 N 版 + 降级提示；总指挥决策（复杂任务 · 组队讨论 / 简单任务 · 直接起草、席位数与轮数、理由、关注点、供应商 / 模型）；讨论室席位状态（`思考中` / `已发言 R{n}` / `等待发言` / `已暂停` 与轮次标签）；护栏与用量（`tokens_used / token_budget` 进度条、模型调用次数、`↑ ↓`、最多 N 轮）；暂停 / 继续 / 取消按钮；方案卡片（`方案 · N 步`、降级徽标与原因、摘要、步骤编号 / 负责席位 / 风险徽标 / 依赖 / `≈tokens` / 工具、交付物 / 风险 / 未决分歧、所需权限）；审批门（待审批时显示审批意见 textarea 与「批准方案」「重新讨论」「拒绝方案」，未填意见时「重新讨论」禁用；已决策后显示结果）；事件日志（最近 40 条，倒序）。
+- **右侧面板**（`components/AgentPanel.tsx`，重写）：存在任务视图时变为「讨论室」（`w-[352px]`，标题 + 任务状态徽标，主体为 `TaskPanel`）；无任务时展示六席阵容（总指挥 / 阶段四执行 / 可入席）与讨论室护栏说明。
+- **对话视图**（`views/ChatView.tsx`）：
+  - 支持「对话 / 任务」两种模式：空会话输入区为分段切换按钮（任务按钮在流式生成 / 创建中 / 已有任务时禁用）；任务模式下占位符与按钮文案变为「描述任务目标…」「发起任务」，并给出三条任务示例；任务会话（`conversation.mode === 'task'` 或已有 `task`）下输入区替换为任务状态条（`对话 | 任务` 分段、`TASK_STATUS_LABELS` 状态徽标、说明文字与「返回启动台」）。
+  - 任务订阅：`taskId` 变化时重置 `lastSeqRef = 0`、`decision / progress / log`；`streamTaskEvents(taskId, lastSeqRef.current, onEvent, signal)` 逐事件更新状态机（`agent.thinking` 记录当前思考席位、`agent.spoke` 写入 progress 并回读会话消息、`plan.ready` 更新 `task / approval`、`budget.exceeded / timeout.reached / task.failed` 写日志并刷新）；流结束或中止后调用 `GET /tasks/{id}` 同步权威状态；非中止异常提示「任务事件流中断」。
+  - 审批与操作：`decideTask(kind, note)` → `POST /tasks/{id}/approve`；`rework` 时本地清空 `plan / approval / decision / progress`、状态置 `queued`、`streamGen++` 触发重新订阅（从 `lastSeqRef.current` 续传）；`pauseTask / resumeTask / cancelTask` 调对应接口；`sendTask(text)` → `POST /tasks` 并进入任务模式。
+  - 消息渲染：`role=agent` 消息显示席位首字母方块头像、席位简称 + 轮次标签 chip（`独立分析 / 交叉质询 / 收敛表态`）、Markdown 正文、`token_in/token_out` 与复制按钮；任务运行时在消息区底部显示「正在思考的席位」气泡（`data-testid="agent-thinking"`）。
+  - 派生 `taskView` 通过 `useMemo` 构造并经 ref 上抛给 `App`（避免内联回调导致的重复渲染 / 订阅循环）。
+- **智能体团队页**（`views/AgentsView.tsx`，新）：`GET /api/v1/agents`，六张 `article` 卡片展示名称、key、角色徽标（`总指挥 · 不参与讨论` / `讨论室候选席位` / `阶段四执行席位`）、职责、模型绑定、工具白名单 chips 与可折叠系统提示词；顶部徽标「阶段三 · 6 席已启用」与安全边界说明。
+- **启动台 / 最近对话**（`views/RecentView.tsx`）：极光主卡副标题与 chips 更新（`讨论室 · 2 轮 / 3 席`、`PHASE 03`）；快速提问框新增「对话 / 任务 · 多智能体」分段切换，任务模式按钮为「发起任务」，说明总指挥与默认席位；任务会话卡片带「多智能体任务」徽标；路线图自动把阶段三标为已完成（`3 / 6 已完成`）。
+- **系统设置**（`views/SettingsView.tsx`）：徽标「阶段三 · 讨论室与审批门生效中」；新增 `DISCUSSION GUARDRAILS` 只读区块（默认 2 轮 · 硬上限 3 轮 / 最多 3 席 / 24000 tokens / 240 秒 / 审批门 / 注入防护）；`COMING NEXT` 更新为阶段四、五项目。
+- **壳层**：`App.tsx` 新增 `taskView`、`creatingTask`、`startNewTask(goal)` 与 `agents` 视图路由；`Sidebar` 版本号改为读取后端 `status.app.version`（显示 `v0.3.0`）；点击侧栏「最近对话」回到启动台并清空当前会话 / 任务视图；`onNavigate` 与 `openConversation / backToRecent / startNewChat` 统一清理任务视图。
+- **Markdown 渲染器缺陷修复**（`components/Markdown.tsx`）：模块级 `/g` 正则 `INLINE` 在 `renderInline` 递归解析 `**粗体**` 时相互重置 `lastIndex`，导致讨论室发言含粗体时渲染死循环、页面主线程卡死。修复为 `INLINE_SRC` 字符串常量 + 每次 `renderInline` 局部 `new RegExp(INLINE_SRC, 'g')`。
+
+**工程化与测试**
+
+- `tests/test_tasks.py`（新，23 个用例）：预置席位幂等；创建校验 / 会话校验；简单任务不进讨论室；方案归一化；owner / 依赖 / 权限过滤；复杂任务 2 轮 × 3 席落库、交叉质询 prompt 引用他人观点、事件 seq 与载荷；`max_rounds=3` 三轮；Token 预算超限停止调用模型；预算在一轮中途触顶保留已完成发言；超时护栏降级；讨论中模型报错置 `failed`；审批批准与 409 冲突；拒绝；`rework` 校验与 `revision+1` 新 `thread_id`；**Agent 输出注入字段无法自批**；已有会话发起任务与重复任务 409；暂停 / 继续 / 取消；取消运行中任务不再调用模型；事件流 `after` / `Last-Event-ID` 续传；会话预览去 Markdown；`extract_json_object` 容错；裁决截断后重试恢复。
+- `tests/fake_llm.py`：脚本步骤支持 `delay`（模拟慢响应，用于暂停 / 取消 / 超时用例）。
+- `scripts/selftest.mjs` 重写为**阶段一 + 二 + 三端到端自检**（真实浏览器 + 真实后端 + 真实 DeepSeek + 真实 Windows 凭据库）：77 项断言 + 19 张截图（新增 `16-agents.png`、`17-task-discussing.png`、`18-task-plan.png`、`19-task-approved.png`）。
+
+### 修改 / 新增文件（阶段三）
+
+- 新增后端：`app/agents/{__init__,presets,seed}.py`、`app/orchestration/{__init__,control,events,nodes,plan,runner,serialize}.py`、`app/api/routes/{agents,tasks}.py`、`tests/test_tasks.py`
+- 修改后端：`pyproject.toml`（`version=0.3.0`；新增 `langgraph==1.3.4`、`langgraph-checkpoint-sqlite==3.2.0`、`langchain-core==1.9.5`）、`app/core/config.py`（版本 / 阶段 / 讨论室护栏配置 / 检查点路径）、`app/api/router.py`、`app/api/routes/system.py`、`app/api/routes/conversations.py`（`_preview_text`）、`app/main.py`（启动 seed / 恢复中断任务，关闭 runner）、`tests/fake_llm.py`（`delay`）
+- 新增前端：`src/components/TaskPanel.tsx`、`src/views/AgentsView.tsx`、`src/lib/task.ts`
+- 修改前端：`src/App.tsx`、`src/views/ChatView.tsx`、`src/views/RecentView.tsx`、`src/views/SettingsView.tsx`、`src/components/AgentPanel.tsx`（重写）、`src/components/Markdown.tsx`（死循环修复）、`src/components/Sidebar.tsx`、`src/lib/api.ts`、`src/lib/types.ts`、`src/lib/nav.ts`
+- 脚本：`scripts/selftest.mjs`（重写为阶段三版）
+
+### 技术选型（阶段三新增）
+
+| 能力 | 选型 | 说明 |
+| --- | --- | --- |
+| 编排图 | `langgraph 1.3.4` + `langchain-core 1.9.5` | `StateGraph` + 条件边；不引入 LangChain 的模型封装，模型调用仍走阶段二自写适配层，错误归一化与凭据边界不变 |
+| 检查点 | `langgraph-checkpoint-sqlite 3.2.0` | `AsyncSqliteSaver`，落盘 `<数据目录>/checkpoints.sqlite`；`thread_id = <task_id>:r<revision>` |
+| 任务运行器 | 后端进程内 `asyncio.Task` + 内存控制表 | 暂停 / 继续 / 取消即时生效；重启时把未完成任务标 `failed`（不自动续跑） |
+| 任务事件流 | `task_events` 表 + 轮询式 SSE | `seq` 严格递增、`after` / `Last-Event-ID` 续传、到终态 / 待审批自动收尾 |
+
+### 默认护栏（Settings，可由 `POST /tasks` 按任务覆盖）
+
+| 项 | 默认 | 允许范围 / 上限 |
+| --- | --- | --- |
+| 讨论轮数 `max_rounds` | 2 | 1–3（硬上限 `discussion_max_rounds=3`） |
+| 每轮席位 `max_seats` | 3 | 候选 4 席，总指挥最多选 3 席 |
+| Token 预算 `token_budget` | 24000 | 200–200000；剩余 ≤ 0 时不再调用模型 |
+| 讨论超时 `timeout_seconds` | 240 | 5–1800；单次模型调用另受 `min(剩余时间, 120s)` 限制 |
+| 裁决输出上限 | 3072 tokens（重试 2400） | 简单任务方案 800 tokens；单席发言 720 tokens / 条落下 ≤ 2200 字 |
+
+### 测试结果
+
+| 项 | 结果 |
+| --- | --- |
+| 后端 `pytest` | **116 passed, 3 skipped**（收集 119 项，约 30s）；跳过项同前（无符号链接 / junction 权限）；`test_tasks.py` 23 项 |
+| 前端 `tsc --noEmit` | 通过（strict、noUnusedLocals、noUnusedParameters） |
+| 前端 `vite build` | 通过（806ms，2248 modules；JS 354.26 kB / gzip 106.64 kB，CSS 32.33 kB / gzip 7.52 kB，`index.html` 0.53 kB） |
+| 浏览器自检 `scripts/selftest.mjs`（真实 DeepSeek） | **77 / 77 通过**（约 100s；日志 `.selftest/stage3-77pass.log`） |
+| Tauri `cargo build` | **未执行**（本机无 Rust / MSVC） |
+
+> 真实复杂任务实测（3 席 × 2 轮 + 裁决）：约 27–35 秒完成到待审批，8 次模型调用（若裁决首次输出被截断并重试则 9 次），约 10–17k / 24000 tokens；6 条发言落库（独立分析 3 + 交叉质询 3）；方案 5–6 步、交付物 6–7、风险 6、未决分歧 5–6；事件约 30 条 seq 1..30 连续。详见 [TEST_REPORT.md](TEST_REPORT.md)。
+
+### 未解决 / 限制
+
+1. **任务运行状态在单进程内存**：后端重启后未完成任务统一标 `failed`，检查点不自动续跑；多 worker 不支持（单进程 uvicorn）。
+2. **批准后不执行**：任务停在 `approved`（「已批准 · 等待阶段四工具执行」），文件 / 终端 / 浏览器 / MCP 工具与执行链在阶段四接入。
+3. **裁决输出健壮性**：中文方案 JSON 容易接近输出上限；已提高裁决 / 重试上限、收紧提示词并容忍控制字符，但模型若连续两次不返回合法 JSON 仍会进入确定性降级（`invalid_plan`，界面明确标注并要求重新讨论）。
+4. **讨论室消息暂未打 `untrusted` 信封**：当前靠「输出仅提案 + 后端状态机 + 逐字段清洗 + 长度裁剪」控制风险；外部工具内容进入讨论室的 `untrusted` 信封与注入样本测试随阶段四落地。
+5. **自检对暂停 / 继续 / 取消 / 预算降级不做浏览器断言**：这些路径由 pytest（FakeLLM + `delay`）确定性覆盖，浏览器自检只覆盖主链路（发起 → 讨论 → 方案 → 审批）。
+6. **前端构建体积增加**：任务面板与事件流逻辑使 JS 由 316 kB 增至 354 kB（gzip 106.6 kB），未做路由级代码分割（桌面本地加载，影响可忽略）。
+
+---
+
+## 阶段四～六概要
+
+- **阶段四 · 工具执行（下一步）**：
+  - Tool Gateway：`Tool` 协议（`name / description / risk / parameters / execute`）、注册表、统一 `execute()` 管线（查找 → 参数校验 → 权限判定 → 风险策略 → 审批拦截 → 执行 → 结果脱敏 → 写 `tool_calls` 审计）；后续每一处工具调用只能经网关。
+  - 工具集：文件读取 / 写入（走路径沙箱 `resolve_safe_path`，写入前备份）、浏览器（Playwright）、受控终端（`create_subprocess_exec`，无 shell，命令策略表）、MCP 客户端；`executor` 席位经网关执行已批准方案中的步骤。
+  - 审批单生命周期：`pending → approved / rejected / expired`、15 分钟过期、一次性消费（重放 409）、执行前 TOCTOU 重校验；把阶段三的任务级审批门（`plan.approve`）扩展为「方案批准 → 逐步执行 → 高风险工具调用单独挂起审批」。
+  - 注入防护：外部内容（网页 / 文件 / 工具返回 / MCP 描述）与讨论室转述内容打 `untrusted` 信封；`agents` 的工具白名单由网关实时强制；变更 `tool_allowlist / 权限` 的接口与工具彻底隔离。
+  - 验收：FakeLLM + 假工具单测（路径穿越 / 命令注入 / 高风险无审批不执行 / 重放 409 / 注入样本不改权限与审批表）；真实自检在批准后看到工具执行与 `tool_calls` 审计。
+- **阶段五 · 任务执行中心**：任务计划与任务树视图、执行进度实时事件、项目与知识库（导入 / 切分 / 检索）、四层记忆（项目记忆 / 用户偏好显式保存）、备份 / 导出 / 清除界面。
+- **阶段六 · 测试与打包**：全量测试矩阵与 CI、PyInstaller sidecar、Windows 安装包（NSIS / MSI）、首次启动向导、WebView2 检测。
