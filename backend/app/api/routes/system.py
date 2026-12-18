@@ -21,7 +21,10 @@ FEATURE_MATRIX: list[dict[str, str]] = [
     {"key": "roundtable", "title": "AI 讨论室与多智能体编排", "phase": "阶段三", "status": "ready"},
     {"key": "debate", "title": "多模型讨论模式与供应商中心", "phase": "升级", "status": "ready"},
     {"key": "gateway", "title": "Tool Gateway 与工具集", "phase": "阶段四", "status": "ready"},
-    {"key": "execution", "title": "执行中心 · 审批 · 暂停恢复", "phase": "阶段五", "status": "planned"},
+    {"key": "execution", "title": "任务树 · 执行进度 · 暂停恢复", "phase": "阶段五", "status": "ready"},
+    {"key": "knowledge", "title": "项目与知识库（导入 / 切片 / 检索）", "phase": "阶段五", "status": "ready"},
+    {"key": "memory", "title": "四层记忆（项目记忆 / 用户偏好显式保存）", "phase": "阶段五", "status": "ready"},
+    {"key": "data_admin", "title": "数据备份 / 导出 / 清除", "phase": "阶段五", "status": "ready"},
     {"key": "packaging", "title": "安装包与首次启动向导", "phase": "阶段六", "status": "planned"},
 ]
 

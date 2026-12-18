@@ -34,7 +34,7 @@ from ...orchestration.runner import (
 )
 from ...orchestration.serialize import approval_dict, task_dict
 from ...storage.db import get_sessionmaker
-from ...storage.models import Approval, Conversation, Message, Task, TaskEvent, new_id, now_ms
+from ...storage.models import Approval, Conversation, Message, Task, TaskEvent, ToolCall, new_id, now_ms
 from ..sse import SSE_HEADERS, sse_event
 from .conversations import DEFAULT_TITLE, _auto_title, _http_from_model_error, _summary
 
@@ -93,6 +93,87 @@ async def list_tasks(limit: int = Query(default=50, ge=1, le=200), offset: int =
 async def get_task(task_id: str) -> dict:
     task = await _load_task(task_id)
     return {"task": task_dict(task), "approval": await _approval_for(task)}
+
+
+@router.get("/{task_id}/tree")
+async def get_task_tree(task_id: str) -> dict:
+    """任务树：方案步骤（含依赖 / 工具）+ 执行状态 + 工具调用审计，按拓扑层级组织。"""
+    task = await _load_task(task_id)
+    plan = task.plan or {}
+    exec_state = (task.result or {}).get("execution") or {}
+    plan_steps = list(plan.get("steps") or [])
+    exec_steps = {str(s.get("id") or ""): s for s in exec_state.get("steps") or []}
+
+    async with get_sessionmaker()() as session:
+        calls = (
+            await session.execute(
+                select(ToolCall).where(ToolCall.task_id == task_id).order_by(ToolCall.created_at)
+            )
+        ).scalars().all()
+    calls_by_step: dict[str, list[dict[str, Any]]] = {}
+    for c in calls:
+        calls_by_step.setdefault(str(c.step_id or ""), []).append(
+            {
+                "id": c.id,
+                "tool_name": c.tool_name,
+                "status": c.status,
+                "risk_level": c.risk_level,
+                "error": c.error,
+                "duration_ms": c.duration_ms,
+                "created_at": c.created_at,
+            }
+        )
+
+    nodes: list[dict[str, Any]] = []
+    for i, s in enumerate(plan_steps):
+        sid = str(s.get("id") or f"s{i+1}")
+        es = exec_steps.get(sid) or {}
+        nodes.append(
+            {
+                "id": sid,
+                "title": str(s.get("title") or ""),
+                "detail": str(s.get("detail") or ""),
+                "risk": str(s.get("risk") or es.get("risk") or "low"),
+                "depends_on": [str(d) for d in (s.get("depends_on") or [])],
+                "tools": [str(t) for t in (s.get("tools") or [])],
+                "status": str(es.get("status") or "pending"),
+                "note": str(es.get("note") or ""),
+                "tool_calls": calls_by_step.get(sid, []),
+            }
+        )
+    # 无方案步骤但有执行状态（降级路径）
+    for sid, es in exec_steps.items():
+        if not any(n["id"] == sid for n in nodes):
+            nodes.append(
+                {
+                    "id": sid,
+                    "title": str(es.get("title") or sid),
+                    "detail": "",
+                    "risk": str(es.get("risk") or "low"),
+                    "depends_on": [],
+                    "tools": [],
+                    "status": str(es.get("status") or "pending"),
+                    "note": str(es.get("note") or ""),
+                    "tool_calls": calls_by_step.get(sid, []),
+                }
+            )
+    loose_calls = calls_by_step.get("", [])
+    counts = {"steps": len(nodes), "tool_calls": sum(len(n["tool_calls"]) for n in nodes) + len(loose_calls)}
+    for key in ("completed", "failed", "skipped", "pending", "running"):
+        counts[key] = sum(1 for n in nodes if n["status"] == key)
+    return {
+        "task": task_dict(task),
+        "tree": {
+            "goal": task.goal,
+            "status": task.status,
+            "execution_status": str(exec_state.get("status") or ""),
+            "started_at": exec_state.get("started_at"),
+            "finished_at": exec_state.get("finished_at"),
+            "nodes": nodes,
+            "loose_tool_calls": loose_calls,
+            "counts": counts,
+        },
+    }
 
 
 # --------------------------------------------------------------------------- 发起任务

@@ -43,8 +43,8 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "AURA AI"
-    version: str = "0.4.1"
-    phase: str = "双模式 + 工具执行 · Tool Gateway"
+    version: str = "0.5.0"
+    phase: str = "任务执行中心 · 项目 / 知识库 / 记忆 / 数据管理"
 
     host: str = "127.0.0.1"
     port: int = Field(default=8765, ge=1, le=65535)
