@@ -13,6 +13,7 @@ import ModelCenterView from './views/ModelCenterView';
 import PlannedView from './views/PlannedView';
 import RecentView from './views/RecentView';
 import SettingsView from './views/SettingsView';
+import ToolsView from './views/ToolsView';
 
 type Theme = 'dark' | 'light';
 const THEME_KEY = 'aura.theme';
@@ -375,6 +376,8 @@ export default function App() {
     content = <AgentsView onBack={() => setView('recent')} />;
   } else if (view === 'settings') {
     content = <SettingsView status={status} onBack={() => setView('recent')} />;
+  } else if (view === 'tools') {
+    content = <ToolsView onBack={() => setView('recent')} />;
   } else if (moduleInfo) {
     content = <PlannedView module={moduleInfo} onBack={() => setView('recent')} />;
   } else {

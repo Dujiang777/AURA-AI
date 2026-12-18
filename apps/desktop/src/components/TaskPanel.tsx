@@ -10,9 +10,12 @@ import {
 import { agentShortName } from '../lib/nav';
 
 export function statusTone(status: string): { bg: string; fg: string } {
-  if (status === 'approved') return { bg: 'var(--ok-soft)', fg: 'var(--ok)' };
+  if (status === 'approved' || status === 'completed') return { bg: 'var(--ok-soft)', fg: 'var(--ok)' };
   if (status === 'rejected' || status === 'failed') return { bg: 'var(--danger-soft)', fg: 'var(--danger)' };
-  if (status === 'awaiting_approval' || status === 'paused') return { bg: 'color-mix(in srgb, var(--warn) 16%, transparent)', fg: 'var(--warn)' };
+  if (status === 'awaiting_approval' || status === 'awaiting_tool_approval' || status === 'paused') {
+    return { bg: 'color-mix(in srgb, var(--warn) 16%, transparent)', fg: 'var(--warn)' };
+  }
+  if (status === 'executing') return { bg: 'var(--accent-soft)', fg: 'var(--accent)' };
   if (status === 'cancelled') return { bg: 'var(--panel-strong)', fg: 'var(--muted)' };
   return { bg: 'var(--accent-soft)', fg: 'var(--accent)' };
 }
@@ -37,6 +40,8 @@ export default function TaskPanel({ view }: { view: TaskViewState }) {
   const isActive = ACTIVE_TASK_STATUSES.includes(task.status);
   const isPaused = task.status === 'paused';
   const waiting = task.status === 'awaiting_approval' && approval?.status === 'pending';
+  const execution = task.result?.execution ?? null;
+  const toolWaiting = task.status === 'awaiting_tool_approval';
   const seats = decision?.seats?.length ? decision.seats : progress.seats;
   const cost = task.cost || {};
   const used = Number(cost.tokens_used) || 0;
@@ -302,6 +307,91 @@ export default function TaskPanel({ view }: { view: TaskViewState }) {
         </section>
       )}
 
+      {/* 阶段四：工具执行进度 */}
+      {(execution || task.status === 'executing' || task.status === 'awaiting_tool_approval' || task.status === 'completed') && (
+        <section>
+          <div className="mono mb-2 flex items-center gap-2 text-[9.5px] tracking-[0.2em] text-faint">
+            工具执行
+            <span
+              className="rounded-full px-1.5 py-0.5 text-[9px] tracking-normal"
+              style={{
+                background: toolWaiting ? 'color-mix(in srgb, var(--warn) 16%, transparent)' : 'var(--panel-strong)',
+                color: toolWaiting ? 'var(--warn)' : 'var(--muted)',
+              }}
+            >
+              {toolWaiting
+                ? '等待工具审批'
+                : task.status === 'executing'
+                  ? '执行中'
+                  : task.status === 'completed'
+                    ? '已完成'
+                    : (execution?.status ?? '')}
+            </span>
+          </div>
+          <div className="rounded-2xl border border-line bg-panel px-3.5 py-3">
+            {execution?.steps?.length ? (
+              <ol className="flex flex-col gap-2">
+                {execution.steps.map((s) => (
+                  <li key={s.id} className="rounded-xl border border-line px-2.5 py-2">
+                    <div className="flex items-start gap-2">
+                      <span
+                        className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full"
+                        style={{
+                          background:
+                            s.status === 'completed'
+                              ? 'var(--ok)'
+                              : s.status === 'failed'
+                                ? 'var(--danger)'
+                                : s.status === 'awaiting_approval'
+                                  ? 'var(--warn)'
+                                  : s.status === 'skipped'
+                                    ? 'var(--muted)'
+                                    : 'var(--accent)',
+                        }}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="mono text-[9.5px] text-faint">{s.id}</span>
+                          <span className="truncate text-[11.5px] text-ink">{s.title}</span>
+                          <span className="mono ml-auto text-[9px] text-faint">{s.status}</span>
+                        </div>
+                        {s.note && <p className="mt-0.5 text-[10.5px] leading-relaxed text-muted">{s.note}</p>}
+                        {s.tool_calls?.length > 0 && (
+                          <div className="mt-1 flex flex-col gap-0.5">
+                            {s.tool_calls.map((t, i) => (
+                              <div key={`${s.id}-${i}`} className="mono truncate text-[9.5px] text-faint">
+                                <span style={{ color: t.ok ? 'var(--ok)' : t.awaiting_approval ? 'var(--warn)' : 'var(--danger)' }}>
+                                  {t.ok ? '✓' : t.awaiting_approval ? '⏱' : '✕'}
+                                </span>{' '}
+                                {t.tool}
+                                {t.preview ? ` · ${t.preview.slice(0, 40)}` : ''}
+                                {t.error ? ` · ${t.error.slice(0, 40)}` : ''}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <div className="text-[11.5px] text-muted">
+                {task.status === 'executing' ? '执行器正在把方案步骤翻译为工具调用…' : '方案批准后将经 Tool Gateway 执行。'}
+              </div>
+            )}
+            {toolWaiting && (
+              <div
+                className="mt-2.5 rounded-xl px-2.5 py-2 text-[11px] leading-relaxed"
+                style={{ background: 'color-mix(in srgb, var(--warn) 12%, transparent)', color: 'var(--warn)' }}
+              >
+                有高风险工具在等待你批准。请到「工具中心 → 审批单」处理；批准后执行会从断点继续。
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
       {/* 审批门 */}
       {awaitingOrDecided(task.status, approval) && (
         <section>
@@ -310,7 +400,7 @@ export default function TaskPanel({ view }: { view: TaskViewState }) {
             <div className="rounded-2xl border px-3.5 py-3" style={{ borderColor: 'color-mix(in srgb, var(--warn) 36%, var(--line))', background: 'var(--panel)' }}>
               <div className="text-[12px] font-medium text-ink">方案需要你的批准才会进入执行</div>
               <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
-                风险等级 <span className="text-ink">{RISK_LABELS[approval.risk_level] ?? approval.risk_level}</span>。批准后只记录授权，不会自动执行任何系统操作。
+                风险等级 <span className="text-ink">{RISK_LABELS[approval.risk_level] ?? approval.risk_level}</span>。批准后进入工具执行；高风险工具会再次请求你审批。
               </p>
               <textarea
                 className="field mt-2.5 min-h-[64px] resize-none py-2 text-[12px] leading-relaxed"
@@ -384,8 +474,9 @@ function awaitingOrDecided(status: string, approval: TaskViewState['approval']):
 }
 
 function DecisionResult({ status, approval, note }: { status: string; approval: TaskViewState['approval']; note: string }) {
-  const tone = approval?.status === 'approved' || status === 'approved'
-    ? { bg: 'var(--ok-soft)', fg: 'var(--ok)', label: '已批准 · 等待阶段四工具执行' }
+  const approved = approval?.status === 'approved' || status === 'approved' || status === 'executing' || status === 'awaiting_tool_approval' || status === 'completed';
+  const tone = approved
+    ? { bg: 'var(--ok-soft)', fg: 'var(--ok)', label: '已批准 · 进入工具执行' }
     : approval?.status === 'rejected' || status === 'rejected'
       ? { bg: 'var(--danger-soft)', fg: 'var(--danger)', label: '已拒绝' }
       : { bg: 'var(--panel-strong)', fg: 'var(--muted)', label: '已失效 · 已被新版方案替代' };

@@ -84,7 +84,13 @@ export const PHASES: PhaseInfo[] = [
   { code: '01', name: '阶段一', title: '产品骨架', desc: '桌面壳、本地后端、SQLite 初始化与鉴权边界。', status: 'done' },
   { code: '02', name: '阶段二', title: '基础 AI 能力', desc: '模型中心、系统凭据库、流式对话、Markdown 与多轮历史。', status: 'done' },
   { code: '03', name: '阶段三', title: '多智能体', desc: 'Supervisor 编排、六席预置智能体、AI 讨论室与结构化方案审批。', status: 'done' },
-  { code: '04', name: '阶段四', title: '工具执行', desc: 'Tool Gateway、文件 / 浏览器 / 终端工具、MCP 与统一权限审批。', status: 'planned' },
+  {
+    code: '04',
+    name: '阶段四',
+    title: '工具执行',
+    desc: 'Tool Gateway、文件 / 终端工具、风险策略、工具级审批与方案执行器。',
+    status: 'done',
+  },
   { code: '05', name: '阶段五', title: '任务执行中心', desc: '任务计划、实时进度、暂停 / 继续 / 取消 / 恢复与验收交付。', status: 'planned' },
   { code: '06', name: '阶段六', title: '测试与打包', desc: '自动化测试矩阵、Windows 安装包与首次启动向导。', status: 'planned' },
   {
@@ -152,9 +158,14 @@ export const MODULES: Partial<Record<ViewKey, ModuleInfo>> = {
   tools: {
     title: '工具中心',
     phase: '阶段四',
-    tagline: 'Tool Gateway · 文件 / 浏览器 / 终端',
+    tagline: 'Tool Gateway · 文件 / 终端',
     intro: '所有工具经统一网关注册与执行：风险分级、权限判定、审批拦截与审计都在后端完成，前端不执行任何系统命令。',
-    capabilities: ['文件工具：读 / 写 / 改 / 复制 / 移动 / 搜索', '浏览器工具：Playwright 页面操作与截图', '终端工具：命令策略、超时、取消、审计', '网关统一审计与结果脱敏'],
+    capabilities: [
+      '文件工具：读 / 写 / 列目录 / 删（高风险审批）',
+      '终端工具：命令策略、无 shell、超时、审计',
+      '网关统一审计与结果脱敏',
+      '浏览器 / 网络 / MCP 仍为规划中，网关明确拒绝',
+    ],
     icon: Wrench,
   },
   mcp: {

@@ -256,6 +256,9 @@ export type TaskStatus =
   | 'paused'
   | 'awaiting_approval'
   | 'approved'
+  | 'executing'
+  | 'awaiting_tool_approval'
+  | 'completed'
   | 'rejected'
   | 'cancelled'
   | 'failed';
@@ -316,6 +319,96 @@ export interface TaskResult {
   max_rounds?: number;
   token_budget?: number;
   timeout_seconds?: number;
+  execution?: ExecutionState | null;
+}
+
+export interface ExecutionStepState {
+  id: string;
+  title: string;
+  risk: string;
+  status: 'pending' | 'running' | 'completed' | 'failed' | 'skipped' | 'awaiting_approval' | string;
+  tool_calls: {
+    tool: string;
+    ok?: boolean;
+    preview?: string;
+    error?: string;
+    risk?: string;
+    awaiting_approval?: boolean;
+    approval_id?: string;
+  }[];
+  note: string;
+}
+
+export interface ExecutionState {
+  status: string;
+  started_at?: number;
+  finished_at?: number;
+  error?: string;
+  steps: ExecutionStepState[];
+  pending_tool_call_id?: string;
+  pending_approval_id?: string;
+}
+
+export interface ToolCatalogItem {
+  name: string;
+  description: string;
+  risk: string;
+  permission: string;
+  parameters: string[];
+}
+
+export interface ToolPermissionInfo {
+  key: string;
+  title: string;
+  tools: string[];
+  status: string;
+  note?: string;
+}
+
+export interface ToolCallRecord {
+  id: string;
+  task_id: string | null;
+  step_id: string;
+  agent_id: string | null;
+  tool_name: string;
+  args: Record<string, unknown>;
+  result: Record<string, unknown> | null;
+  status: string;
+  risk_level: string;
+  approval_id: string | null;
+  error: string;
+  duration_ms: number;
+  created_at: number;
+  updated_at: number;
+}
+
+export interface ToolApprovalRecord {
+  id: string;
+  task_id: string | null;
+  tool_call_id: string | null;
+  action: string;
+  target: string;
+  reason: string;
+  risk_level: string;
+  status: string;
+  requested_by: string;
+  decided_by: string;
+  decided_at: number | null;
+  decision_note: string;
+  created_at: number;
+  updated_at: number;
+  expires_at: number;
+  ttl_minutes: number;
+}
+
+export interface ToolCatalog {
+  tools: ToolCatalogItem[];
+  permissions: ToolPermissionInfo[];
+  risk_levels: { key: string; title: string; note: string }[];
+  command_policy: { executable: string; decision: string; risk: string; note: string }[];
+  workspace_root: string;
+  max_file_size_mb: number;
+  approval_ttl_minutes: number;
 }
 
 export interface TaskInfo {
@@ -410,8 +503,15 @@ export interface TaskViewState {
   onCancel: () => Promise<void>;
 }
 
-export const ACTIVE_TASK_STATUSES: TaskStatus[] = ['queued', 'analyzing', 'discussing', 'drafting'];
-export const TERMINAL_TASK_STATUSES: TaskStatus[] = ['approved', 'rejected', 'cancelled', 'failed'];
+export const ACTIVE_TASK_STATUSES: TaskStatus[] = [
+  'queued',
+  'analyzing',
+  'discussing',
+  'drafting',
+  'executing',
+  'awaiting_tool_approval',
+];
+export const TERMINAL_TASK_STATUSES: TaskStatus[] = ['completed', 'rejected', 'cancelled', 'failed'];
 export const ROUND_LABELS: Record<string, string> = { 'agent.r0': '独立分析', 'agent.r1': '交叉质询', 'agent.r2': '收敛表态' };
 export const RISK_LABELS: Record<string, string> = { low: '低风险', medium: '中风险', high: '高风险' };
 export const PERMISSION_LABELS: Record<string, string> = {
@@ -430,6 +530,9 @@ export const TASK_STATUS_LABELS: Record<string, string> = {
   paused: '已暂停',
   awaiting_approval: '等待审批',
   approved: '已批准',
+  executing: '工具执行中',
+  awaiting_tool_approval: '等待工具审批',
+  completed: '已完成',
   rejected: '已拒绝',
   cancelled: '已取消',
   failed: '任务失败',

@@ -24,7 +24,7 @@ export default function SettingsView({ status, onBack }: Props) {
                 className="mono rounded-full px-2.5 py-1 text-[10px] tracking-[0.06em]"
                 style={{ background: 'var(--ok-soft)', color: 'var(--ok)' }}
               >
-                阶段升级 · 双模式与讨论护栏生效中
+                双模式 + 工具网关 · 护栏生效中
               </span>
             </div>
             <div className="mt-1.5 text-[12.5px] text-muted">本地服务边界 · 凭据库 · 讨论室护栏 · 数据目录</div>
@@ -91,9 +91,21 @@ export default function SettingsView({ status, onBack }: Props) {
         )}
 
         <div className="mt-7 border-t border-line pt-6">
+          <div className="mono mb-3 text-[9.5px] tracking-[0.22em] text-faint">TOOL GATEWAY · 工具执行护栏</div>
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            <SettingRow icon={ShieldCheck} label="路径沙箱" value="文件工具只允许工作区相对路径；穿越 / 盘符 / UNC / 符号链接一律拒绝" />
+            <SettingRow icon={ShieldCheck} label="终端策略" value="无 shell 解释；默认拒绝未知命令；管道 / 重定向 / 命令替换直接拒绝" />
+            <SettingRow icon={ShieldCheck} label="高风险审批" value="删除文件、危险命令等一律挂起审批单，15 分钟过期、一次性消费" />
+            <SettingRow icon={ShieldCheck} label="结果脱敏" value="输出截断并抹除密钥样式字符串，全部写入 tool_calls 审计" />
+            <SettingRow icon={ShieldCheck} label="环境变量" value="子进程只透传白名单变量，清空 PYTHONPATH / NODE_OPTIONS / 令牌" />
+            <SettingRow icon={ShieldCheck} label="诚实标注" value="浏览器 / 网络 / MCP 未实现即拒绝，不伪装成可用能力" />
+          </div>
+        </div>
+
+        <div className="mt-7 border-t border-line pt-6">
           <div className="mono mb-3 text-[9.5px] tracking-[0.22em] text-faint">COMING NEXT</div>
           <ul className="grid gap-2.5 sm:grid-cols-2">
-            {['工作区目录授权（阶段四）', '工具权限与审批策略（阶段四）', '任务执行中心与实时进度（阶段五）', '数据备份、导出与清除（阶段五）'].map((t) => (
+            {['浏览器工具与受限网络读取（规划中）', 'MCP 外部工具接入（阶段五）', '任务执行中心与实时进度（阶段五）', '数据备份、导出与清除（阶段五）'].map((t) => (
               <li key={t} className="rounded-xl border border-line bg-panel px-3.5 py-3 text-[12.5px] text-muted">
                 {t}
               </li>

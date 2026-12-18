@@ -224,3 +224,34 @@ export async function streamDebateEvents(
   const res = await openSSE(`/api/v1/debates/${sessionId}/events?after=${Math.max(0, Math.floor(after))}`, { method: 'GET' }, signal);
   await pumpSSE<DebateEvent>(res, onEvent);
 }
+
+// --------------------------------------------------------------------------- 阶段四：工具中心 / 审批
+
+export function fetchToolCatalog(): Promise<import('./types').ToolCatalog> {
+  return apiGet('/api/v1/tools/catalog');
+}
+
+export function fetchToolCalls(limit = 50): Promise<{ items: import('./types').ToolCallRecord[]; total: number }> {
+  return apiGet(`/api/v1/tools/calls?limit=${limit}`);
+}
+
+export function fetchToolApprovals(status?: string): Promise<{ items: import('./types').ToolApprovalRecord[]; ttl_minutes: number }> {
+  const q = status ? `?status=${encodeURIComponent(status)}` : '';
+  return apiGet(`/api/v1/tools/approvals${q}`);
+}
+
+export function decideToolApproval(
+  approvalId: string,
+  decision: 'approve' | 'reject',
+  note = '',
+): Promise<{ approval: import('./types').ToolApprovalRecord; resumed_execution?: boolean }> {
+  return apiPost(`/api/v1/tools/approvals/${approvalId}/decide`, { decision, note });
+}
+
+export function fetchTaskExecution(taskId: string): Promise<{
+  task: import('./types').TaskInfo;
+  execution: import('./types').ExecutionState;
+  status: string;
+}> {
+  return apiGet(`/api/v1/tools/tasks/${taskId}/execution`);
+}
