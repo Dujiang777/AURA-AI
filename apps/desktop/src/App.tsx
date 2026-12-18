@@ -9,8 +9,11 @@ import type { ConversationSummary, Provider, SystemStatus, TaskInfo, TaskViewSta
 import AgentsView from './views/AgentsView';
 import ChatView from './views/ChatView';
 import DebateView from './views/DebateView';
+import HistoryView from './views/HistoryView';
+import KnowledgeView from './views/KnowledgeView';
 import ModelCenterView from './views/ModelCenterView';
 import PlannedView from './views/PlannedView';
+import ProjectsView from './views/ProjectsView';
 import RecentView from './views/RecentView';
 import SettingsView from './views/SettingsView';
 import ToolsView from './views/ToolsView';
@@ -378,6 +381,12 @@ export default function App() {
     content = <SettingsView status={status} onBack={() => setView('recent')} />;
   } else if (view === 'tools') {
     content = <ToolsView onBack={() => setView('recent')} />;
+  } else if (view === 'projects') {
+    content = <ProjectsView onBack={() => setView('recent')} />;
+  } else if (view === 'knowledge') {
+    content = <KnowledgeView onBack={() => setView('recent')} />;
+  } else if (view === 'history') {
+    content = <HistoryView onBack={() => setView('recent')} />;
   } else if (moduleInfo) {
     content = <PlannedView module={moduleInfo} onBack={() => setView('recent')} />;
   } else {

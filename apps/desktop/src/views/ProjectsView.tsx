@@ -1,0 +1,561 @@
+/**
+ * 项目管理（阶段五）：项目 CRUD、知识库文档导入 / 切片查看 / 关键词检索、项目记忆。
+ * 文档内容按不可信数据处理；检索纯本地评分，向量索引可插拔（未启用）。
+ */
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  ArrowLeft,
+  BookOpen,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  FilePlus2,
+  FileText,
+  FolderKanban,
+  Hash,
+  Pin,
+  Plus,
+  RefreshCw,
+  Search,
+  StickyNote,
+  Trash2,
+  X,
+} from 'lucide-react';
+import {
+  createMemory,
+  createProject,
+  deleteDocument,
+  deleteMemory,
+  deleteProject,
+  fetchDocumentDetail,
+  fetchDocuments,
+  fetchMemories,
+  fetchProjects,
+  importDocument,
+  patchMemory,
+  patchProject,
+  searchProject,
+  confirmMemory,
+} from '../lib/api';
+import type { ChunkInfo, DocumentInfo, MemoryInfo, ProjectInfo, SearchHit } from '../lib/types';
+import { MEMORY_KIND_LABELS } from '../lib/types';
+
+function fmtBytes(n: number) {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / 1024 / 1024).toFixed(1)} MB`;
+}
+
+export default function ProjectsView({ onBack }: { onBack: () => void }) {
+  const [projects, setProjects] = useState<ProjectInfo[]>([]);
+  const [activeId, setActiveId] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const [creating, setCreating] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newGoal, setNewGoal] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const [docs, setDocs] = useState<DocumentInfo[]>([]);
+  const [docBusy, setDocBusy] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [docTitle, setDocTitle] = useState('');
+  const [docContent, setDocContent] = useState('');
+  const [openChunks, setOpenChunks] = useState<string | null>(null);
+  const [chunks, setChunks] = useState<ChunkInfo[]>([]);
+
+  const [query, setQuery] = useState('');
+  const [hits, setHits] = useState<SearchHit[]>([]);
+  const [searching, setSearching] = useState(false);
+
+  const [memories, setMemories] = useState<MemoryInfo[]>([]);
+  const [memContent, setMemContent] = useState('');
+  const [memKind, setMemKind] = useState<'fact' | 'preference' | 'decision' | 'context'>('fact');
+
+  const active = useMemo(() => projects.find((p) => p.id === activeId) ?? null, [projects, activeId]);
+
+  const loadProjects = useCallback(async () => {
+    setError('');
+    try {
+      const res = await fetchProjects();
+      setProjects(res.projects);
+      setActiveId((prev) => (res.projects.some((p) => p.id === prev) ? prev : (res.projects[0]?.id ?? '')));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '加载项目失败');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const loadDetail = useCallback(async (pid: string) => {
+    if (!pid) {
+      setDocs([]);
+      setMemories([]);
+      return;
+    }
+    try {
+      const [dRes, mRes] = await Promise.all([
+        fetchDocuments(pid),
+        fetchMemories({ scope: 'project', scope_id: pid }),
+      ]);
+      setDocs(dRes.documents);
+      setMemories(mRes.memories);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '加载项目详情失败');
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadProjects();
+  }, [loadProjects]);
+
+  useEffect(() => {
+    setOpenChunks(null);
+    setHits([]);
+    setQuery('');
+    void loadDetail(activeId);
+  }, [activeId, loadDetail]);
+
+  async function onCreate() {
+    if (!newName.trim()) return;
+    setBusy(true);
+    setError('');
+    try {
+      const res = await createProject({ name: newName.trim(), goal: newGoal.trim() });
+      setNotice(`项目「${res.project.name}」已创建`);
+      setNewName('');
+      setNewGoal('');
+      setCreating(false);
+      await loadProjects();
+      setActiveId(res.project.id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '创建项目失败');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onArchive() {
+    if (!active) return;
+    setBusy(true);
+    try {
+      const next = active.status === 'active' ? 'archived' : 'active';
+      await patchProject(active.id, { status: next });
+      setNotice(next === 'archived' ? '项目已归档' : '项目已恢复');
+      await loadProjects();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '操作失败');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onDeleteProject() {
+    if (!active) return;
+    if (!window.confirm(`删除项目「${active.name}」？其文档与切片将一并删除，不可恢复。`)) return;
+    setBusy(true);
+    try {
+      await deleteProject(active.id);
+      setNotice('项目已删除');
+      await loadProjects();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '删除失败');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onImportDoc() {
+    if (!active || !docTitle.trim() || !docContent.trim()) return;
+    setDocBusy(true);
+    setError('');
+    try {
+      const res = await importDocument(active.id, { title: docTitle.trim(), content: docContent });
+      setNotice(`文档已导入并切为 ${res.document.chunk_count ?? 0} 片`);
+      setDocTitle('');
+      setDocContent('');
+      setImportOpen(false);
+      await loadDetail(active.id);
+      await loadProjects();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '导入失败');
+    } finally {
+      setDocBusy(false);
+    }
+  }
+
+  async function onDeleteDoc(docId: string) {
+    if (!active) return;
+    if (!window.confirm('删除该文档及其全部切片？')) return;
+    try {
+      await deleteDocument(active.id, docId);
+      setNotice('文档已删除');
+      await loadDetail(active.id);
+      await loadProjects();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '删除失败');
+    }
+  }
+
+  async function onToggleChunks(docId: string) {
+    if (openChunks === docId) {
+      setOpenChunks(null);
+      return;
+    }
+    if (!active) return;
+    try {
+      const res = await fetchDocumentDetail(active.id, docId);
+      setChunks(res.chunks);
+      setOpenChunks(docId);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '加载切片失败');
+    }
+  }
+
+  async function onSearch() {
+    if (!active || !query.trim()) return;
+    setSearching(true);
+    setError('');
+    try {
+      const res = await searchProject(active.id, query.trim(), 10);
+      setHits(res.hits);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '检索失败');
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  async function onSaveMemory() {
+    if (!active || !memContent.trim()) return;
+    try {
+      await createMemory({ scope: 'project', scope_id: active.id, content: memContent.trim(), kind: memKind });
+      setMemContent('');
+      setNotice('项目记忆已保存');
+      await loadDetail(active.id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '保存记忆失败');
+    }
+  }
+
+  async function onTogglePin(m: MemoryInfo) {
+    try {
+      await patchMemory(m.id, { pinned: !m.pinned });
+      await loadDetail(activeId);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '操作失败');
+    }
+  }
+
+  async function onConfirmMemory(m: MemoryInfo) {
+    try {
+      await confirmMemory(m.id);
+      setNotice('已确认该 Agent 提议');
+      await loadDetail(activeId);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '确认失败');
+    }
+  }
+
+  async function onDeleteMemory(id: string) {
+    try {
+      await deleteMemory(id);
+      await loadDetail(activeId);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '删除失败');
+    }
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-[1120px] px-7 pb-14 pt-3">
+      <div className="fade-up glass rounded-[28px] p-7">
+        <div className="flex flex-wrap items-center gap-3">
+          <div
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl"
+            style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
+          >
+            <FolderKanban size={20} strokeWidth={1.9} />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-[22px] font-semibold tracking-tight text-ink">项目管理</h1>
+              <span className="mono rounded-full px-2.5 py-1 text-[10px] tracking-[0.06em]" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
+                阶段五交付
+              </span>
+            </div>
+            <div className="mt-1 text-[12px] text-muted">项目目标 · 知识库导入 / 切片 / 检索 · 项目记忆显式保存</div>
+          </div>
+          <button type="button" className="ghost-btn" onClick={() => void loadProjects()}>
+            <RefreshCw size={13} /> 刷新
+          </button>
+          <button type="button" className="ghost-btn" onClick={onBack}>
+            <ArrowLeft size={13} /> 返回启动台
+          </button>
+        </div>
+
+        {error && (
+          <div className="mt-4 flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-[12px]" style={{ borderColor: 'color-mix(in srgb, var(--danger) 35%, var(--line))', background: 'var(--danger-soft)', color: 'var(--danger)' }}>
+            <X size={14} /> {error}
+            <button type="button" className="ml-auto text-[11px] underline" onClick={() => setError('')}>关闭</button>
+          </div>
+        )}
+        {notice && (
+          <div className="mt-4 flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-[12px]" style={{ borderColor: 'color-mix(in srgb, var(--ok) 32%, var(--line))', background: 'var(--ok-soft)', color: 'var(--ok)' }}>
+            <Check size={14} /> {notice}
+            <button type="button" className="ml-auto text-[11px] underline" onClick={() => setNotice('')}>关闭</button>
+          </div>
+        )}
+
+        <div className="mt-6 grid gap-5 lg:grid-cols-[260px_1fr]">
+          {/* 项目列表 */}
+          <aside>
+            <div className="mono mb-2 flex items-center gap-2 text-[9.5px] tracking-[0.2em] text-faint">
+              项目
+              <button type="button" className="ml-auto flex items-center gap-1 text-[10px] tracking-normal" style={{ color: 'var(--accent)' }} onClick={() => setCreating((v) => !v)}>
+                <Plus size={12} /> 新建
+              </button>
+            </div>
+            {creating && (
+              <div className="mb-3 rounded-2xl border border-line bg-panel p-3">
+                <input
+                  className="mb-2 w-full rounded-xl border border-line bg-transparent px-2.5 py-1.5 text-[12px] text-ink"
+                  placeholder="项目名称"
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                />
+                <textarea
+                  className="mb-2 h-16 w-full resize-none rounded-xl border border-line bg-transparent px-2.5 py-1.5 text-[12px] text-ink"
+                  placeholder="目标（可选）"
+                  value={newGoal}
+                  onChange={(e) => setNewGoal(e.target.value)}
+                />
+                <div className="flex gap-2">
+                  <button type="button" className="accent-btn" disabled={busy || !newName.trim()} onClick={() => void onCreate()}>
+                    创建
+                  </button>
+                  <button type="button" className="ghost-btn" onClick={() => setCreating(false)}>取消</button>
+                </div>
+              </div>
+            )}
+            <div className="flex flex-col gap-2">
+              {loading && <div className="text-[12px] text-muted">加载中…</div>}
+              {!loading && projects.length === 0 && (
+                <div className="rounded-2xl border border-line bg-panel px-3.5 py-4 text-[12px] text-muted">
+                  还没有项目。点右上「新建」创建第一个项目，随后导入知识库文档。
+                </div>
+              )}
+              {projects.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setActiveId(p.id)}
+                  className="rounded-2xl border px-3.5 py-2.5 text-left transition"
+                  style={{
+                    borderColor: p.id === activeId ? 'color-mix(in srgb, var(--accent) 52%, var(--line))' : 'var(--line)',
+                    background: p.id === activeId ? 'var(--accent-soft)' : 'var(--panel)',
+                  }}
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="truncate text-[12.5px] font-medium text-ink">{p.name}</span>
+                    {p.status === 'archived' && (
+                      <span className="mono rounded-full px-1.5 py-0.5 text-[8.5px]" style={{ background: 'var(--panel-strong)', color: 'var(--muted)' }}>已归档</span>
+                    )}
+                  </div>
+                  <div className="mono mt-1 text-[9.5px] text-faint">
+                    {p.counts.documents} 文档 · {p.counts.chunks} 切片
+                  </div>
+                </button>
+              ))}
+            </div>
+          </aside>
+
+          {/* 详情 */}
+          <section className="min-w-0">
+            {!active ? (
+              <div className="rounded-2xl border border-line bg-panel px-5 py-8 text-center text-[12.5px] text-muted">
+                选择或创建一个项目以管理知识库与项目记忆。
+              </div>
+            ) : (
+              <div className="flex flex-col gap-5">
+                <div className="rounded-2xl border border-line bg-panel px-4 py-3.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-[15px] font-semibold text-ink">{active.name}</h2>
+                    <span className="mono text-[9.5px] text-faint">{active.id}</span>
+                    <div className="ml-auto flex gap-2">
+                      <button type="button" className="ghost-btn" disabled={busy} onClick={() => void onArchive()}>
+                        {active.status === 'active' ? '归档' : '恢复'}
+                      </button>
+                      <button type="button" className="ghost-btn" disabled={busy} onClick={() => void onDeleteProject()}>
+                        <Trash2 size={13} /> 删除
+                      </button>
+                    </div>
+                  </div>
+                  {active.goal && <p className="mt-2 text-[12px] leading-relaxed text-muted">目标：{active.goal}</p>}
+                </div>
+
+                {/* 知识库 */}
+                <div className="rounded-2xl border border-line bg-panel px-4 py-3.5">
+                  <div className="flex items-center gap-2">
+                    <BookOpen size={15} style={{ color: 'var(--accent)' }} />
+                    <span className="mono text-[9.5px] tracking-[0.2em] text-faint">知识库 · 文档 / 切片 / 检索</span>
+                    <button type="button" className="ghost-btn ml-auto" onClick={() => setImportOpen((v) => !v)}>
+                      <FilePlus2 size={13} /> 导入文档
+                    </button>
+                  </div>
+
+                  {importOpen && (
+                    <div className="mt-3 rounded-xl border border-line p-3">
+                      <input
+                        className="mb-2 w-full rounded-xl border border-line bg-transparent px-2.5 py-1.5 text-[12px] text-ink"
+                        placeholder="文档标题"
+                        value={docTitle}
+                        onChange={(e) => setDocTitle(e.target.value)}
+                      />
+                      <textarea
+                        className="mb-2 h-32 w-full resize-y rounded-xl border border-line bg-transparent px-2.5 py-1.5 text-[11.5px] leading-relaxed text-ink"
+                        placeholder="粘贴文本内容（TXT / Markdown 等纯文本；单篇 ≤ 40 万字符）"
+                        value={docContent}
+                        onChange={(e) => setDocContent(e.target.value)}
+                      />
+                      <div className="flex items-center gap-2">
+                        <button type="button" className="accent-btn" disabled={docBusy || !docTitle.trim() || !docContent.trim()} onClick={() => void onImportDoc()}>
+                          {docBusy ? '导入中…' : '导入并切片'}
+                        </button>
+                        <span className="text-[10.5px] text-faint">按段落切片（约 700 字 / 片，重叠 120 字），纯本地关键词检索。</span>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* 检索 */}
+                  <div className="mt-3 flex gap-2">
+                    <input
+                      className="flex-1 rounded-xl border border-line bg-transparent px-2.5 py-1.5 text-[12px] text-ink"
+                      placeholder="在本项目知识库中检索…"
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') void onSearch();
+                      }}
+                    />
+                    <button type="button" className="ghost-btn" disabled={searching || !query.trim()} onClick={() => void onSearch()}>
+                      <Search size={13} /> {searching ? '检索中…' : '检索'}
+                    </button>
+                  </div>
+                  {hits.length > 0 && (
+                    <div className="mt-3 flex flex-col gap-2">
+                      <div className="mono text-[9px] tracking-[0.18em] text-faint">检索结果 · {hits.length}</div>
+                      {hits.map((h) => (
+                        <div key={h.chunk_id} className="rounded-xl border border-line px-3 py-2">
+                          <div className="flex items-center gap-2">
+                            <Hash size={11} style={{ color: 'var(--accent)' }} />
+                            <span className="truncate text-[11.5px] text-ink">{h.title}</span>
+                            <span className="mono ml-auto text-[9px] text-faint">片 {h.ordinal} · 分 {h.score}</span>
+                          </div>
+                          <p className="mt-1 text-[11px] leading-relaxed text-muted">{h.snippet}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* 文档列表 */}
+                  <div className="mt-3 flex flex-col gap-2">
+                    {docs.length === 0 && <div className="text-[11.5px] text-muted">暂无文档。导入后自动切片，供检索与 Agent 引用。</div>}
+                    {docs.map((d) => (
+                      <div key={d.id} className="rounded-xl border border-line">
+                        <div className="flex items-center gap-2 px-3 py-2">
+                          <FileText size={13} style={{ color: 'var(--accent)' }} />
+                          <span className="truncate text-[12px] text-ink">{d.title}</span>
+                          <span className="mono text-[9px] text-faint">{d.chunk_count} 片 · {fmtBytes(d.size_bytes)}</span>
+                          <button type="button" className="ghost-btn ml-auto" onClick={() => void onToggleChunks(d.id)}>
+                            {openChunks === d.id ? <ChevronDown size={12} /> : <ChevronRight size={12} />} 切片
+                          </button>
+                          <button type="button" className="ghost-btn" onClick={() => void onDeleteDoc(d.id)}>
+                            <Trash2 size={12} />
+                          </button>
+                        </div>
+                        {openChunks === d.id && (
+                          <div className="flex flex-col gap-1.5 border-t border-line px-3 py-2.5">
+                            {chunks.map((c) => (
+                              <div key={c.id} className="rounded-lg bg-panel px-2.5 py-1.5">
+                                <div className="mono text-[8.5px] text-faint">片 {c.ordinal} · {c.chars} 字</div>
+                                <p className="mt-0.5 whitespace-pre-wrap text-[10.5px] leading-relaxed text-muted">{c.text}</p>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 项目记忆 */}
+                <div className="rounded-2xl border border-line bg-panel px-4 py-3.5">
+                  <div className="flex items-center gap-2">
+                    <StickyNote size={15} style={{ color: 'var(--accent)' }} />
+                    <span className="mono text-[9.5px] tracking-[0.2em] text-faint">项目记忆 · 显式保存</span>
+                    <span className="text-[10px] text-faint">只保存你确认的内容，不自动吸收聊天记录</span>
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <select
+                      className="rounded-xl border border-line bg-transparent px-2 py-1.5 text-[11.5px] text-ink"
+                      value={memKind}
+                      onChange={(e) => setMemKind(e.target.value as typeof memKind)}
+                    >
+                      {Object.entries(MEMORY_KIND_LABELS).map(([k, v]) => (
+                        <option key={k} value={k}>{v}</option>
+                      ))}
+                    </select>
+                    <input
+                      className="min-w-[200px] flex-1 rounded-xl border border-line bg-transparent px-2.5 py-1.5 text-[12px] text-ink"
+                      placeholder="保存一条项目记忆（约定 / 决策 / 事实）…"
+                      value={memContent}
+                      onChange={(e) => setMemContent(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') void onSaveMemory();
+                      }}
+                    />
+                    <button type="button" className="accent-btn" disabled={!memContent.trim()} onClick={() => void onSaveMemory()}>
+                      保存
+                    </button>
+                  </div>
+                  <div className="mt-3 flex flex-col gap-2">
+                    {memories.length === 0 && <div className="text-[11.5px] text-muted">暂无项目记忆。</div>}
+                    {memories.map((m) => (
+                      <div key={m.id} className="flex items-start gap-2 rounded-xl border border-line px-3 py-2">
+                        <span
+                          className="mono mt-0.5 rounded-full px-1.5 py-0.5 text-[8.5px]"
+                          style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
+                        >
+                          {MEMORY_KIND_LABELS[m.kind] ?? m.kind}
+                        </span>
+                        {m.source === 'agent' && (
+                          <span className="mono mt-0.5 rounded-full px-1.5 py-0.5 text-[8.5px]" style={{ background: 'color-mix(in srgb, var(--warn) 16%, transparent)', color: 'var(--warn)' }}>
+                            Agent 提议
+                          </span>
+                        )}
+                        <p className="min-w-0 flex-1 text-[11.5px] leading-relaxed text-ink">{m.content}</p>
+                        {m.source === 'agent' && (
+                          <button type="button" className="ghost-btn" title="确认采纳" onClick={() => void onConfirmMemory(m)}>
+                            <Check size={12} />
+                          </button>
+                        )}
+                        <button type="button" className="ghost-btn" title={m.pinned ? '取消置顶' : '置顶'} onClick={() => void onTogglePin(m)}>
+                          <Pin size={12} style={{ color: m.pinned ? 'var(--accent)' : undefined }} />
+                        </button>
+                        <button type="button" className="ghost-btn" title="删除" onClick={() => void onDeleteMemory(m.id)}>
+                          <Trash2 size={12} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}

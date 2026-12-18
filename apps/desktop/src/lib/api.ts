@@ -255,3 +255,121 @@ export function fetchTaskExecution(taskId: string): Promise<{
 }> {
   return apiGet(`/api/v1/tools/tasks/${taskId}/execution`);
 }
+
+// --------------------------------------------------------------------------- 阶段五：项目 / 知识库 / 记忆 / 数据 / 任务树
+
+export function fetchProjects(status?: string): Promise<{ projects: import('./types').ProjectInfo[] }> {
+  const q = status ? `?status=${encodeURIComponent(status)}` : '';
+  return apiGet(`/api/v1/projects${q}`);
+}
+
+export function createProject(body: { name: string; goal?: string; description?: string }): Promise<{
+  project: import('./types').ProjectInfo;
+}> {
+  return apiPost('/api/v1/projects', body);
+}
+
+export function patchProject(
+  id: string,
+  body: { name?: string; goal?: string; description?: string; status?: string },
+): Promise<{ project: import('./types').ProjectInfo }> {
+  return apiPatch(`/api/v1/projects/${id}`, body);
+}
+
+export function deleteProject(id: string): Promise<{ deleted: boolean }> {
+  return apiDelete(`/api/v1/projects/${id}`);
+}
+
+export function fetchDocuments(projectId: string): Promise<{ documents: import('./types').DocumentInfo[] }> {
+  return apiGet(`/api/v1/projects/${projectId}/documents`);
+}
+
+export function importDocument(
+  projectId: string,
+  body: { title: string; content: string; mime?: string },
+): Promise<{ document: import('./types').DocumentInfo }> {
+  return apiPost(`/api/v1/projects/${projectId}/documents`, body);
+}
+
+export function fetchDocumentDetail(
+  projectId: string,
+  documentId: string,
+): Promise<{ document: import('./types').DocumentInfo; chunks: import('./types').ChunkInfo[] }> {
+  return apiGet(`/api/v1/projects/${projectId}/documents/${documentId}`);
+}
+
+export function deleteDocument(projectId: string, documentId: string): Promise<{ deleted: boolean }> {
+  return apiDelete(`/api/v1/projects/${projectId}/documents/${documentId}`);
+}
+
+export function searchProject(projectId: string, q: string, limit = 8): Promise<{ query: string; hits: import('./types').SearchHit[] }> {
+  return apiGet(`/api/v1/projects/${projectId}/search?q=${encodeURIComponent(q)}&limit=${limit}`);
+}
+
+export function fetchMemories(params?: {
+  scope?: string;
+  scope_id?: string;
+  kind?: string;
+  include_agent_proposals?: boolean;
+}): Promise<{ memories: import('./types').MemoryInfo[] }> {
+  const qs = new URLSearchParams();
+  if (params?.scope) qs.set('scope', params.scope);
+  if (params?.scope_id) qs.set('scope_id', params.scope_id);
+  if (params?.kind) qs.set('kind', params.kind);
+  if (params?.include_agent_proposals === false) qs.set('include_agent_proposals', 'false');
+  const q = qs.toString();
+  return apiGet(`/api/v1/memories${q ? `?${q}` : ''}`);
+}
+
+export function createMemory(body: {
+  scope: import('./types').MemoryScope;
+  content: string;
+  kind?: import('./types').MemoryKind;
+  scope_id?: string;
+  source?: 'user' | 'agent';
+  pinned?: boolean;
+}): Promise<{ memory: import('./types').MemoryInfo }> {
+  return apiPost('/api/v1/memories', body);
+}
+
+export function confirmMemory(id: string): Promise<{ memory: import('./types').MemoryInfo }> {
+  return apiPost(`/api/v1/memories/${id}/confirm`);
+}
+
+export function patchMemory(
+  id: string,
+  body: { content?: string; kind?: string; pinned?: boolean },
+): Promise<{ memory: import('./types').MemoryInfo }> {
+  return apiPatch(`/api/v1/memories/${id}`, body);
+}
+
+export function deleteMemory(id: string): Promise<{ deleted: boolean }> {
+  return apiDelete(`/api/v1/memories/${id}`);
+}
+
+export function fetchDataOverview(): Promise<import('./types').DataOverview> {
+  return apiGet('/api/v1/data/overview');
+}
+
+export function createDataBackup(): Promise<{ backup: import('./types').DataBackupInfo }> {
+  return apiPost('/api/v1/data/backup', {});
+}
+
+export function exportData(filename?: string): Promise<{ path: string; tables: Record<string, number>; total_rows: number }> {
+  const q = filename ? `?filename=${encodeURIComponent(filename)}` : '';
+  return apiPost(`/api/v1/data/export${q}`, {});
+}
+
+export function clearData(
+  domains: string[],
+  confirm: boolean,
+): Promise<{ confirmed: boolean; dry_run?: Record<string, number>; cleared?: Record<string, number>; domains: string[] }> {
+  return apiPost('/api/v1/data/clear', { domains, confirm });
+}
+
+export function fetchTaskTree(taskId: string): Promise<{
+  task: import('./types').TaskInfo;
+  tree: import('./types').TaskTree;
+}> {
+  return apiGet(`/api/v1/tasks/${taskId}/tree`);
+}

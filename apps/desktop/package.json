@@ -1,7 +1,7 @@
 {
   "name": "aura-desktop",
   "private": true,
-  "version": "0.4.1",
+  "version": "0.5.0",
   "type": "module",
   "description": "AURA AI desktop client (Tauri 2 shell + React 19 UI)",
   "scripts": {

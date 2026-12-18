@@ -91,7 +91,13 @@ export const PHASES: PhaseInfo[] = [
     desc: 'Tool Gateway、文件 / 终端工具、风险策略、工具级审批与方案执行器。',
     status: 'done',
   },
-  { code: '05', name: '阶段五', title: '任务执行中心', desc: '任务计划、实时进度、暂停 / 继续 / 取消 / 恢复与验收交付。', status: 'planned' },
+  {
+    code: '05',
+    name: '阶段五',
+    title: '任务执行中心',
+    desc: '任务树视图、项目与知识库、四层记忆、数据备份 / 导出 / 清除。',
+    status: 'done',
+  },
   { code: '06', name: '阶段六', title: '测试与打包', desc: '自动化测试矩阵、Windows 安装包与首次启动向导。', status: 'planned' },
   {
     code: 'U1',
@@ -121,39 +127,15 @@ export const MODULES: Partial<Record<ViewKey, ModuleInfo>> = {
     capabilities: ['授权 / 撤销工作目录', '目录树与文件预览', '写入前备份与覆盖确认', '文件操作审计记录'],
     icon: Layers,
   },
-  projects: {
-    title: '项目管理',
-    phase: '阶段五',
-    tagline: '项目目标 · 专属对话 · 知识库',
-    intro: '每个项目是独立的数据隔离边界：拥有自己的目标、文件、专属对话、项目记忆与历史决策记录。',
-    capabilities: ['创建项目并设定目标', '项目专属对话与文件', '项目级记忆与决策记录', '不同项目之间数据隔离'],
-    icon: FolderKanban,
-  },
-  history: {
-    title: '任务历史',
-    phase: '阶段五',
-    tagline: '任务状态 · 执行回放',
-    intro: '按时间查看每个任务的状态、方案、审批单、工具调用与交付物，支持回放完整执行过程。',
-    capabilities: ['任务列表与状态筛选', '事件流回放', '执行耗时与成本统计', '失败重试与中断恢复记录'],
-    icon: History,
-  },
   workflows: {
     title: '工作流',
-    phase: '阶段五',
+    phase: '规划中',
     tagline: '状态图可视化 · 检查点回放',
     intro:
       '阶段三已用 LangGraph 状态图编排「分析 → 独立分析 → 交叉质询 → 收敛表态 → 裁决 → 审批」，并用 SQLite 检查点持久化每个节点状态；' +
-      '本页将在阶段五提供状态图可视化、检查点回放与自定义工作流编辑。',
+      '状态图可视化、检查点回放与自定义工作流编辑仍在规划中。',
     capabilities: ['讨论室状态图可视化', '检查点回放与恢复', '自定义席位 / 轮次模板', '工作流级预算与超时策略'],
     icon: Workflow,
-  },
-  knowledge: {
-    title: '知识库',
-    phase: '阶段五',
-    tagline: '文档导入 · 切片 · 检索',
-    intro: '导入 PDF、TXT、Markdown、DOCX 等文档，切片后供 Agent 检索；向量检索模块可插拔，所有文档内容按不可信数据处理。',
-    capabilities: ['常见文档格式导入', '文本切片与检索', '向量索引可插拔', '项目级知识隔离'],
-    icon: BookOpen,
   },
   tools: {
     title: '工具中心',

@@ -762,3 +762,129 @@ export const OPINION_KIND_LABELS: Record<string, string> = {
 export const SEVERITY_LABELS: Record<string, string> = { high: '高', medium: '中', low: '低' };
 export const DEBATE_ACTIVE_STATUSES: DebateStatus[] = ['queued', 'running', 'paused'];
 export const DEBATE_TERMINAL_STATUSES: DebateStatus[] = ['completed', 'failed', 'cancelled'];
+
+// --------------------------------------------------------------------------- 阶段五：项目 / 知识库 / 记忆 / 数据 / 任务树
+
+export interface ProjectCounts {
+  documents: number;
+  chunks: number;
+}
+
+export interface ProjectInfo {
+  id: string;
+  name: string;
+  goal: string;
+  description: string;
+  workspace_dir: string;
+  status: 'active' | 'archived' | string;
+  created_at: number;
+  updated_at: number;
+  counts: ProjectCounts;
+}
+
+export interface DocumentInfo {
+  id: string;
+  project_id: string | null;
+  title: string;
+  mime: string;
+  path: string;
+  sha256: string;
+  size_bytes: number;
+  chunk_count: number | null;
+  created_at: number;
+  updated_at: number;
+}
+
+export interface ChunkInfo {
+  id: string;
+  document_id: string;
+  ordinal: number;
+  text: string;
+  chars: number;
+}
+
+export interface SearchHit {
+  chunk_id: string;
+  document_id: string;
+  title: string;
+  project_id: string | null;
+  ordinal: number;
+  score: number;
+  hits: string[];
+  snippet: string;
+}
+
+export type MemoryScope = 'conversation' | 'task' | 'project' | 'user';
+export type MemoryKind = 'fact' | 'preference' | 'decision' | 'context';
+
+export interface MemoryInfo {
+  id: string;
+  scope: MemoryScope;
+  scope_id: string;
+  kind: MemoryKind;
+  content: string;
+  source: 'user' | 'agent' | string;
+  pinned: boolean;
+  created_at: number;
+  updated_at: number;
+}
+
+export const MEMORY_KIND_LABELS: Record<string, string> = {
+  fact: '事实',
+  preference: '偏好',
+  decision: '决策',
+  context: '上下文',
+};
+
+export const MEMORY_SCOPE_LABELS: Record<string, string> = {
+  conversation: '会话',
+  task: '任务',
+  project: '项目',
+  user: '用户偏好',
+};
+
+export interface DataBackupInfo {
+  name: string;
+  size_bytes: number;
+  mtime?: number;
+  path?: string;
+}
+
+export interface DataOverview {
+  counts: Record<string, number>;
+  db_bytes: number;
+  data_dir: string;
+  backups: DataBackupInfo[];
+  clear_domains: { key: string; label: string }[];
+}
+
+export interface TaskTreeNode {
+  id: string;
+  title: string;
+  detail: string;
+  risk: string;
+  depends_on: string[];
+  tools: string[];
+  status: string;
+  note: string;
+  tool_calls: {
+    id: string;
+    tool_name: string;
+    status: string;
+    risk_level: string;
+    error: string;
+    duration_ms: number | null;
+    created_at: number;
+  }[];
+}
+
+export interface TaskTree {
+  goal: string;
+  status: string;
+  execution_status: string;
+  started_at: number | null;
+  finished_at: number | null;
+  nodes: TaskTreeNode[];
+  loose_tool_calls: TaskTreeNode['tool_calls'];
+  counts: { steps: number; tool_calls: number; completed: number; failed: number; skipped: number; pending: number; running: number };
+}

@@ -24,7 +24,7 @@ export default function SettingsView({ status, onBack }: Props) {
                 className="mono rounded-full px-2.5 py-1 text-[10px] tracking-[0.06em]"
                 style={{ background: 'var(--ok-soft)', color: 'var(--ok)' }}
               >
-                双模式 + 工具网关 · 护栏生效中
+                双模式 + 工具网关 + 任务执行中心 · 护栏生效中
               </span>
             </div>
             <div className="mt-1.5 text-[12.5px] text-muted">本地服务边界 · 凭据库 · 讨论室护栏 · 数据目录</div>
@@ -105,12 +105,15 @@ export default function SettingsView({ status, onBack }: Props) {
         <div className="mt-7 border-t border-line pt-6">
           <div className="mono mb-3 text-[9.5px] tracking-[0.22em] text-faint">COMING NEXT</div>
           <ul className="grid gap-2.5 sm:grid-cols-2">
-            {['浏览器工具与受限网络读取（规划中）', 'MCP 外部工具接入（阶段五）', '任务执行中心与实时进度（阶段五）', '数据备份、导出与清除（阶段五）'].map((t) => (
+            {['浏览器工具与受限网络读取（规划中）', 'MCP 外部工具接入（规划中）', '工作流状态图可视化与检查点回放（规划中）', 'Windows 安装包与首次启动向导（阶段六）'].map((t) => (
               <li key={t} className="rounded-xl border border-line bg-panel px-3.5 py-3 text-[12.5px] text-muted">
                 {t}
               </li>
             ))}
           </ul>
+          <p className="mt-3 text-[11.5px] leading-relaxed text-faint">
+            数据备份 / 导出 / 清除与用户偏好记忆已交付，在左侧「知识库」；任务树与执行进度在「任务历史」。
+          </p>
         </div>
 
         <div className="mt-7 flex flex-wrap items-center gap-3 border-t border-line pt-6">
