@@ -1,12 +1,16 @@
-import { ArrowLeft, Database, Gauge, HardDrive, KeyRound, Lock, ServerCog, ShieldCheck, Timer, Users } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowLeft, Database, Gauge, HardDrive, KeyRound, Lock, MonitorSmartphone, Rocket, ServerCog, ShieldCheck, Timer, Users } from 'lucide-react';
+import FirstRunWizard from '../components/FirstRunWizard';
 import type { SystemStatus } from '../lib/types';
 
 interface Props {
   status: SystemStatus | null;
   onBack: () => void;
+  onGoModels?: () => void;
 }
 
-export default function SettingsView({ status, onBack }: Props) {
+export default function SettingsView({ status, onBack, onGoModels }: Props) {
+  const [wizardOpen, setWizardOpen] = useState(false);
   return (
     <div className="mx-auto w-full max-w-[860px] px-7 pb-14 pt-3">
       <div className="fade-up glass rounded-[28px] p-8">
@@ -103,16 +107,28 @@ export default function SettingsView({ status, onBack }: Props) {
         </div>
 
         <div className="mt-7 border-t border-line pt-6">
+          <div className="mono mb-3 text-[9.5px] tracking-[0.22em] text-faint">首次启动 · 环境检测</div>
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            <SettingRow icon={MonitorSmartphone} label="WebView2 / 环境体检" value="向导内只读检测运行时、数据目录、回环监听与凭据库" />
+            <SettingRow icon={Rocket} label="启动向导" value="欢迎 → 环境检查 → 配置模型 → 完成，随时可重跑" />
+          </div>
+          <button type="button" className="ghost-btn mt-3 inline-flex items-center gap-1.5" onClick={() => setWizardOpen(true)}>
+            <Rocket size={13} />
+            重新运行启动向导
+          </button>
+        </div>
+
+        <div className="mt-7 border-t border-line pt-6">
           <div className="mono mb-3 text-[9.5px] tracking-[0.22em] text-faint">COMING NEXT</div>
           <ul className="grid gap-2.5 sm:grid-cols-2">
-            {['浏览器工具与受限网络读取（规划中）', 'MCP 外部工具接入（规划中）', '工作流状态图可视化与检查点回放（规划中）', 'Windows 安装包与首次启动向导（阶段六）'].map((t) => (
+            {['浏览器工具与受限网络读取（规划中）', 'MCP 外部工具接入（规划中）', '工作流状态图可视化与检查点回放（规划中）', 'NSIS / MSI 安装包编译（需 Rust/MSVC 环境，构建脚本已就绪）'].map((t) => (
               <li key={t} className="rounded-xl border border-line bg-panel px-3.5 py-3 text-[12.5px] text-muted">
                 {t}
               </li>
             ))}
           </ul>
           <p className="mt-3 text-[11.5px] leading-relaxed text-faint">
-            数据备份 / 导出 / 清除与用户偏好记忆已交付，在左侧「知识库」；任务树与执行进度在「任务历史」。
+            数据备份 / 导出 / 清除与用户偏好记忆已交付，在左侧「知识库」；任务树与执行进度在「任务历史」；PyInstaller sidecar 打包已验证。
           </p>
         </div>
 
@@ -126,6 +142,15 @@ export default function SettingsView({ status, onBack }: Props) {
           </span>
         </div>
       </div>
+      {wizardOpen && (
+        <FirstRunWizard
+          onClose={() => setWizardOpen(false)}
+          onGoModels={() => {
+            setWizardOpen(false);
+            onGoModels?.();
+          }}
+        />
+      )}
     </div>
   );
 }

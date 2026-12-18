@@ -373,3 +373,7 @@ export function fetchTaskTree(taskId: string): Promise<{
 }> {
   return apiGet(`/api/v1/tasks/${taskId}/tree`);
 }
+
+export function fetchSystemEnvironment(): Promise<import('./types').EnvironmentInfo> {
+  return apiGet('/api/v1/system/environment');
+}

@@ -98,7 +98,7 @@ export const PHASES: PhaseInfo[] = [
     desc: '任务树视图、项目与知识库、四层记忆、数据备份 / 导出 / 清除。',
     status: 'done',
   },
-  { code: '06', name: '阶段六', title: '测试与打包', desc: '自动化测试矩阵、Windows 安装包与首次启动向导。', status: 'planned' },
+  { code: '06', name: '阶段六', title: '测试与打包', desc: 'sidecar 打包与启动向导已交付；NSIS / MSI 编译需 Rust + MSVC 环境执行 build-installer.ps1。', status: 'planned' },
   {
     code: 'U1',
     name: '升级',

@@ -888,3 +888,23 @@ export interface TaskTree {
   loose_tool_calls: TaskTreeNode['tool_calls'];
   counts: { steps: number; tool_calls: number; completed: number; failed: number; skipped: number; pending: number; running: number };
 }
+
+// --------------------------------------------------------------------------- 阶段六：环境检测
+
+export type WebView2Status = 'installed' | 'missing' | 'unknown' | 'not_applicable';
+
+export interface EnvironmentInfo {
+  webview2: { status: WebView2Status; version: string | null; source: string; hint: string };
+  runtime: { packaged: boolean; python: string; executable: string; os: string };
+  paths: {
+    data_dir: string;
+    data_dir_writable: boolean;
+    db: string;
+    db_exists: boolean;
+    workspace: string;
+    artifacts: string;
+  };
+  network: { host: string; port: number; loopback_only: boolean };
+  credentials: { backend: string; available: boolean; service: string };
+  database: Record<string, number | string | boolean | null>;
+}

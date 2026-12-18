@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import AgentPanel from './components/AgentPanel';
+import FirstRunWizard, { isWizardDone } from './components/FirstRunWizard';
 import Sidebar from './components/Sidebar';
 import TopBar, { type AppMode } from './components/TopBar';
 import { ApiError, apiDelete, apiGet, apiPatch, apiPost, fetchSystemStatus } from './lib/api';
@@ -65,6 +66,7 @@ export default function App() {
   const [taskView, setTaskView] = useState<TaskViewState | null>(null);
   const [creatingTask, setCreatingTask] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [wizardOpen, setWizardOpen] = useState(() => !isWizardDone());
 
   // 双模式：collab = 智能体协作（保留原有多智能体任务），debate = 多模型讨论。
   // 两套状态各自保留：切换模式只切视图，不清空 activeChatId / taskView / activeDebateId。
@@ -378,7 +380,13 @@ export default function App() {
   } else if (view === 'agents') {
     content = <AgentsView onBack={() => setView('recent')} />;
   } else if (view === 'settings') {
-    content = <SettingsView status={status} onBack={() => setView('recent')} />;
+    content = (
+      <SettingsView
+        status={status}
+        onBack={() => setView('recent')}
+        onGoModels={() => setView('models')}
+      />
+    );
   } else if (view === 'tools') {
     content = <ToolsView onBack={() => setView('recent')} />;
   } else if (view === 'projects') {
@@ -484,6 +492,16 @@ export default function App() {
             <X size={12} />
           </button>
         </div>
+      )}
+
+      {wizardOpen && (
+        <FirstRunWizard
+          onClose={() => setWizardOpen(false)}
+          onGoModels={() => {
+            setWizardOpen(false);
+            setView('models');
+          }}
+        />
       )}
     </div>
   );
