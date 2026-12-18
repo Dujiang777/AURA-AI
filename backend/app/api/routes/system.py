@@ -1,0 +1,80 @@
+"""系统状态接口：给前端提供真实的运行信息（阶段、数据库体检、安全配置）。"""
+
+from __future__ import annotations
+
+import platform
+import sys
+
+from fastapi import APIRouter
+
+from ...core.config import get_settings
+from ...security.credentials import keyring_available, keyring_backend_name
+from ...storage.db import db_stats
+
+router = APIRouter(prefix="/system", tags=["system"])
+
+# 各模块的真实状态：只有已交付的阶段为 ready，其余明确标为 planned（不允许伪装成已完成）
+FEATURE_MATRIX: list[dict[str, str]] = [
+    {"key": "skeleton", "title": "桌面壳 · 本地后端 · 数据库", "phase": "阶段一", "status": "ready"},
+    {"key": "chat", "title": "AI 对话与流式输出", "phase": "阶段二", "status": "ready"},
+    {"key": "models", "title": "模型中心与系统凭据库", "phase": "阶段二", "status": "ready"},
+    {"key": "roundtable", "title": "AI 讨论室与多智能体编排", "phase": "阶段三", "status": "ready"},
+    {"key": "debate", "title": "多模型讨论模式与供应商中心", "phase": "升级", "status": "ready"},
+    {"key": "gateway", "title": "Tool Gateway 与工具集", "phase": "阶段四", "status": "planned"},
+    {"key": "execution", "title": "执行中心 · 审批 · 暂停恢复", "phase": "阶段五", "status": "planned"},
+    {"key": "packaging", "title": "安装包与首次启动向导", "phase": "阶段六", "status": "planned"},
+]
+
+
+@router.get("/status")
+async def system_status() -> dict:
+    settings = get_settings()
+    stats = db_stats(settings)
+    return {
+        "app": {"name": settings.app_name, "version": settings.version, "phase": settings.phase},
+        "platform": {
+            "os": platform.system(),
+            "release": platform.release(),
+            "python": sys.version.split()[0],
+        },
+        "paths": {
+            "data_dir": str(settings.data_dir),
+            "db": str(settings.db_path),
+            "workspace": str(settings.workspace_root),
+            "artifacts": str(settings.artifacts_dir),
+        },
+        "database": stats,
+        "security": {
+            "auth": "bearer",
+            "bind": settings.host,
+            "port": settings.port,
+            "cors_origins": settings.cors_origins,
+            "max_file_size_mb": settings.max_file_size_mb,
+        },
+        "credentials": {
+            "backend": keyring_backend_name(),
+            "available": keyring_available(),
+            "service": "AURA-AI",
+        },
+        "discussion": {
+            "default_rounds": settings.discussion_default_rounds,
+            "max_rounds": settings.discussion_max_rounds,
+            "max_seats": settings.discussion_max_seats,
+            "token_budget": settings.discussion_token_budget,
+            "timeout_seconds": settings.discussion_timeout_seconds,
+        },
+        "debate": {
+            "default_rounds": settings.debate_default_rounds,
+            "max_rounds": settings.debate_max_rounds,
+            "max_participants": settings.debate_max_participants,
+            "token_budget": settings.debate_token_budget,
+            "timeout_seconds": settings.debate_timeout_seconds,
+            "cost_budget": settings.debate_cost_budget,
+        },
+        "features": FEATURE_MATRIX,
+    }
+
+
+@router.get("/features")
+async def system_features() -> dict:
+    return {"features": FEATURE_MATRIX}
