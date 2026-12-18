@@ -183,3 +183,58 @@ Agent 发起工具调用 → Tool Gateway 判定风险
 | 23 | 方案归一化：`owner` / `risk` / `depends_on` / 权限枚举白名单过滤，未知与伪造字段被丢弃 | pytest（`test_plan_owner_dependency_and_permission_filter`、`test_simple_task_plan_normalization`） | ✅ 阶段三 |
 | 24 | 取消运行中任务后不再调用模型；暂停 / 继续只对活动任务生效（否则 409） | pytest（`test_cancel_running_task_stops_model_calls`、`test_pause_resume_and_cancel`） | ✅ 阶段三 |
 | 25 | 任务事件流与任务接口未携带令牌 → 401；不存在任务 → 404；`seq` 严格递增可续传 | pytest（`test_events_stream_supports_after_and_last_event_id`） | ✅ 阶段三 |
+
+## 11. 升级 v0.4.0：多模型讨论的安全边界
+
+### 11.1 信任模型不变，新增「模型之间互不可信」
+
+- 每个参与者只被视作一个不可信的文本生成端：它收到的只有系统提示词 + 讨论目标 + 本轮允许共享的公开内容；**不发送**历史对话、项目文件、系统设置、其他参与者的供应商配置或任何 API Key。
+- 共享内容由系统控制：`prompts.py` 控制每个阶段注入哪些字段；`independent` 阶段只注入目标（互不可见），`cross_review` / `revise` 只注入本轮公开方案与公开意见（经 `normalize.py` 限长与白名单过滤），`review` 只注入各阶段公开输出摘要。
+- 讨论目标、意见类别、严重度、结论字段全部经 `normalize.py` 清洗：类别/严重度枚举白名单（不认识的归类为 `technical_disagreement` 等安全值，别名归一）、字符串裁剪、列表条数上限、非字符串丢弃；模型输出在归一化前不会进入结论、不会进入任务清单。
+- **模型输出无法触达控制面**：讨论引擎只写 `debate_*` / `messages` / `conversations` 表，不创建 `tasks`、`approvals`、`tool_calls`。自检用例在结论中注入 `approved: true`、`status: "approved"`、`permission: "all"`、`tool_calls: [{"name":"rm"}]`，断言这些字段被丢弃且 `approvals / tasks / tool_calls` 行数均为 0（`test_two_model_full_debate_flow`）。
+- **模型不能改配置 / 不能自批**：讨论没有任何写供应商配置、权限规则、审批单的接口路径；参与者只是 `POST /api/v1/debates` 的参数（`provider_id` + `model`），由用户提交、后端校验（启用状态、存在默认模型或目录模型、数量/轮数/预算范围）。
+
+### 11.2 凭据隔离
+
+- 每个参与者调用时由 `models/registry.py::resolve_target` 按 `provider_id` 独立从系统凭据库取 Key；Key 只存在于适配器请求头 / 查询参数中，不进入 `ChatTurn`、不写数据库、不写事件 payload、不写日志（日志只记异常类型与错误码）。
+- 讨论详情、事件流、导出内容（Markdown / JSON）中均不含任何 Key；测试断言 `KEY_A`、`KEY_B` 不出现在详情与导出 JSON 中（`test_two_model_full_debate_flow`）、Gemini Key 不出现在 `/providers` 响应中（`test_vendors_catalog_remote_models_and_gemini_adapter`）。
+- 错误 Key / 401 由适配器统一映射为 `invalid_api_key`（不返回上游响应体）；`fetch-models` 失败同样返回可读错误码（测试断言 401 → `invalid_api_key`）。
+- `model_credentials` 表只存 `ref` 与 `key_hint`（掩码）；明文 Key 只存在于系统凭据库。
+
+### 11.3 讨论护栏（后端强制）
+
+| 项 | 约束 |
+| --- | --- |
+| 参与者数量 | 1–`max_participants`（默认 5）；同一供应商的多个模型可作为不同参与者 |
+| 轮数 | 1–`max_rounds`（默认 3）；超范围 400/422（`test_create_validation_errors`） |
+| Token 预算 | 默认 32000，范围 200–200000；每次调用后累计，触顶抛 `DebateStopped("token_budget")` 不再调用，降级结论（`test_token_budget_guard_stops_calls_and_degrades`） |
+| 费用预算 | 可选 `cost_budget`；按各模型单价累计，触顶同样停止并降级（`test_cost_budget_guard_degrades`） |
+| 超时 | 默认 300s（10–1800）；单次调用另受 `MAX_CALL_TIMEOUT_SECONDS=120` 限制；触顶降级 |
+| 单阶段输出上限 | `MAX_STAGE_TOKENS={3500,5200,4500,6000}`；输出被截断时评审解析失败 → `review_invalid` 降级（如实标注，不伪造结论） |
+| 单模型失败 | 只把该参与者置 `failed`（记录 `error`），其余继续（`test_participant_failure_is_isolated`）；全部失败 → 会话 `failed`（`test_all_participants_fail_marks_session_failed`） |
+| 取消 / 提前结束 | `cancel` 后不再有新调用（`test_cancel_stops_further_calls`）；`finish` 跳过评审调用，生成 `user_finished` 降级结论（`test_finish_early_degrades_without_review_call`） |
+| 暂停 / 继续 | 阶段切换点 `checkpoint()` 生效；暂停期间不发起新调用；非活动讨论 pause/resume 返回 409（`test_pause_and_resume`） |
+| 重试 / 移出 | `retry` 只对 `failed` 参与者且同阶段最多 3 轮；`remove` 后迟到输出被丢弃、不参与后续阶段（`test_retry_failed_participant_within_stage`、`test_remove_participant_excludes_it_from_later_stages`） |
+| 流式摘要 | `participant.delta` 只含 `chars` 与截断后的 `preview`（120 字内），不落全文、不落隐藏思维链；完整公开输出仅在阶段完成后写 `debate_messages` |
+| 鉴权 | `/api/v1/debates*` 全部要求 Bearer 令牌（缺令牌 401）；删除讨论同时清理讨论表与会话（`test_requires_token_and_delete_removes_conversation`） |
+
+### 11.4 注入与不可信输出（当前与后续）
+
+- 当前讨论输入只有用户填写的目标与模型公开输出，不接入外部网页 / 文件 / 工具返回；模型输出只以 Markdown 纯文本渲染（自写渲染器不注入 HTML），不执行任何脚本或命令。
+- 阶段四接入工具后，外部内容与模型转述内容将打 `untrusted` 信封，工具白名单与审批由网关实时强制；讨论模式的可执行任务清单**只是建议**，界面明示「不会自动执行」，执行仍需走阶段四网关与人工审批。
+
+### 11.5 升级新增安全测试矩阵
+
+| # | 测试点 | 工具 | 状态 |
+| --- | --- | --- | --- |
+| 26 | 结论中注入 `approved / status / permission / tool_calls` 被丢弃；`approvals / tasks / tool_calls` 表保持 0 行 | pytest（`test_two_model_full_debate_flow`） | ✅ v0.4.0 |
+| 27 | 讨论详情 / 事件 / 导出不含任一供应商 API Key；Gemini Key 不出现在 `/providers` | pytest（`test_debate.py`） | ✅ v0.4.0 |
+| 28 | 错误 Key / 上游 401 → `invalid_api_key` 错误码且不泄漏响应体（含远端拉取模型与讨论调用） | pytest（`FakeLLM`） | ✅ v0.4.0 |
+| 29 | Token 预算 / 费用预算触顶停止后续调用并降级，`degraded=true` + `stop_reason` | pytest（`test_token_budget_guard_stops_calls_and_degrades`、`test_cost_budget_guard_degrades`） | ✅ v0.4.0 |
+| 30 | 单模型失败隔离（其余完成）；全部失败会话 `failed` | pytest（`test_participant_failure_is_isolated`、`test_all_participants_fail_marks_session_failed`） | ✅ v0.4.0 |
+| 31 | 取消后无新调用；提前结束不调用评审 | pytest（`test_cancel_stops_further_calls`、`test_finish_early_degrades_without_review_call`） | ✅ v0.4.0 |
+| 32 | 创建参数越界（参与者为空 / 超上限 / 轮数越界 / 预算越界 / 非启用供应商）→ 4xx | pytest（`test_create_validation_errors`） | ✅ v0.4.0 |
+| 33 | 讨论接口无令牌 → 401；删除讨论清理会话与关联记录 | pytest（`test_requires_token_and_delete_removes_conversation`） | ✅ v0.4.0 |
+| 34 | 意见类别别名与非白名单值归一为安全枚举；长度裁剪 | pytest（`test_normalize_whitelist_and_aliases`） | ✅ v0.4.0 |
+| 35 | 跨 Agent 注入样本（网页 / 文件指令改变权限）不改权限与审批表 | pytest + Playwright | 阶段四 |
+| 36 | 远端拉取模型列表合并进目录（来源 `remote`），现有 Key 只经 `x-goog-api-key` 请求头发给上游、不落库不入日志；`/fetch-models` 失败（401）返回 `invalid_api_key` 不泄漏响应体；未保存配置的 `/providers/test` 不写库、不写凭据库 | pytest（`test_debate.py::test_vendors_catalog_remote_models_and_gemini_adapter`、`test_providers.py`） | ✅ v0.4.0 |

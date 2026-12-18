@@ -1,6 +1,6 @@
 # AURA AI · 技术架构说明
 
-> 版本：v0.3（阶段一 + 阶段二 + 阶段三）· 2026-12-18
+> 版本：v0.4（阶段一～三 + 升级：多模型讨论模式 / 供应商管理中心 / 桌面 0.4.0）· 2026-12-18
 > 定位：Local-first 的通用 AI 智能体协作与自主执行平台（Windows 桌面应用）
 
 ## 1. 总体架构
@@ -297,18 +297,81 @@ class Tool(Protocol):
 | 项目记忆 | 项目存在期间 | 显式：Agent 提议 → 用户确认，或用户手动保存（阶段五） |
 | 用户长期偏好 | 永久 | **只能**由用户主动保存；不自动写入聊天内容（阶段五） |
 
+## 7A. 升级 v0.4.0 实现：双模式、多模型讨论引擎与供应商管理中心
+
+### 7A.1 双模式与共用边界
+
+- `App.tsx` 维护 `mode: 'collab' | 'debate'`、`lastCollabView`、`activeDebateId`；`TopBar` 分段切换不重挂载会话；`sidebar` 新增「模型讨论室」（`debate`）。
+- 共用：供应商与模型目录、系统凭据库、SQLite（23 表）、对话 / 项目 / 任务记录、安全护栏、事件流规范（SSE `id: seq` + 紧凑 JSON）。
+- 独立：协作模式走 `app/orchestration/`（LangGraph 状态图）；讨论模式走 `app/debate/engine.py`（`asyncio.gather` 五阶段），互不调用。
+
+### 7A.2 讨论引擎（`app/debate/engine.py`）
+
+```
+POST /api/v1/debates
+  → DebateRun(session, participants, options)
+  ├─ stage independent : 各参与者并发生成独立方案（互不可见）        → debate_messages(stage=independent)
+  ├─ stage cross_review: 读取其他参与者公开方案，产出结构化评审（优点/不足/逻辑技术问题/风险/可借鉴）
+  │                       评审同时可提出结构化意见 → debate_opinions                    （单模型跳过）
+  ├─ stage revise      : 读取本轮全部公开意见 → 逐条接受/拒绝+理由+修改后方案            （单模型跳过）
+  │                       → debate_revisions(original_plan, received_opinions, accepted, rejected, revised_plan)
+  └─ stage review      : 评审模型（可指定，默认第一个参与者）产出综合方案/共识/分歧/权衡/风险/任务/推荐
+                          → debate_conclusions（非简单拼接；解析失败 → review_invalid 降级）
+```
+
+- 每轮 `round_no = 1..rounds`；阶段切换点 `await control.checkpoint()` 使 `pause` 生效；`asyncio.gather` 并行调用，单模型异常只把该参与者置 `failed` 并记 `participant.failed`，其余继续。
+- 控制：`pause / resume / finish / cancel`；`retry(pid)` 将参与者重置 `queued` 并在阶段末尾重跑（每阶段最多 3 轮）；`remove(pid)` 置 `removed`，其迟到结果被丢弃。
+- 预算与降级：每次调用后 `_record_usage` 累计 tokens 与按单价计算的费用（`pricing_configured`、跨币种标 `MIXED`）；超过 `token_budget / timeout_seconds / cost_budget` 抛 `DebateStopped(reason)`，中止后续调用并生成 `degraded=true, stop_reason=...` 的确定性结论。
+- 流式：对每个参与者调用 `models.adapters.stream_chat`，按 `DELTA_THROTTLE_SECONDS=0.35` 节流推送 `participant.delta{chars, preview}`（仅摘要，不落全文、不落隐藏思维链）；完整公开输出在阶段完成后写 `debate_messages` 并推 `message.created`。
+
+### 7A.3 事件协议（`debate_events` 表，SSE `GET /api/v1/debates/{id}/events?after=seq`）
+
+| 事件 | 关键 payload | 前端动作 |
+| --- | --- | --- |
+| `debate.created` / `debate.started` | `session` | 初始化头部状态 |
+| `round.started` | `round_no` | 轮次筛选与分组 |
+| `stage.started` / `stage.completed` | `stage`, `round_no` | 阶段进度 chips |
+| `participant.status` | `participant_id`, `status`, `stage`, `round_no`, `latency_ms?` | 卡片状态徽标 / 工作时动效 / 阶段 |
+| `participant.delta` | `participant_id`, `chars`, `preview` | 卡片流式摘要（真实 chunk） |
+| `participant.failed` | `participant_id`, `error` | 错误块 + 重试按钮 |
+| `participant.retried` / `participant.removed` | `participant_id` | 状态复位 / 移出 |
+| `message.created` | `participant_id`, `message`（含 `stage`, `structured`） | 时间线 / 并列视图与事件日志 |
+| `opinion.created` / `opinion.updated` | `opinion`（`from`, `target`, `kind`, `severity`, `claim`, `rationale`, `response?`） | 意见关系视图与卡片 chips |
+| `revision.created` | `revision`（`received`, `accepted`, `rejected`, `revised_plan`, `diff`） | 修改前后对比 |
+| `usage.updated` | `session`（总量 / 费用）, `participant` | Token 进度条 / 费用统计 |
+| `conclusion.ready` | `conclusion`, `cost` | 结论卡片 |
+| `debate.paused/resumed/finish_requested/completed/failed/cancelled` | `session` | 终态控制与事件流结束 |
+
+- 事件写入在每事件循环 `asyncio.Lock` + `exclusive()` 下串行分配 `seq`；`streamDebateEvents` 断线后按 `after=seq` 重连，终态后前端再拉一次详情兜底。
+
+### 7A.4 供应商管理中心与模型目录
+
+- `model_providers` 增量列 `vendor`（24 字符厂商标识）与 `pricing`（JSON `{input_per_mtok, output_per_mtok, currency}`）；新表 `models`（`provider_id, model_id, label, context_window, input_price, output_price, currency, capabilities, source, enabled`，唯一索引 `provider_id + model_id`）；`model_credentials` 只存 `ref` 与 `key_hint`（掩码），不存明文 Key。
+- `GET /api/v1/providers/vendors` 返回 10 类厂商预置（`openai / anthropic / google / deepseek / zhipu / qwen / moonshot / ollama / openai_compatible / custom`，含 `kind / default_base_url / default_model / fallback_model / pricing / needs_key`），前端套用预置但允许任意覆盖。
+- 模型目录来源：`default / fallback`（Provider 字段）、`remote`（`POST /{id}/fetch-models` 由适配器调用远端 `/models` 或等价接口并 `_extract_model_ids` 清洗后合并进目录）、`preset`、`manual`（`POST /{id}/models`，重复 409，默认模型不可删 400）。`buildModelOptions` 合并目录中 `enabled` 的模型，供对话与讨论选择。
+- 适配器能力：`ADAPTER_CAPABILITIES[kind] = {chat, stream, usage, tools, structured_output}`；不支持的能力显式 `False`，`/providers` 响应透出，界面显示「· 不支持」；未知能力不会被假定为支持。
+- Gemini 适配器：`POST {base}/models/{model}:streamGenerateContent?alt=sse`，Key 通过 `x-goog-api-key` 请求头传递（不写日志、不入库），解析 `candidates[].content.parts[].text` 与 `usageMetadata`。
+
+### 7A.5 前端讨论室（`views/DebateView.tsx`）
+
+- 状态：`detail`（session / participants / messages / opinions / revisions / conclusion / cost）、`logs`（事件 → 中文日志行，`lib/debate.ts::describeDebateEvent`）、`previews`（流式摘要）；SSE 回调按事件增量 `applyEvent` 更新，终态后不覆盖。
+- 三视图：时间线（按轮次 → 阶段分组，`MessageCard` 对 cross_review / revise / review 的结构化字段分别渲染，含「原始公开输出」折叠）、并列对比（每参与者列：状态、独立/修改后方案、评价计数、用量）、意见关系（from → target、类别、严重度、轮次、处理状态、claim/rationale/处理说明）。
+- 右侧参与者卡片：状态徽标（`participantTone`）、第 N 轮 / 阶段 / 调用次数 / 最近耗时、流式摘要、最近输出、错误、意见数 / 评价模型数 / 方案修改 vN / 费用 / tokens、最近意见 chips、展开公开输出、重试（`failed` 且 active）、移出（确认）。
+- 结论卡片 `ConclusionCard`：降级横幅（`stop_reason` 文本）、综合方案、共同认可、推荐方案与理由（含备选）、仍存分歧（topic / 各立场 / 原因）、权衡、风险清单、可执行任务清单（优先级标签，明确「仅为建议，不会自动执行」）、导出 Markdown / JSON。
+
 ## 8. 关键目录
 
 ```
 AURA-AI/
 ├── apps/desktop/          # React 19 + Vite 8 + Tailwind 4 + TS；src-tauri/ 为 Tauri 2 壳
-│   └── src/{components,views,lib}：Markdown / Sidebar / TopBar / AgentPanel / TaskPanel；
-│       RecentView / ChatView / ModelCenterView / AgentsView / PlannedView / SettingsView；api.ts / types.ts / task.ts / nav.ts
+│   └── src/{components,views,lib}：Markdown / Sidebar / TopBar（模式切换）/ AgentPanel / TaskPanel；
+│       RecentView / ChatView / DebateView（模型讨论室）/ ModelCenterView / AgentsView / PlannedView / SettingsView；
+│       api.ts / types.ts / task.ts / debate.ts / nav.ts
 ├── backend/               # FastAPI 独立后端（pyproject.toml 锁定全部依赖版本）
-│   ├── app/{api,core,security,models,agents,orchestration,tools,approvals,memory,projects,storage}
-│   ├── migrations/        # Alembic
-│   └── tests/             # pytest（安全用例强制；MemoryKeyring + FakeLLM 夹具）
-├── docs/                  # 架构 / 安全 / 路线图 / 阶段报告 / 用户手册 / 截图（phase1/ phase2/ 当前为阶段三）
+│   ├── app/{api,core,security,models,agents,orchestration,debate,tools,approvals,memory,projects,storage}
+│   ├── migrations/        # Alembic（0001 初始 → 0002 多模型讨论）
+│   └── tests/             # pytest（安全用例强制；MemoryKeyring + FakeLLM 夹具；test_debate.py 讨论引擎用例）
+├── docs/                  # 架构 / 安全 / 路线图 / 阶段报告 / 升级审查 / 用户手册 / 截图（phase1/ phase2/ upgrade/）
 ├── scripts/               # dev.mjs / gen-icons.mjs / selftest.mjs（真实模型端到端）/ build-sidecar.ps1
 └── assets/                # 图标与静态资源
 ```

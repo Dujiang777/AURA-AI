@@ -1,227 +1,182 @@
-# AURA AI 阶段三测试报告
+# AURA AI v0.4.0 测试报告（双模式：智能体协作 + 多模型讨论）
 
 - 测试日期：2026-12-18
-- 被测版本：v0.3.0 · 阶段三「多智能体」
+- 被测版本：v0.4.0（升级任务：多模型讨论模式 + 供应商管理中心 + 桌面 0.4.0）
 - 测试环境：Windows（win32），Python 3.13.14，Node 22.23.4，Chrome（本机安装），Playwright（`playwright-core` 驱动本机 Chrome，headless）；系统凭据库为真实 Windows Credential Manager（`WinVaultKeyring`）
-- 真实模型：DeepSeek `deepseek-chat`（OpenAI 兼容协议，经沙箱注入的 `DEEPSEEK_API_KEY` 与 `LLM_BASE_URL`，测试产物中不出现明文 Key）
-- 测试原则：真实运行、不 mock 核心链路、不造假数据；未执行的项目如实标注为「未执行」
+- 真实模型：DeepSeek `deepseek-chat` 与 `deepseek-reasoner`（OpenAI 兼容协议，经沙箱注入的 `DEEPSEEK_API_KEY` / `LLM_BASE_URL`；Key 只写入凭据库，不打印、不落盘到产物）
+- 测试原则：真实运行、不伪造数据；**pytest 用 `FakeLLM`（脚本式 Responses）覆盖确定性分支，界面与端到端联调用真实 DeepSeek**；未执行的项目如实标为「未执行」，Mock 覆盖与真实验证在对照表中分开标注
 
 ## 1. 结果总览
 
 | 套件 | 命令 | 结果 |
 | --- | --- | --- |
-| 后端测试 | `backend/.venv/Scripts/python.exe -m pytest -q` | **116 passed, 3 skipped, 1 warning**（收集 119 项，29.17s） |
-| 前端类型检查 | `tsc --noEmit`（`npm run build` 前半段） | **通过**（strict + noUnusedLocals + noUnusedParameters） |
-| 前端生产构建 | `vite build` | **通过**（806ms，2248 modules；JS 354.26 kB / gzip 106.64 kB，CSS 32.33 kB / gzip 7.52 kB，`index.html` 0.53 kB） |
-| 桌面端端到端自检 | `node scripts/selftest.mjs` | **77 / 77 通过**（约 85–100s，日志 `.selftest/stage3-77pass.log`，exit 0，19 张截图） |
-| 真实 DeepSeek 联调 | 自检内：模型测试连接、对话（阶段二回归）、多智能体任务（总指挥 → 3 席 × 2 轮 → 方案 → 审批） | **全部通过**（回复内容、Token 用量、讨论发言、方案字段、审批单与事件 seq 均已核对，见第 3、4 节） |
-| Tauri 壳编译 | `cargo build` / `npm run tauri build` | **未执行**：本机无 Rust / MSVC（环境限制） |
+| 后端测试 | `backend/.venv/Scripts/python.exe -m pytest -q` | **132 passed, 3 skipped, 1 warning**（收集 135 项，43.19s） |
+| 前端类型检查 + 生产构建 | `cd apps/desktop && npm run build`（`tsc --noEmit && vite build`） | **通过**（2250 modules；JS 437.93 kB / gzip 127.33 kB，CSS 36.58 kB / gzip 8.16 kB，`index.html` 0.53 kB） |
+| 真实多模型讨论冒烟 | `node .selftest/smoke-debate.mjs`（真实 DeepSeek 双模型，1 轮） | **成功且非降级**（7 次调用 / 23,295 tokens / ¥0.117528；8 条意见、2 份修改、完整结论；SSE 198 条事件；导出 Markdown 54,090 字节） |
+| 协作模式真实浏览器端到端自检 | `node scripts/selftest.mjs`（v0.4.0 代码重跑） | **77 / 77 通过**（约 81s；日志 `.selftest/selftest-040.log`，19 张截图；真实任务 8 次调用 / 9651 tokens / 6 步方案 / 30 条事件） |
+| 讨论室界面截图（真实后端） | `node .selftest/ui-debate.cjs` / `.selftest/ui-debate-result.cjs` | **16 张截图**（`docs/screenshots/upgrade/`），`console.error` 0 条 |
+| 安装包（`cargo build` / NSIS / MSI） | `npm run tauri build` | **未执行**：本机无 Rust / MSVC（环境限制），配置与脚本已就绪 |
 
-## 2. 后端测试明细（pytest，119 项收集 / 116 通过 / 3 跳过）
+## 2. 后端测试明细（pytest，135 项收集 / 132 通过 / 3 跳过）
 
 | 文件 | 覆盖点 | 用例数 |
 | --- | --- | --- |
-| `tests/test_security.py` | `/healthz` 仅返回 ok；无令牌 / 错误令牌 401；有效令牌 200 且响应不含令牌；陌生 Origin 无 ACAO；Tauri 与开发来源放行；预检请求；写请求非 JSON → 415；`X-AURA-Token` 备用头可用 | 9 |
-| `tests/test_config.py` | 默认只监听回环；拒绝 `0.0.0.0` / `::` / 局域网地址；显式 `allow_external_bind` 才放行；拒绝 `*` CORS；令牌生成 64 位 hex 并持久化（POSIX 权限 0600）；恒定时间比较；环境变量令牌优先于文件 | 9 |
-| `tests/test_paths.py` | 正常相对路径解析；`../` 穿越；绝对路径；空 / `.`；`:` 备用数据流；符号链接目录 / 文件 / 根（本机 skip）；Windows junction（本机 skip）；扩展名白名单；风险分级与 `requires_human_approval` | 18（3 skip） |
-| `tests/test_db.py` | `migrate` 建 13 表；`compare_metadata` 与模型零差异；迁移幂等；`/system/status` 数据库健康（`features` 中 `skeleton` / `chat` / `models` / `roundtable` 为 ready）；`/system/features`；`init_database` 保持 WAL 且 12 会话并发写不出现只读错误 | 6 |
-| `tests/test_credentials.py` | `make_ref` 不含密钥；写入 / 读取 / 删除往返；拒绝空密钥；掩码规则（前 3 + … + 后 4，长度 ≤ 8 为 `••••`）；后端名与可用性；凭据库异常直接抛出、**绝不降级明文** | 6 |
-| `tests/test_adapters.py` | 三种协议流式解析（OpenAI 兼容 SSE、OpenAI、Anthropic Messages SSE、Ollama NDJSON）；HTTP 401 归一化为 `invalid_api_key` 且错误信息不含 Key；各 HTTP 状态码映射；流中途出错保留已收到的部分增量；超时与连接失败的传输层错误映射；未知 `kind`；`normalize_base_url`；`test_connection` 成功与空回复；`build_http_client` 禁止重定向 | 17 |
-| `tests/test_providers.py` | 凭据只进凭据库（库中仅 `api_key_ref`，接口仅掩码）；默认与启停规则；轮换与清除 Key；删除清理凭据并提升默认；已保存测试与未保存测试；测试端点临时覆盖不落库；凭据库不可用 → 503 等 | 15 |
-| `tests/test_conversations.py` | 创建需可用服务与 Key；列表 / 搜索 / 置顶；发送消息 SSE 流式并落库；多轮历史与标题；流中途出错保存部分回复；重新生成替换旧回复且请求不重复旧回复；缺 Key / 服务停用阻止流式；切换模型按新模型请求等 | 16 |
-| `tests/test_tasks.py`（阶段三新增） | 见下表 | **23** |
+| `tests/test_security.py` | `/healthz`、令牌鉴权、CORS、写请求 JSON、备用头 | 9 |
+| `tests/test_config.py` | 回环监听校验、CORS 白名单、令牌生成与持久化 | 9 |
+| `tests/test_paths.py` | 路径沙箱（3 项因本机无符号链接 / junction 权限跳过） | 18（3 skip） |
+| `tests/test_db.py` | 迁移（23 表）与模型零漂移、幂等、WAL 常驻连接 / 并发写、`/system/status`、`/system/features` | 6 |
+| `tests/test_credentials.py` | 凭据库往返、掩码、失败不降级 | 6 |
+| `tests/test_adapters.py` | 四种协议流式解析（OpenAI / Anthropic / Gemini / Ollama）、错误映射、取消与超时 | 17 |
+| `tests/test_providers.py` | Key 只进凭据库、默认与启停规则、轮换 / 清除、测试端点不落库 | 15 |
+| `tests/test_conversations.py` | 流式对话、历史、重新生成、部分保存、模型切换 | 16 |
+| `tests/test_tasks.py`（阶段三） | 多智能体任务编排、方案归一化、审批门、事件流（详见 v0.3.0 报告，未改动） | 23 |
+| `tests/test_debate.py`（v0.4.0 新增） | 见 2.1 | **16** |
 
-**跳过项说明**：`tests/test_paths.py` 中 3 个用例需要创建符号链接 / junction，当前 Windows 会话未授予相应权限，pytest 标记为 skip；路径沙箱中的 `is_symlink()` 与 `is_junction()` 检查本身存在，待具备权限的环境或阶段六在 CI 中启用。
+**跳过项说明**：`tests/test_paths.py` 3 个用例需要创建符号链接 / junction，当前 Windows 会话未授予相应权限，pytest 标记 skip。
 
-**测试隔离**：凭据测试使用 `tests/conftest.py` 的 `MemoryKeyring`，不污染真实 Windows 凭据库；模型协议与任务编排测试用 `FakeLLM`（`httpx.MockTransport`，脚本式队列，可按步骤设置 `delay`、错误状态与中途错误）不发起真实出站请求；每个用例使用 `tmp_path` 数据目录（含独立的 `checkpoints.sqlite`）；自检脚本使用独立临时数据目录 `.selftest/data`，但**凭据库使用真实 Windows Credential Manager**，并在结束时删除创建的条目。
+**测试隔离**：凭据测试使用 `MemoryKeyring`，不污染真实 Windows 凭据库；模型协议、任务与讨论测试用 `FakeLLM`（`httpx.MockTransport`，脚本式队列，按 `match_model` 分派，可设 `delay` / 状态码 / 中途错误）不发起真实出站请求；每个用例使用 `tmp_path` 数据目录。
 
-**警告（不影响功能）**：
-- `StarletteDeprecationWarning`：`httpx` 被 `starlette.testclient` 使用，当前版本可用，暂不更换。
-- `PytestUnhandledThreadExceptionWarning`：junction 用例（被 skip 前）子进程输出以 GBK 解码引发的线程警告。
+**警告（不影响功能）**：`PytestUnhandledThreadExceptionWarning`（junction 用例子进程输出 GBK 解码），`StarletteDeprecationWarning`（httpx 测试客户端）。
 
-### 2.1 `tests/test_tasks.py` 用例清单（23 项）
+### 2.1 `tests/test_debate.py` 用例清单（16 项，全部使用 `FakeLLM` — 标注为 Mock）
 
-| # | 用例 | 验证点 |
+| # | 用例 | 验证点（Mock 适配器，不触网） |
 | --- | --- | --- |
-| 1 | `test_builtin_agents_seeded_idempotently` | 六席预置幂等写入 `agents` 表（重复 seed 不新增、不重复） |
-| 2 | `test_create_task_validation` | 空目标 / 超长目标 / 越界 `max_rounds` 等参数校验 |
-| 3 | `test_create_task_requires_existing_conversation` | 指定不存在的会话 → 404 |
-| 4 | `test_simple_task_skips_discussion` | 简单任务不建讨论室、不落 `role=agent` 消息，只 2 次模型调用（analyze + 直出方案） |
-| 5 | `test_simple_task_plan_normalization` | 方案字段归一化：长度 / 条数裁剪、非法字段回落、兜底步骤 |
-| 6 | `test_plan_owner_dependency_and_permission_filter` | `owner` / `risk` 非法回落、`depends_on` 只保留合法 id、权限枚举白名单过滤、伪造字段丢弃 |
-| 7 | `test_complex_task_runs_discussion_rounds` | 复杂任务 2 轮 × 3 席：8 次调用、6 条 `agent` 消息落库（`agent.r0` ×3 + `agent.r1` ×3）、交叉质询 prompt 引用其他席位观点、`agent.spoke.message_id` 对账、事件类型计数与 seq 1..N 连续、`plan.ready` 收尾 |
-| 8 | `test_round_three_when_enabled` | `max_rounds=3` 时三轮 9 条发言、11 次调用 |
-| 9 | `test_token_budget_exceeded_stops_model_calls` | 预算在调用前耗尽 → 不再调用模型，降级方案 `stop_reason="token_budget"` |
-| 10 | `test_token_budget_mid_round_keeps_completed_speeches` | 一轮中途触顶：保留已完成发言，不丢已落库内容 |
-| 11 | `test_timeout_guard_synthesizes_degraded_plan` | 超时护栏 → 中止进行中的调用（慢响应被 cancel）、发 `timeout.reached`、降级方案 `stop_reason="timeout"` |
-| 12 | `test_model_error_during_discussion_fails_task` | 讨论中模型报错 → 任务 `failed`（带错误码 / 消息），事件流仍可读 |
-| 13 | `test_approve_task_and_state_conflicts` | 批准落库 `approved / approved / decided_by="user"`；重复审批 / 非待审批状态 → 409 |
-| 14 | `test_reject_task` | 拒绝落库 `rejected`，审批单 `rejected` |
-| 15 | `test_rework_requires_note_and_starts_new_revision` | `rework` 无 `note` → 400；成功后旧审批单 `expired`、`revision=2`、新 `thread_id` 重新讨论并产出第 2 版方案 |
-| 16 | `test_agent_output_cannot_self_approve` | 注入样本（伪造 `status=approved` / `approved=true` / `approval` 对象）：任务仍 `awaiting_approval`、审批单 `pending`、方案不含状态字段；无令牌审批 → 401 |
-| 17 | `test_task_in_existing_conversation_and_duplicate_rejected` | 在已有会话发起任务：会话变 `mode=task`、标题与用户消息写入；同会话重复发起 → 409 |
-| 18 | `test_pause_resume_and_cancel` | 暂停 → 任务 `paused` 且不再调用模型；继续 → 恢复运行至待审批；取消非终态任务；非法状态操作 409 |
-| 19 | `test_cancel_running_task_stops_model_calls` | 取消运行中任务 → 进行中的模型调用被中止，不再发起后续调用，任务 `cancelled` |
-| 20 | `test_events_stream_supports_after_and_last_event_id` | SSE `id` 行与 `seq` 一致；`after` 续传；`Last-Event-ID` 头优先于 `after`；无令牌 401；不存在任务 404 |
-| 21 | `test_conversation_preview_strips_markdown` | 会话列表预览去掉粗体 / 标题 / 列表 / 代码围栏 / 链接 URL，长度 ≤ 140 |
-| 22 | `test_extract_json_object_tolerates_raw_newlines_and_fences` | 容忍围栏、前后说明、字符串内裸换行、尾随逗号；截断 / 非 JSON 返回 None |
-| 23 | `test_verdict_retry_recovers_from_truncated_output` | 裁决首次输出被截断时同一轮重试成功：9 次调用、`degraded=false`、重试请求带上次截断输出与「不是合法 JSON」提示、事件仍以 `plan.ready` 收尾 |
+| 1 | `test_vendors_catalog_remote_models_and_gemini_adapter` | 10 类厂商预置（`google → kind=gemini`、`ollama needs_key=false`）；费用 `pricing{input_per_mtok, output_per_mtok, currency}` 与能力标记（`tools=false` 显式不支持）；`model_credentials` 只存 `provider:<id>` 与掩码、库中无明文 Key；Gemini 适配器经 `:streamGenerateContent` 流式调用且 Key 在 `x-goog-api-key` 头；`/fetch-models` 动态拉取合并进目录（`remote`）；OpenAI 兼容 `data[].id`；手动添加 / 重复 409 / 删除 / 默认模型不可删 400；远端 401 → `invalid_api_key` |
+| 2 | `test_two_model_full_debate_flow` | 双模型完整五阶段：7 次调用（A×4、B×3）、参与者位置 0/1、`conversation.mode=debate`；状态 `completed / done`；结论非降级、`reviewer_label=P1 · model-a`、共识 2 / 分歧 1（2 个立场）/ 推荐 / 任务 2；注入字段 `approved / status / permission / tool_calls` 被丢弃；`approvals / tasks / tool_calls` 表 0 行；消息 `seq` 连续、各阶段 `kind` 计数；事件 `seq` 1..N 且含全部关键类型、以 `debate.completed` 收尾；详情与导出不含 `KEY_A / KEY_B`；结论写入 `assistant` 消息；按 `conversation_id` 过滤；Markdown / JSON 导出内容正确 |
+| 3 | `test_single_model_debate_works_without_error` | 单模型自动跳过交叉阅读与修改，无报错完成；用量与费用按单价累计（`(50/1e6*2+100/1e6*8)+(80/1e6*2+120/1e6*8)`） |
+| 4 | `test_two_rounds_repeat_cross_review_and_revise` | `rounds=2`：每轮重复交叉阅读与修改，调用次数与轮次产物正确 |
+| 5 | `test_participant_failure_is_isolated` | 单模型失败（401 / 错误）只标 `failed` 且记录 `error`，其余参与者 `completed`，会话仍成功 |
+| 6 | `test_all_participants_fail_marks_session_failed` | 全部失败 → 会话 `failed` |
+| 7 | `test_token_budget_guard_stops_calls_and_degrades` | 小 `token_budget` 触顶后不再调用模型，降级结论 `degraded=true`、`stop_reason=token_budget` |
+| 8 | `test_cost_budget_guard_degrades` | `cost_budget` 触顶同理降级 |
+| 9 | `test_pause_and_resume` | 参与者进入 `thinking/streaming` 后暂停 → 不再发起新调用、状态 `paused`；继续后恢复至 `completed` |
+| 10 | `test_cancel_stops_further_calls` | 取消后不再有新调用，状态 `cancelled` |
+| 11 | `test_finish_early_degrades_without_review_call` | 提前结束不调用评审模型，降级结论 `stop_reason=user_finished` |
+| 12 | `test_retry_failed_participant_within_stage` | 失败参与者重试：当前阶段重跑并进入后续阶段（`model-b.calls == 2`） |
+| 13 | `test_remove_participant_excludes_it_from_later_stages` | 移出参与者后不参与后续阶段，迟到输出被丢弃 |
+| 14 | `test_create_validation_errors` | 目标为空 / 过长、参与者为空 / 超上限、轮数越界、预算越界、非启用供应商或不存在模型 → 4xx；额外字段（如 `api_key`）被忽略且不入库 |
+| 15 | `test_requires_token_and_delete_removes_conversation` | 讨论接口无令牌 → 401；删除讨论同时清理会话与关联记录 |
+| 16 | `test_normalize_whitelist_and_aliases` | 意见类别中文 / 别名归一（`FACTUAL` → `factual_error`）、未知值归 `technical_disagreement`、严重度 / 长度裁剪 |
 
-## 3. 真实 DeepSeek 联调摘要（通过那一次运行 `.selftest/stage3-77pass.log`）
+## 3. 真实 DeepSeek 多模型讨论联调（`.selftest/smoke-debate.mjs`）
 
-| 项 | 实测数据 | 来源 |
+**参与者**：`deepseek-chat`（P1，评审模型）与 `deepseek-reasoner`（P2），同一 DeepSeek 供应商的两个独立模型参与者；1 轮；预算 32000；超时 720s；真实系统凭据库。
+
+**三次运行记录（真实模型输出长度波动与修复）**：
+
+| 运行 | 配置 | 结果 |
 | --- | --- | --- |
-| 未保存配置测试连接 | `ok: true` · 718 ms · `deepseek-chat` · 回复 `ok` | 自检第 16 项 |
-| 已保存服务测试连接 | `ok: true` · 846 ms · `deepseek-chat` · 回复 `ok` | 自检第 21 项 |
-| 首轮问答落库 Token | `token ↑29 ↓42`（与上游返回的 `prompt_tokens / completion_tokens` 一致） | 自检第 29 项 |
-| 多轮 / 重新生成 / 停止生成 | 4 条消息；旧回复 `842721…` → 新回复 `c1d1ce…`（请求只带历史）；停止后保存部分回复 45 字 | 自检第 32–38 项 |
-| 总指挥判定 | `complexity=complex`，3 席 `["researcher","planner","analyst"]`，2 轮，`provider=DeepSeek / deepseek-chat` | 自检第 64 项 |
-| 讨论耗时与用量 | 约 27–35 秒完成到 `awaiting_approval`；**8 次模型调用**（analyze 1 + 发言 6 + 裁决 1）；**9513 / 24000 tokens**（prompt 6483 + completion 3030） | 自检第 64、68 项 |
-| 讨论发言 | 6 条（独立分析 3 + 交叉质询 3），`content_type=agent.r0 / agent.r1`、`agent_id` 非空，落库消息 `↓ 2100 tokens`，会话 `mode=task` | 自检第 65 项 |
-| 结构化方案 | **5 步 · 交付物 5 · 风险 5 · 未决分歧 4**；所需权限含 `read_files / write_files / run_terminal`；`degraded=false` | 自检第 67、68 项 |
-| 审批门 | 审批单 `681440f2…`（不同运行 id 不同）`action=plan.approve`、`risk_level=high`、`requested_by=supervisor`、`status=pending`、`decided_by=""`；批准后任务与审批单均 `approved`、`decided_by=user`、`decided_at=1797572812761` | 自检第 69、71 项 |
-| 事件流 | **30 条事件，seq 1..30 连续**，必须包含 `task.created, analysis.started, supervisor.decision, round.started, agent.thinking, agent.spoke, round.completed, usage.updated, verdict.started, plan.ready, task.approved` | 自检第 72 项 |
-| 任务标题 / 列表 | 任务会话标题自动取目标前 24 字「为一个本地优先的团队知识库桌面应用做完整落地方案…」；最近对话卡片带「多智能体任务」徽标，预览为去 Markdown 后的纯文本 | 自检第 74、75 项 |
+| 第 1 次 | `MAX_STAGE_TOKENS` 初版（review 1800） | 完成但**降级** `review_invalid`：评审 JSON 被截断（3270 字 / completion 1721）；deepseek-reasoner 交叉评审也因截断 `parsed=false` |
+| 第 2 次 | 上限调至 `{1800,2400,2200,3600}`，预算 12000 | deepseek-reasoner 因思考 token 超上限返回空响应 `empty_response`（失败隔离生效，其余继续）；同时预算触顶 → 降级 `token_budget` |
+| **第 3 次（最终）** | 上限 `{3500,5200,4500,6000}`，预算 32000 | **成功、非降级**，数据见下 |
 
-> 不同次运行的 Token 数、耗时、方案步数与模型措辞会有波动（已实测到的正常范围：8–9 次调用、约 9.5k–16.2k tokens、5–6 步方案、事件 30–31 条）。`.selftest/stage3-77pass.log` 保存的是最终通过那一次的实际值。
+**最终一次实测数据（讨论 id `fb4a2780debb457b8d3fa6a26694bd42`，会话 `031c4e6ca47e427083180538eb156416`）**：
 
-## 4. 浏览器端到端自检（77 项，`scripts/selftest.mjs`）
+| 项 | 实测值 |
+| --- | --- |
+| 会话 | `status=completed`、`stage=done`、`error` 空；`options={rounds:1, token_budget:32000, timeout_seconds:720, cost_budget:0}` |
+| 用量与费用 | **23,295 tokens**（prompt 11,472 + completion 11,823）、**7 次模型调用**、**¥0.117528**、`pricing_configured=true`、币种 CNY |
+| P1 `deepseek-chat` | 4 次调用 / 12,508 tokens / ¥0.055688 / 最近耗时 19.2s；提出 4 条意见、评价 1 个模型、方案修改 v1（接受 8 条、拒绝 0 条） |
+| P2 `deepseek-reasoner` | 3 次调用 / 10,787 tokens / ¥0.061840 / 最近耗时 25.8s；提出 4 条意见、评价 1 个模型、方案修改 v1 |
+| 消息 | 7 条：独立分析 ×2、交叉阅读 ×2（均 `parsed=true`）、修改方案 ×2（A 结构化 JSON、B 纯文本修改稿）、最终评审 ×1（`parsed=true`） |
+| 意见 | **8 条**，覆盖 4 种真实类别：`technical_disagreement` ×5、`logical_error` ×1、`factual_error` ×1（reasoner → chat：「FTS5 的 trigram 分词器无法匹配长度不足 3 个字符的查询」）、`acceptable_alternative` ×1；双向（chat → reasoner 4 条，reasoner → chat 4 条） |
+| 修改记录 | **2 份**：`deepseek-chat` 接受 8 / 拒绝 0；`deepseek-reasoner` 接受 0 / 拒绝 0（本轮无针对它的意见时保持原方案，符合「不强制互怼」） |
+| 最终结论 | `degraded=false`、`stop_reason=""`、评审 `P1 · deepseek-chat`；summary 349 字（开头「综合两版方案，两周 MVP 的可行边界已收敛为……」）；**共同认可 6 / 仍存分歧 3（含各立场与争议原因）/ 权衡 5 / 风险 6 / 可执行任务 6 / 推荐方案与理由**（推荐以 reasoner 细化版为执行基线，吸收 chat 的验收走查清单） |
+| SSE 事件 | **198 条**：`participant.delta` 131（真实流式 chunk 节流摘要）、`participant.status` 若干、`opinion.created` 8、`opinion.updated` 8、`revision.created` 2、`message.created` 7、`usage.updated`、`conclusion.ready` 1、`debate.completed` 1；`seq` 严格递增 |
+| 真实状态序列（按时间戳落库） | `thinking → streaming → reviewing → challenging → revising → completed`（由真实调用事件驱动，无前端假动画） |
+| 导出 | Markdown **54,090 字节**（含「## 独立分析」「## 最终结论」等分节）；JSON 可解析回结构 |
+| 对话留痕 | `conversation.mode=debate`，`messages` 角色 `user, assistant`（assistant 为综合结论） |
 
-流程：确认 8765 端口空闲 → 启动 Vite 预览页（构建产物）→ 验证离线态 → 脚本用独立数据目录拉起真实 FastAPI 后端（`--log-level info`，日志写入 `.selftest/backend.log`）→ 页面自动恢复在线 → 模型中心配置真实 DeepSeek → 阶段二全部对话能力回归（流式 / 代码块复制 / 多轮 / 重新生成 / 停止 / 切模型 / 搜索 / 重命名 / 置顶 / 删除 / 主题 / 刷新持久化 / 模型服务增删）→ 系统设置护栏 → 智能体团队六席 → 启动台「任务」模式发起真实复杂任务 → 讨论室实时发言与思考态 → 总指挥决策与席位 → 讨论落库与气泡渲染 → 方案卡片 → 护栏用量 → 审批门（重新讨论禁用规则 → 批准落库）→ 事件流 seq → 最近对话任务卡片 → 控制台零错误。逐项均为真实浏览器操作与 DOM / 数据库 / 凭据库断言：
+> 说明：这是**同供应商双模型**的真实跨模型讨论。跨厂商（OpenAI + Anthropic + Gemini 等）真实讨论需用户提供相应厂商 Key；跨厂商隔离（各自独立取 Key、Key 不出现在任何响应 / 导出 / 日志、测试断言 `KEY_A / KEY_B` 不出现）由 `test_debate.py` 的 Mock 适配器覆盖，其中 Gemini 协议路径由 `test_vendors_catalog_remote_models_and_gemini_adapter` 用 `FakeLLM` 验证请求头与流式解析。
 
-| # | 断言 | 实测 detail |
-| --- | --- | --- |
-| 1 | 离线态显示连接失败横幅 | PASS |
-| 2 | 离线态顶栏显示离线 | PASS |
-| 3 | 隔离数据目录的后端已启动 | PASS |
-| 4 | 离线 → 在线自动恢复（无需刷新） | 1847 ms |
-| 5 | 离线阶段控制台报错仅 502 预期噪声 | 3 条 502 Bad Gateway |
-| 6 | 启动台阶段三主标题与任务入口渲染 | PASS |
-| 7 | 左侧导航 11 个模块入口 | nav buttons = 11 |
-| 8 | 新建对话按钮可用 | PASS |
-| 9 | Hero 状态 chips 含在线 / 端口 / 表数 / 模型服务数 / 延迟 | `本地服务在线 \| 127.0.0.1:8765 \| SQLite · 13 张表 \| 模型服务 · 0 个启用 \| 讨论室 · 2 轮 / 3 席 \| 18 ms` |
-| 10 | 未配置模型时显示前往模型中心引导 | PASS |
-| 11 | 阶段进度显示 3 / 6 已完成 | PASS |
-| 12 | 路线图把阶段二与阶段三标为已完成 | PASS |
-| 13 | 本机运行信息展示凭据库后端 | PASS |
-| 14 | 模型中心空态与快速模板 | PASS |
-| 15 | DeepSeek 模板预填名称 | PASS |
-| 16 | 未保存配置可测试连接（真实模型） | 连接成功 · 718 ms · 模型 deepseek-chat · 回复：ok |
-| 17 | 供应商已创建并设为默认 | PASS |
-| 18 | 数据库只存凭据引用名，接口只返回掩码 | `provider:81dd9e…f444` / `sk-…df02` |
-| 19 | 页面与接口响应不包含明文 API Key | PASS |
-| 20 | SQLite 文件（含 WAL）中无明文 Key | `aura.db, aura.db-shm, aura.db-wal` |
-| 21 | 已保存服务测试连接成功 | 连接成功 · 846 ms · 模型 deepseek-chat · 回复：ok |
-| 22 | 快速提问创建会话并进入对话视图 | PASS |
-| 23 | 流式生成中显示「停止生成」按钮 | PASS |
-| 24 | 真实模型流式回复完成 | PASS |
-| 25 | 助手回复非空且含代码块 | PASS |
-| 26 | 代码块带语言标签与复制按钮 | PASS |
-| 27 | 复制代码写入剪贴板 | `print("Hello, World!")` |
-| 28 | 助手消息显示 Token 用量与操作 | PASS |
-| 29 | 首轮问答落库（user + assistant） | token ↑29 ↓42 |
-| 30 | 会话标题自动取自首条提问 | `请用两三句话介绍你自己，并给出一个 Python…` |
-| 31 | 对话头部元数据完整（无 undefined） | PASS |
-| 32 | 多轮对话落库 4 条消息 | PASS |
-| 33 | 第二轮回复内容正确 | 多轮正常 |
-| 34 | 重新生成替换旧回复并落库 | 旧 842721 → 新 c1d1ce · 多轮正常 |
-| 35 | 重新生成请求只带历史消息不重复旧回复 | PASS |
-| 36 | 点击停止后生成中止 | PASS |
-| 37 | 停止后已生成的部分回复被保存 | 45 字 |
-| 38 | 界面同步展示已保存的部分回复 | PASS |
-| 39 | 会话内切换模型生效并持久化 | deepseek-reasoner |
-| 40 | 可切回默认模型 | PASS |
-| 41 | 会话内搜索过滤消息并显示匹配数 | 匹配 2 条，显示 2 条（用户 1 + 助手 1） |
-| 42 | 对话重命名生效 | PASS |
-| 43 | 返回最近对话列表并显示标题与消息数 | PASS |
-| 44 | 置顶操作生效 | PASS |
-| 45 | 快速提问可创建第二个会话 | PASS |
-| 46 | 列表搜索按标题过滤 | PASS |
-| 47 | 删除会话并级联清理（API 仅剩 1 个会话） | PASS |
-| 48 | 切换浅色主题生效 | rgb(7, 8, 12) → rgb(245, 244, 240) |
-| 49 | 浅色主题下历史消息完整回放 | PASS |
-| 50 | 刷新后主题保持深色且会话保留 | PASS |
-| 51 | 刷新后对话历史完整回放 | PASS |
-| 52 | 可新增无需 API Key 的本地 Ollama 服务 | PASS |
-| 53 | 删除模型服务成功 | PASS |
-| 54 | 停用默认服务自动取消默认标记 | PASS |
-| 55 | 重新启用后需要重新设为默认 | PASS |
-| 56 | 设为默认成功 | PASS |
-| 57 | 系统设置展示凭据库后端与 CORS 白名单 | PASS |
-| 58 | 系统设置展示讨论室护栏（轮数 / 席位 / 预算 / 超时 / 审批门 / 注入防护） | PASS |
-| 59 | 智能体团队页与接口展示六席预置智能体 | `supervisor, researcher, planner, analyst, executor, reviewer` |
-| 60 | 四个讨论室候选席位与总指挥角色徽标正确 | 候选席位徽标 4 |
-| 61 | 智能体卡片展示工具白名单与系统提示词折叠 | PASS |
-| 62 | 启动台「任务」模式发起多智能体任务并进入讨论室视图 | PASS |
-| 63 | 讨论进行中实时呈现席位发言气泡与思考态 | 讨论中已渲染 2 个气泡（截图 `17-task-discussing.png`） |
-| 64 | 总指挥判定复杂任务并组建 3 席 × 2 轮讨论室 | `complex` · 3 席 · 2 轮 · `DeepSeek / deepseek-chat` |
-| 65 | 讨论室完成 2 轮 × 3 席共 6 条发言并落库（独立分析 / 交叉质询） | 6 条 · ↓ 2100 tokens · `mode=task` |
-| 66 | 界面以席位气泡渲染发言（席位名 + 轮次标签 + 任务模式） | 气泡 6 个 |
-| 67 | 方案卡片包含步骤 / 风险 / 未决分歧 / 所需权限 / 事件日志 | 5 步 · 交付物 5 · 风险 5 · 分歧 4（截图 `18-task-plan.png`） |
-| 68 | 方案未降级且用量在护栏内（预算 / 调用次数） | `degraded=false` · 9513/24000 tokens · 调用 8 次 |
-| 69 | 生成 pending 审批单，任务停在等待审批且尚未自我批准 | `681440f2…` · `risk=high` · `by=supervisor` · `decided_by=""` |
-| 70 | 审批前「重新讨论」按钮在未填写修改意见时禁用 | PASS |
-| 71 | 审批门批准 → 任务与审批单状态落库为 approved（decided_by = user） | `approved / approved` · 决定时间 1797572812761（截图 `19-task-approved.png`） |
-| 72 | 事件流覆盖分析 → 讨论 → 裁决 → 审批全链路且 seq 严格递增 | 30 条事件 · seq 1..30 · 缺失 无 |
-| 73 | 审批后界面同步为已批准并展示审批意见区 | PASS |
-| 74 | 最近对话列表展示多智能体任务卡片与任务模式 | 含「多智能体任务」徽标、任务标题与去 Markdown 的预览（`交叉质询（Analyst） 对 Researcher：我不同意…`） |
-| 75 | 任务会话触发对话列表与标题自动生成 | `mode=task`、标题以「为一个本地优先的团队知识库桌面应用…」开头 |
-| 76 | 无 pageerror | PASS |
-| 77 | 在线阶段无 console error | PASS |
+## 4. 协作模式回归：真实浏览器端到端自检（77 / 77，v0.4.0 代码重跑）
 
-> 说明：通过日志共 77 行 PASS，末行 `==== 自检结果：77 / 77 通过 ====`，exit 0。第 64 项的 detail 为 `complex · cost {"tokens_used":9513,"prompt_tokens":6483,"completion_tokens":3030,"budget":24000,"model_calls":8,"max_rounds":2,"seats":["researcher","planner","analyst"],"revision":1}`，第 68 项为 `degraded=false · 9513/24000 tokens · 调用 8 次`。
+`node scripts/selftest.mjs` 使用真实 DeepSeek、真实 Windows 凭据库、真实浏览器（隔离数据目录 `.selftest/data`），在 v0.4.0 前端 + 后端上重跑，仅适配了 4 处界面变化（导航 12 项、`4 / 7 已完成`、设置页徽标「双模式与讨论护栏生效中」、模型中心空态预置按钮与表单定位），**77 / 77 通过**（约 81s，exit 0）：
 
-**结果行**：`==== 自检结果：77 / 77 通过 ====`（`.selftest/stage3-77pass.log`，exit 0）。
+- 离线态与自动恢复（1840 ms 重连）、控制台仅 502 预期噪声。
+- 启动台：主标题、**12 个导航入口**、Hero chips（`SQLite · 23 张表`、`模型服务 · 0 个启用`、`讨论室 · 2 轮 / 3 席`）、`4 / 7 已完成`、路线图中阶段二 / 三已完成。
+- 模型中心：空态展示厂商预置（10 类，来自后端 `/providers/vendors`）→ 点 DeepSeek 预置预填名称 → 未保存配置真实测试连接成功 → 保存并启用 → 凭据只存凭据库（页面 / 接口 / SQLite 含 WAL 均无明文 Key）→ 已保存测试连接成功 → 新增 / 删除 Ollama 本地服务 → 停用 / 启用 / 设为默认。
+- 阶段二回归：真实流式对话、Markdown 代码块与复制、多轮、重新生成、停止生成并保存部分回复、切换模型、会话内搜索、重命名、置顶 / 删除、主题切换与刷新持久化。
+- 系统设置：凭据库后端与 CORS 白名单、`DISCUSSION GUARDRAILS` 护栏（含新增的 `MULTI-MODEL DEBATE` 区块不破坏原断言）。
+- 智能体团队六席与四个候选席位徽标、工具白名单与系统提示词折叠。
+- 真实多智能体任务：总指挥判定 `complexity=complex`、3 席 `researcher/planner/analyst`、2 轮；**8 次调用 / 9,651 tokens（prompt 6,576 + completion 3,075）**；6 条发言落库（`agent.r0 ×3 + agent.r1 ×3`，↓2,119 tokens）；方案 **6 步 / 交付物 5 / 风险 5 / 未决分歧 4**、`degraded=false`；审批单 `0478c648…` `pending / risk=high / by=supervisor`；「重新讨论」未填意见禁用；批准后任务与审批单 `approved / decided_by=user`；**30 条事件 `seq 1..30`**；最近对话带「多智能体任务」徽标；无 `pageerror`、在线阶段无 console error。
+- 截图 19 张输出到 `.selftest/`，其中 `16-agents.png`、`17-task-discussing.png`、`18-task-plan.png`、`19-task-approved.png` 已刷新到 `docs/screenshots/`。
 
-### 自检截图
+> 结论：升级未破坏原有「智能体协作模式」；两模式在同一后端、同一数据库（23 表）、同一凭据库下共存运行。
 
-归档于 `docs/screenshots/`（阶段二 01–15 移至 `docs/screenshots/phase2/`，阶段一 6 张在 `phase1/`）：
+## 5. 界面截图（真实后端 + Playwright，`docs/screenshots/upgrade/`）
 
 | 文件 | 内容 |
 | --- | --- |
-| `16-agents.png` | 智能体团队页：六席卡片、角色徽标、工具白名单、系统提示词折叠 |
-| `17-task-discussing.png` | 任务讨论进行中：席位气泡（独立分析 / 交叉质询）、思考态、右侧讨论室面板（总指挥决策、席位状态、用量条、事件日志） |
-| `18-task-plan.png` | 方案卡片：步骤 / 负责席位 / 风险 / 依赖 / 交付物 / 未决分歧 / 所需权限 + 审批门（批准方案 / 重新讨论 / 拒绝方案） |
-| `19-task-approved.png` | 批准后：任务与审批单「已批准 · 等待阶段四工具执行」、审批意见区、事件日志 |
-| `phase2/01–15` | 阶段二截图（离线态、启动台、模型中心、流式对话、多轮、停止、搜索、最近对话、浅色主题、系统设置等），保留存档 |
+| `01-topbar-mode-switch.png` | 顶部 `智能体协作 | 多模型讨论` 模式切换 |
+| `02-debate-lobby.png` | 讨论大厅：目标、模型多选、发送范围透明可见、护栏、历史列表 |
+| `03-debate-lobby-advanced.png` | 高级选项：轮数 / Token 预算 / 超时 / 费用预算 / 评审模型 |
+| `04-debate-room.png` | 讨论室初始状态（参与者卡片、阶段进度） |
+| `05-debate-room-progress.png` | 讨论进行中：真实状态徽标、流式摘要、阶段推进 |
+| `06-debate-columns.png` | 并列对比视图 |
+| `07-debate-graph.png` | 意见关系视图 |
+| `08-model-center.png` | 供应商管理中心：厂商预置、厂商徽标、费用 / 能力 / 模型目录 |
+| `09-model-center-catalog.png` | 模型目录面板（远端 / 预置 / 手动来源、默认模型） |
+| `10-settings-guardrails.png` | 系统设置：多模型讨论护栏只读区块 |
+| `11-debate-completed-top.png` | 已完成讨论：头部统计、阶段进度、消息卡片 |
+| `12-debate-columns.png` | 已完成讨论的并列对比 |
+| `13-debate-graph.png` | 已完成讨论的意见关系（8 条意见、接受 / 拒绝状态） |
+| `14-debate-conclusion.png` | 最终结论卡片：综合方案 / 共同认可 / 推荐方案与理由 |
+| `15-debate-conclusion-bottom.png` | 结论卡片下半：风险清单 / 可执行任务清单 / 事件日志 / 再发起、右侧参与者卡片 |
+| `16-debate-participant-expanded.png` | 参与者卡片展开公开输出 |
 
-## 5. 本轮发现并修复的缺陷
+两次截图运行（`ui-debate.cjs`、`ui-debate-result.cjs`）均输出 `CONSOLE_ERRORS: none`。
 
-| # | 现象 | 根因 | 修复 | 回归覆盖 |
-| --- | --- | --- | --- | --- |
-| 1 | **讨论室开始后页面主线程卡死**（eval 超时，无报错） | `Markdown.tsx` 的模块级 `/g` 正则 `INLINE` 在 `renderInline` 递归解析 `**粗体**` 时被内层调用重置 `lastIndex=0`，外层 `while (INLINE.exec(...))` 又从 0 匹配同一个 token → 无限循环；阶段二回复不含粗体所以未暴露，讨论室发言大量使用 `**判断：**` 触发 | `INLINE_SRC` 字符串常量，每次 `renderInline` 局部 `new RegExp(INLINE_SRC, 'g')` | 自检第 63–66 项（气泡含粗体正常渲染）、77/77 通过 |
-| 2 | 「重新讨论」后界面不再显示审批门 / 新讨论 | 任务事件流在 `awaiting_approval` 时已自然结束（`SSE_END_STATUSES`），rework 后没有重新订阅；且本地仍保留旧方案 / 旧审批单，短暂显示已过期版本 | `decideTask('rework')` 本地清空 `plan / approval / decision / progress`、状态置 `queued`、`streamGen++` 重新订阅并从上一次 `seq` 续传；`[taskId]` effect 只负责清零游标 | 浏览器探针实测 rework → 第 2 版 6 条新发言 + 新方案 → 批准可用；`test_rework_requires_note_and_starts_new_revision` |
-| 3 | 会话列表预览出现原始 Markdown（`**交叉质询**`、`### 关键分歧`） | `conversations._summary` 直接截取最后一条消息 `content` | 新增 `_preview_text`：去代码围栏、链接 URL、标题 / 引用 / 列表记号、粗体与反引号，压缩空白后截 140 字 | `test_conversation_preview_strips_markdown`；自检第 74 项（通过日志预览为纯文本） |
-| 4 | **真实自检 75/77：方案降级为 1 步（`degraded=true`）、多 1 次模型调用**（`.selftest/run-stage3-4.log`） | 总指挥裁决需要输出完整中文方案 JSON（6 步 + 多个清单），`MAX_VERDICT_TOKENS=2048` 被截断，重试 `MAX_VERDICT_RETRY_TOKENS=1600` 再次截断 → 两次 `extract_json_object` 返回 None → `invalid_plan` 确定性降级 | `MAX_VERDICT_TOKENS` → 3072、重试上限 → 2400；提示词明确 summary / title / detail / 清单的字数条数上限与「只输出紧凑合法 JSON」；重试提示要求 steps 3–4、detail ≤ 60 字；`extract_json_object` 用 `json.loads(..., strict=False)` 容忍裸换行；重跑自检 77/77 通过（第 68 项 `degraded=false`、5 步方案） | `test_extract_json_object_tolerates_raw_newlines_and_fences`、`test_verdict_retry_recovers_from_truncated_output`；真实自检第 67–68 项（若降级会明确 FAIL，不误报） |
-| 5 | 侧栏版本号与实际不符（`v0.2.0` 硬编码） | `Sidebar.tsx` 写死版本字符串 | 改为 `version` prop，`App` 传 `status?.app.version`，并去掉 `ChatView` 中不再使用的 props | 浏览器探针确认显示 `v0.3.0`；自检第 9–13 项 |
-| 6 | 自检脚本自身失败（`.selftest/run-stage3-1.log`、`run-stage3-2.log`） | ① 候选席位徽标把简介段落算进去（计数 5）；② 从「智能体团队」点「最近对话」后仍停在上次会话（`onNavigate` 只 setView）；③ 任务卡片定位取到置顶的阶段二会话；④ `browser.close()` 偶发挂起导致进程不退出 | ① 改为按 `article` 卡片计数；② `onNavigate('recent')` 清空当前会话 / 任务视图并刷新列表；③ 用 `hasText: '多智能体任务'` 定位卡片；④ `finally` 用 `Promise.race([browser.close(), sleep(8000)])` 兜底 | 自检 77/77 通过 |
-| 7 | `ChatView` 内联回调引起重复渲染 / 重新订阅风险 | `App` 传入的 `onConversationsChanged` / `onTitleChange` 为内联函数，`useCallback` 依赖变化 → `taskView` 每次渲染新建 → 上抛 `setTaskView` 循环风险 | 通过 `conversationsChangedRef` / `titleChangeRef` / `onTaskViewRef` 读取最新回调；`onTaskView` 只在 `taskView` 变化的 effect 中上抛，卸载时上抛 null | 自检全程无页面卡顿 / 控制台错误；探针验证渲染次数正常 |
+## 6. 升级任务书 20 项测试覆盖对照
 
-**自检运行的完整轨迹（如实记录）**：
+> 标注规则：**真实** = 真实模型 / 真实浏览器 / 真实系统凭据库；**Mock** = `FakeLLM` 或 `MemoryKeyring` 确定性覆盖；**未执行** = 本机环境无法完成，如实标注。
 
-| 日志 | 结果 | 说明 |
-| --- | --- | --- |
-| `run-stage3-1.log` | 失败 | 自检脚本定位竞态（#6 ①②） |
-| `run-stage3-2.log` | 76 / 77 | 任务卡片定位取到置顶的阶段二会话（#6 ③） |
-| `run-stage3-3.log` | **77 / 77** | Markdown 死循环修复后的首次完整通过（当时会话预览仍含 Markdown） |
-| `run-stage3-4.log` | 75 / 77 | 预览去 Markdown 后重跑，暴露裁决截断降级（#4） |
-| `run-stage3-5.log`（`stage3-77pass.log`） | **77 / 77** | 裁决健壮性修复后的完整通过；截图与归档采用本次 |
+| # | 任务书测试项 | 结果 | 方式与证据 |
+| --- | --- | --- | --- |
+| 1 | 原 Agent 模式功能正常 | ✅ | **真实**：`scripts/selftest.mjs` 77/77（v0.4.0 代码重跑，真实 DeepSeek 多智能体任务 8 次调用 / 30 事件 / 审批落库）；**Mock**：`test_tasks.py` 23 项 |
+| 2 | 两种模式切换正常 | ✅ | **真实**：Playwright 截图 01/02/04（顶部切换 → 讨论室 → 切回）；代码保证切换保留 `lastCollabView` 与 `activeDebateId`；未做浏览器自动化逐按钮断言（界面截图覆盖） |
+| 3 | 多供应商独立配置 | ✅ | **真实**：模型中心界面配置 DeepSeek（自检）、Playwright 查看厂商预置；**Mock**：`test_vendors_catalog_remote_models_and_gemini_adapter`（10 厂商、Gemini 适配器、独立费用与能力）、`test_providers.py` |
+| 4 | API Key 安全（不落 SQLite / JSON / 前端 / 日志） | ✅ | **真实**：自检断言页面 HTML、接口响应、`aura.db*`（含 WAL）无明文 Key；凭据条目在真实 Windows 凭据库；**Mock**：`model_credentials` 仅存 `provider:<id>` 与掩码、Gemini Key 不入 `/providers`、详情 / 导出无 `KEY_A/KEY_B` |
+| 5 | 错误 Key 识别 | ✅ | **Mock**：`FakeLLM` 401 → `invalid_api_key`（适配器、`/fetch-models`、讨论参与者失败隔离）；真实冒烟未专门用错误 Key 跑（会污染现有凭据条目） |
+| 6 | 多模型并行调用 | ✅ | **真实**：第 3 次冒烟双模型并行（7 次调用、真实时间戳状态交错）；**Mock**：`test_two_model_full_debate_flow`、`test_two_rounds_repeat_cross_review_and_revise` |
+| 7 | 模型实时状态更新 | ✅ | **真实**：SSE 198 条事件、`participant.status` 状态序列 `thinking→streaming→reviewing→challenging→revising→completed` 落库，截图 05 显示进行中卡片；**Mock**：事件 `seq` 严格递增断言 |
+| 8 | 模型能读取其他模型公开回答 | ✅ | **真实**：冒烟中 reasoner 在交叉评审里逐条指出 chat 方案的 FTS5 trigram 问题（该结论只能来自读到 chat 的公开方案）；**Mock**：`test_two_model_full_debate_flow` 断言 `cross_review` 消息的 `reviews[0].target_participant_id` 指向对方、修订阶段收到意见（未直接断言 prompt 原文） |
+| 9 | 模型不同意见被记录 | ✅ | **真实**：8 条意见（4 类）落库并在意见关系视图 / 卡片 chips 展示；**Mock**：`opinion.created/updated` 与 `accepted/response` 断言 |
+| 10 | 方案修改前后可比较 | ✅ | **真实**：2 份 `revisions`（`original_content` / `revised_content` / 接受 8 条理由），时间线 `MessageCard` 双栏对比 + 截图 15；**Mock**：`revision.created` 与字段断言 |
+| 11 | 最终结论生成（非简单拼接） | ✅ | **真实**：`degraded=false`，综合方案 349 字 / 共识 6 / 分歧 3（含立场与原因）/ 权衡 5 / 风险 6 / 任务 6 / 推荐方案与理由，截图 14/15；**Mock**：结构化字段与注入字段丢弃断言 |
+| 12 | 单模型失败隔离 | ✅ | **Mock**：`test_participant_failure_is_isolated`、`test_all_participants_fail_marks_session_failed`；真实第 2 次冒烟中 reasoner `empty_response` 时 chat 仍完成（真实隔离事件） |
+| 13 | 暂停与恢复 | ✅ | **Mock**：`test_pause_and_resume`（阶段切换点生效、无新调用、可恢复）；界面按钮为真实事件驱动，未做浏览器点击自动化 |
+| 14 | 预算 / 轮数限制 | ✅ | **Mock**：`test_token_budget_guard_stops_calls_and_degrades`、`test_cost_budget_guard_degrades`、`test_two_rounds_repeat_cross_review_and_revise`、`test_create_validation_errors`；**真实**：第 2 次冒烟实际触发 `token_budget` 降级 |
+| 15 | 取消停止 | ✅ | **Mock**：`test_cancel_stops_further_calls`、`test_finish_early_degrades_without_review_call`；未做浏览器点击自动化 |
+| 16 | 费用统计 | ✅ | **真实**：¥0.117528（P1 ¥0.055688 + P2 ¥0.061840，各自单价、币种 CNY）；**Mock**：单模型费用精确断言（`pricing_configured`、`MIXED` 币种逻辑） |
+| 17 | Key 不泄露到日志 | ✅ | **真实**：后端日志只记异常类型与错误码；自检与讨论详情 / 导出 / 事件均无 Key；**Mock**：错误消息不含 Key 的适配器断言 |
+| 18 | 模型输出不能绕过审批 / 权限 | ✅ | **Mock**：`test_two_model_full_debate_flow` 注入 `approved/status/permission/tool_calls` 全部被丢弃，`approvals/tasks/tool_calls` 表 0 行；讨论引擎不写审批 / 任务 / 工具表；`test_agent_output_cannot_self_approve`（协作模式）继续通过 |
+| 19 | 应用正常退出 | ⚠️ 部分 | 后端进程在自检结束、手动停止时正常退出（FastAPI 生命周期关闭引擎 / 运行器）；**Tauri 壳的「退出时终止 sidecar」未验证**（无法编译 Rust 壳） |
+| 20 | 安装包干净环境安装 | ❌ **未执行** | 本机无 Rust / MSVC，无法生成 `.exe/.msi`；构建步骤见 `docs/DEVELOPMENT.md §7` |
 
-## 6. 未执行 / 未验证项
+> 说明：第 2 / 13 / 15 项为「后端逻辑 + 真实界面渲染 / 截图」验证，未做 Playwright 逐按钮点击自动化；第 19 / 20 项受本机工具链限制未完成，已在 README / ROADMAP 如实标注。
 
-| 项 | 原因 | 计划 |
-| --- | --- | --- |
-| Tauri 壳 `cargo build`、`npm run tauri build`、NSIS / MSI 安装包 | 本机无 Rust、cargo、MSVC、NSIS、WiX | 阶段六在具备工具链的 Windows 环境执行 |
-| `scripts/build-sidecar.ps1` 实际打包与 frozen 路径验证 | 依赖 PyInstaller 且最终用于 Tauri 打包 | 阶段六 |
-| Anthropic / OpenAI 官方端点、Ollama 本地模型的真实多智能体任务 | 沙箱仅提供 DeepSeek 凭据；协议层由 `FakeLLM` 按官方 SSE 格式覆盖；任务编排只依赖统一 `stream_chat`，但未在真实 Anthropic / Ollama 上跑过讨论室 | 用户填入自有 Key / 安装 Ollama 后在界面发起一次任务即可验证 |
-| 暂停 / 继续 / 取消 / 预算超限 / 超时降级的浏览器端到端断言 | 这些路径对时序敏感、耗时长，由 pytest（`FakeLLM` + `delay`，9 个确定性用例）覆盖；浏览器自检只覆盖主链路 | 如需界面级验证，可增加带开关的慢速自检场景 |
-| `rework` 的浏览器端到端流程 | 自检只断言了「未填意见时重新讨论按钮禁用」与批准路径；rework 全流程由 pytest 与一次性浏览器探针验证（第 2 版 6 条新发言 + 6 步方案 + 批准可用） | 可在自检中增加 rework 场景（会再增加约 35 秒真实模型耗时） |
-| 后端重启后任务恢复 | 设计上不自动续跑（`recover_interrupted_tasks` 置 `failed`），检查点已落盘但未做跨进程恢复界面 | 阶段五如需「恢复任务」再设计 |
-| 多实例并发 / 长时间压力 | 本轮只做了单任务实测（约 27–35 秒）与 12 会话并发写；未做多任务并发压测 | 阶段五 / 六补充并发与超时矩阵 |
-| 网络抓包验证页面 JS 不持有令牌 | 设计上由 Vite 代理注入 / Tauri IPC 交付 | 阶段六补充 CSP 与令牌泄漏自动化检查 |
+## 7. 本轮发现并修复的缺陷
 
-## 7. 结论
+| # | 现象 | 根因 | 修复 |
+| --- | --- | --- | --- |
+| 1 | `revise` 阶段 B 模型不修改方案、结论被降级 | 只把「target 是自己且未回应」的意见给 B，A 未对 B 提意见时 B 收到空列表直接跳过修订 | `_incoming_opinions(round_no)` 改为取**本轮全部公开意见**，提示词改为「可回应任意一条；不必为表现讨论效果强行反对或接受；未提及视为未回应；无需修改可保持原方案」；测试 `test_two_model_full_debate_flow` 同步 |
+| 2 | 暂停请求偶发不生效（参与者仍 `queued/idle` 时就设了 paused） | 阶段切换点没有检查暂停 | `_stage` 开头与 `_review` 开头调用 `await control.checkpoint()`；测试改为等参与者进入 `thinking/streaming` 再暂停 |
+| 3 | 真实冒烟评审 `review_invalid` / 推理模型 `empty_response` | 推理型模型（`deepseek-reasoner`）思考 token 计入 completion，初版 `MAX_STAGE_TOKENS`（900–1800）过低，截断结构化 JSON | 两次调优至 `{independent:3500, cross_review:5200, revise:4500, review:6000}`；冒烟预算调到 32000；`_review` 有效性判定改为 `summary/consensus/recommendation/tasks` 任一非空且 `isinstance(data, dict)`（修 `clip` 缺 `limit` 的 `TypeError`） |
+| 4 | `normalize_kind("FACTUAL")` 归为 `technical_disagreement` | 别名表缺 `factual`、未处理 `-`/空格 | 增加 `factual → factual_error` 与 `.replace(" ","_").replace("-","_")` 归一 |
+| 5 | 结论截图滚到评审模型原始 JSON 而非结论卡片 | 评审阶段 `parsed=true` 时仍渲染长 JSON | `MessageCard` 对 `review + parsed` 只显示提示「完整内容见最终结论」；工具栏加「跳到最终结论」锚点；重新截图确认 |
+| 6 | 主自检脚本在 0.4.0 界面下失败 | 断言旧文案：导航 11 项、`13 张表`、`3 / 6 已完成`、设置徽标旧文案、模型中心旧模板按钮 | 适配为 12 项 / 正则表数 / `4 / 7 已完成` / 新徽标 / 厂商预置按钮与按 `<label>` 定位表单；重跑 77/77 |
 
-阶段三的自动化与真实联调全部通过：后端 116 项测试通过（3 项因本机权限跳过，其中任务编排 23 项确定性覆盖讨论图、护栏、审批门、注入防护、暂停 / 继续 / 取消、事件续传与裁决容错）、前端类型检查与生产构建通过、真实浏览器 + 真实 DeepSeek + 真实 Windows 凭据库的 77 项端到端断言通过且无控制台错误；真实复杂任务在默认护栏内（3 席 × 2 轮、8 次调用、约 9.5k–16.2k / 24000 tokens、约 27–35 秒）产出 5–6 步结构化方案并经审批门落库。
+## 8. 未执行 / 未验证项
 
-期间定位并修复了两个真实缺陷：讨论室触发 Markdown 渲染器正则死循环导致页面卡死（严重）、真实运行中总指挥裁决 JSON 被输出上限截断导致方案降级（健壮性）。未完成项集中在受本机工具链 / 外部服务限制的 Tauri 编译、非 DeepSeek 厂商真实联调与部分浏览器级异常路径，均已在 README / ROADMAP 中如实标注，不以静态页面或伪造数据替代。
+1. **Tauri 壳编译与安装包**（`cargo build` / `npm run tauri build` / NSIS / MSI / 干净环境安装 / 桌面快捷方式 / 卸载升级）：本机无 Rust / MSVC，未执行；`src-tauri` 工程、sidecar 打包脚本 `scripts/build-sidecar.ps1`、版本 0.4.0 配置已就绪，需在有工具链的机器上验证。
+2. **跨厂商真实讨论**：本机仅有 DeepSeek Key；只真实联调了同供应商双模型；跨厂商由 Mock 覆盖。
+3. **错误 Key 的真实 401**：由 `FakeLLM` 401 覆盖，未用真实错误 Key 请求上游。
+4. **浏览器逐按钮点击自动化**：暂停 / 继续 / 取消 / 提前结束 / 重试 / 移出 / 预算触顶，由 pytest 确定性覆盖 + 界面截图，未做 Playwright 点击脚本。
+5. **`docs/screenshots/upgrade/` 的截图基于一次已完成讨论与运行中讨论**；不同次运行的具体模型措辞、意见数量会波动。
+
+## 9. 结论
+
+- v0.4.0 升级的后端（多模型讨论引擎、供应商管理中心、状态无关的协作模式）通过 **132 项 pytest**；真实 DeepSeek 双模型讨论端到端成功且非降级（23,295 tokens / ¥0.117528 / 8 条意见 / 2 份修改 / 完整结论 / 198 条 SSE 事件）；协作模式在 0.4.0 代码上 **77 / 77 真实浏览器自检通过**；讨论室与模型中心界面 16 张真实截图无 console 错误。
+- 未完成的两项（安装包编译、跨厂商真实讨论）均为环境 / 凭据限制，已在 README、ROADMAP、用户手册与本报告中如实标注，不宣称已完成。

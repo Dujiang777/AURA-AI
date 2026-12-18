@@ -7,11 +7,12 @@
 | 01 | 产品骨架 | ✅ 已完成（2026-12-18） | 桌面壳层、导航主题、本地后端、SQLite 初始化、安全基线、开发与自检脚本 |
 | 02 | 基础 AI 能力 | ✅ 已完成（2026-12-18） | 模型中心、系统凭据库、统一模型适配层、流式对话、Markdown、多轮历史、停止 / 重生成 / 模型切换 |
 | 03 | 多智能体 | ✅ 已完成（2026-12-18） | LangGraph 编排、六席预置 Agent、AI 讨论室、结构化方案、人工审批门、任务事件流、暂停 / 继续 / 取消、智能体团队页 |
+| U1 | 升级：多模型讨论 + 桌面化 | ✅ 已完成（2026-12-18，v0.4.0） | 多模型讨论引擎（五阶段并行）、模型讨论室实时状态、供应商管理中心升级（十类厂商 / Gemini / 费用 / 能力 / 模型目录）、双模式切换、桌面 0.4.0 配置 |
 | 04 | 工具执行 | ⏳ 下一步 | Tool Gateway、文件 / 浏览器 / 终端 / MCP、审批机制 |
 | 05 | 任务执行中心 | 规划中 | 任务计划、实时进度、暂停 / 继续 / 取消 / 恢复、项目与知识库 |
 | 06 | 测试与打包 | 规划中 | 测试矩阵、Windows 安装包（NSIS / MSI）、首次启动向导 |
 
-界面中的「规划中」模块页由 `apps/desktop/src/lib/nav.ts` 的 `MODULES` 与后端 `/api/v1/system/features` 的 `FEATURE_MATRIX` 驱动，后者当前为 `skeleton / chat / models / roundtable = ready`，其余 `planned`。
+界面中的「规划中」模块页由 `apps/desktop/src/lib/nav.ts` 的 `MODULES` 与后端 `/api/v1/system/features` 的 `FEATURE_MATRIX` 驱动，当前为 `skeleton / chat / models / roundtable / debate = ready`，其余 `planned`。
 
 ---
 
@@ -271,3 +272,59 @@
   - 验收：FakeLLM + 假工具单测（路径穿越 / 命令注入 / 高风险无审批不执行 / 重放 409 / 注入样本不改权限与审批表）；真实自检在批准后看到工具执行与 `tool_calls` 审计。
 - **阶段五 · 任务执行中心**：任务计划与任务树视图、执行进度实时事件、项目与知识库（导入 / 切分 / 检索）、四层记忆（项目记忆 / 用户偏好显式保存）、备份 / 导出 / 清除界面。
 - **阶段六 · 测试与打包**：全量测试矩阵与 CI、PyInstaller sidecar、Windows 安装包（NSIS / MSI）、首次启动向导、WebView2 检测。
+
+---
+
+## 升级 v0.4.0 完成报告（多模型讨论模式 + 供应商管理中心 + 桌面 0.4.0）
+
+> 任务书：《AURA AI 项目升级任务：新增多模型讨论模式 + 正式 Windows 桌面应用化》。升级前审查与保留范围见 [UPGRADE-AUDIT.md](UPGRADE-AUDIT.md)。本次升级**未重建项目**，阶段一～三的智能体协作模式完整保留并回归通过。
+
+### 已交付
+
+**后端 · 多模型讨论引擎（`backend/app/debate/`）**
+- `engine.py`：`DebateRun` 以 `asyncio.gather` 并行调用各参与者，五阶段 `independent → cross_review → [revise] → review`（轮数 1–3，单模型自动跳过 cross_review / revise）；参与者状态 `idle / queued / thinking / streaming / reviewing / challenging / revising / completed / failed / cancelled / paused`；`retry`（失败模型同阶段重试，最多 3 轮）、`remove`（移出并丢弃迟到输出）、`pause / resume`（阶段切换点 `checkpoint()`）、`finish`（提前结束）、`cancel`。
+- 护栏：`MAX_STAGE_TOKENS = {independent: 3500, cross_review: 5200, revise: 4500, review: 6000}`（推理模型思考 token 计入 completion，上限过低会截断结构化 JSON）；`MAX_CALL_TIMEOUT_SECONDS = 120`；`DELTA_THROTTLE_SECONDS = 0.35`；`token_budget / timeout_seconds / cost_budget` 触顶 → `DebateStopped` → 降级结论（`degraded=true` + `stop_reason ∈ {token_budget, timeout, cost_budget, user_finished, review_invalid, review_failed}`）。
+- `prompts.py`：五阶段提示词明确「独立分析互不可见 / 交叉阅读 / 不必为表现讨论效果强行反对或接受 / 只回应公开意见 / 不输出隐藏思维链」；`revise` 阶段对本轮**全部公开意见**开放并逐条给出接受 / 拒绝理由与修改前后方案；`normalize.py`：意见类别白名单（`factual_error / logical_error / technical_disagreement / preference / acceptable_alternative`，支持中文与别名归一，未知归类为 `technical_disagreement`）、严重度、长度裁剪、结论结构清洗。
+- 数据：`migrations/versions/0002_debate_mode.py` 新增 10 张表 `models / model_credentials / debate_sessions / debate_participants / debate_rounds / debate_messages / debate_opinions / debate_revisions / debate_conclusions / debate_events`，并给 `model_providers` 增量加 `vendor / pricing` 两列（可空、不重建表、不破坏既有数据），共 23 表，与模型零漂移；讨论会话写入 `conversations(mode='debate')` + `messages`（用户目标 + 综合方案）。
+- API：`POST /api/v1/debates`、`GET /api/v1/debates`（历史列表 / 按 conversation 过滤）、`GET /api/v1/debates/{id}`（详情：参与者 / 轮次 / 消息 / 意见 / 修改 / 结论 / 用量）、`GET /api/v1/debates/{id}/events?after=`（SSE，`seq` 续传）、`POST /{id}/{pause|resume|finish|cancel}`、`POST /{id}/participants/{pid}/retry`、`DELETE /{id}/participants/{pid}`、`GET /{id}/export?format=markdown|json`、`DELETE /{id}`。
+- 事件（`debate_events` 持久化，SSE 推送）：`debate.created / started / paused / resumed / finish_requested / completed / failed / cancelled`、`round.started`、`stage.started / completed`、`participant.status / failed / retried / removed`、`participant.delta{chars, preview}`（真实流式 chunk 节流，仅摘要不落全文）、`message.created`、`opinion.created / updated`、`revision.created`、`usage.updated`、`conclusion.ready`。
+
+**后端 · 供应商管理中心升级**
+- 厂商预置 `GET /api/v1/providers/vendors`（10 类：`openai / anthropic / google / deepseek / zhipu / qwen / moonshot / ollama / openai_compatible / custom`，其中 `google` 对应 Gemini 适配器）；新增 `gemini` 服务类型与 Gemini 适配器（`generateContent` 流式，`?alt=sse`，Key 通过 `x-goog-api-key` 请求头发送、不入库）。
+- Provider 增 `vendor / pricing{input_per_mtok, output_per_mtok, currency} / capabilities / models`（模型目录来源 `default / fallback / remote / preset / manual`）；`POST /{id}/fetch-models` 动态获取远端模型列表并合并进目录（`remote`）；`POST /{id}/models` 手动添加、`DELETE /{id}/models?model_id=` 删除（默认模型不可删）；Key 仍只存系统凭据库，`model_credentials` 表只存引用名与掩码提示。
+- 能力标记（`ADAPTER_CAPABILITIES`）：`chat / stream / usage / tools / structured_output`，**不支持的能力显式标 `false`**（当前 tools / structured_output 均为不支持，界面显示「· 不支持」）。
+
+**前端 · 双模式与模型讨论室**
+- `TopBar` 模式切换（`智能体协作 | 多模型讨论`）、`Sidebar` 新增「模型讨论室」、`App` 维护 `mode / lastCollabView / activeDebateId`；`RecentView` 讨论会话带「多模型讨论」徽标；点击历史中的讨论会话自动回到讨论室并续传事件。
+- `DebateView.tsx`（新）：大厅（发起表单：目标、模型多选网格按选中序号显示、轮数 / Token 预算 / 超时 / 费用预算 / 评审模型下拉；右侧「本次发送范围」与「护栏（后端强制）」；历史讨论列表含状态 / 用量 / 费用 / 查看 / 删除）、讨论室（头部状态与统计、阶段进度、三视图：时间线 / 并列对比 / 意见关系、轮次筛选、暂停 / 继续 / 提前结束 / 取消 / 导出 Markdown / JSON、折叠的实时事件日志、结论卡片：综合方案 / 共同认可 / 推荐方案与理由 / 仍存分歧 / 权衡 / 风险清单 / 可执行任务清单、跳到最终结论、底部再发起）、右侧每模型实时状态卡片（状态徽标 + 工作中动效、流式摘要、最近输出、意见 / 评价 / 方案修改 vN / tokens / 调用次数 / 费用 / 耗时 / 错误、最近意见 chips、展开公开输出、重试、移出）。
+- `ModelCenterView.tsx`：厂商预置 chips、厂商标识、Gemini 支持、费用单价三栏、能力标记展示、模型目录（获取远端 / 手动添加 / 删除 / 来源标注）、目录模型进入对话与讨论可选模型。
+- `SettingsView.tsx`：新增 `MULTI-MODEL DEBATE · 多模型讨论护栏` 只读区块。
+- 桌面端版本统一 `0.4.0`（`package.json / tauri.conf.json / Cargo.toml / pyproject.toml`）。
+
+### 修改 / 新增文件（升级）
+
+- 新增后端：`app/debate/{__init__,engine,prompts,normalize,events,serialize}.py`、`app/api/routes/debates.py`、`migrations/versions/0002_debate_mode.py`
+- 修改后端：`app/models/{base,adapters,registry}.py`（Gemini、能力标记、模型目录提取、测试响应）、`app/api/routes/providers.py`（vendors / fetch-models / models / pricing / vendor）、`app/api/router.py`、`app/api/routes/system.py`、`app/main.py`、`app/core/config.py`（`debate_*` 配置与版本 0.4.0）、`app/storage/models.py`（23 表）、`pyproject.toml`
+- 新增前端：`src/views/DebateView.tsx`、`src/lib/debate.ts`
+- 修改前端：`src/App.tsx`、`src/components/TopBar.tsx`、`src/components/Sidebar.tsx`、`src/lib/{types,api,nav}.ts`、`src/views/{ModelCenterView,SettingsView,RecentView}.tsx`
+- 桌面：`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml`、`package.json`（版本 0.4.0 与描述）
+- 测试：`backend/tests/test_debate.py`（新，16 项）、`backend/tests/test_db.py`、`backend/tests/fake_llm.py`
+- 文档 / 截图：`docs/UPGRADE-AUDIT.md`、`docs/screenshots/upgrade/`（16 张）、README 与 docs 各篇 v0.4.0 更新
+
+### 测试结果（v0.4.0）
+
+| 项 | 结果 |
+| --- | --- |
+| 后端 `pytest` | **132 passed, 3 skipped**（`test_debate.py` 16 项：并发隔离、五阶段、意见 / 修改 / 结论、单模型、失败隔离、暂停恢复、重试、移出、预算 / 超时 / 费用、取消、提前结束、评审无效降级、用量费用、错误 Key、白名单归一化） |
+| 前端 `tsc --noEmit && vite build` | 通过（2250 modules；JS 437.93 kB / gzip 127.33 kB，CSS 36.58 kB / gzip 8.16 kB） |
+| 真实双模型讨论（DeepSeek `deepseek-chat` + `deepseek-reasoner`，1 轮） | **成功非降级**：7 次调用 / 23,295 tokens / ¥0.117528（按各自单价分别累计）；8 条意见、2 份修改记录、结论含综合方案 / 共识 6 / 分歧 3 / 权衡 5 / 风险 6 / 任务 6 / 推荐方案；SSE 198 条事件（含 131 条真实流式摘要）；导出 Markdown 54,090 字节 |
+| 浏览器界面自检（Playwright，真实后端） | 16 张截图（`docs/screenshots/upgrade/`），`console.error` 0 条 |
+| 安装包（`cargo build` / NSIS / MSI） | **未执行**（本机无 Rust / MSVC），构建脚本与配置已就绪 |
+
+### 未解决 / 限制
+
+1. **安装包未编译**：需在装有 Rust（MSVC toolchain）+ VS Build Tools 的 Windows 上执行 `scripts/build-sidecar.ps1` 与 `npm run tauri build`。
+2. **跨厂商真实讨论未在本机验证**：仅验证同供应商双模型；跨厂商由 pytest mock 覆盖，真实调用需用户提供其他厂商 Key。
+3. **暂停在阶段切换点生效**（非 token 级抢占）；取消为协作式，在当前进行中的单次调用返回后停止。
+4. **讨论状态不在重启后自动续跑**：与任务运行器一致，后端重启时未完成讨论标 `failed`。
+5. **`scripts/selftest.mjs` 仍为阶段三 77 项版**：v0.4.0 的双模式 / 讨论室路径由 `.selftest/smoke-debate.mjs`、`.selftest/ui-debate*.cjs` 与 pytest 覆盖，尚未合并进主自检脚本。

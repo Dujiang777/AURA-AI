@@ -69,11 +69,12 @@ cd apps/desktop && npm run dev
 ```bash
 # 后端单元 / 接口 / 安全测试（临时数据目录 + 内存凭据库 + FakeLLM，不触网、不碰真实 Key）
 cd backend && ./.venv/Scripts/python.exe -m pytest -q
-# 最近一次：116 passed, 3 skipped（收集 119 项，约 30s；跳过项为当前环境不允许创建符号链接 / junction 的用例）
+# 最近一次：132 passed, 3 skipped（v0.4.0；跳过项为当前环境不允许创建符号链接 / junction 的用例）
 
 # 只跑某一组
 ./.venv/Scripts/python.exe -m pytest tests/test_adapters.py -q
 ./.venv/Scripts/python.exe -m pytest tests/test_tasks.py -q     # 阶段三：23 个任务编排用例，约 17s
+./.venv/Scripts/python.exe -m pytest tests/test_debate.py -q    # v0.4.0：16 个多模型讨论 / 供应商中心用例
 
 # 前端类型检查 + 生产构建
 cd apps/desktop && npm run build
@@ -81,7 +82,13 @@ cd apps/desktop && npm run build
 # 桌面端真实浏览器端到端自检（真实模型 + 真实系统凭据库，不 mock）
 # 前置：① Vite 运行在 1420；② 8765 端口空闲（脚本自行启停后端）；③ 环境变量 DEEPSEEK_API_KEY 可用
 node scripts/selftest.mjs
-# 最近一次：77 / 77 通过（约 100 秒；日志 .selftest/stage3-77pass.log，截图 19 张）
+# 最近一次：77 / 77 通过（v0.4.0 代码重跑，约 81 秒；日志 .selftest/selftest-040.log，截图 19 张）
+
+# v0.4.0 多模型讨论真实冒烟（真实 DeepSeek 双模型，写到 .selftest/debate-smoke-result.json）
+# 前置：后端 8765 运行中（新代码）且 .selftest 脚本从 %LOCALAPPDATA%/AURA-AI/runtime/auth_token 取令牌
+node .selftest/smoke-debate.mjs
+# v0.4.0 讨论室界面截图（Playwright + Vite 1420 代理，输出 docs/screenshots/upgrade/）
+node .selftest/ui-debate.cjs && node .selftest/ui-debate-result.cjs
 ```
 
 自检说明：
@@ -138,6 +145,21 @@ def test_xxx(client, auth_headers, memory_keyring):
   - 预算 / 超时 / 取消用例通过小 `token_budget`（≥200）或 `delay` 构造，不要 sleep 真实秒数；`test_timeout_guard_synthesizes_degraded_plan` 同时 monkeypatch `app.api.routes.tasks.normalize_options` 与 `app.orchestration.runner.normalize_options` 返回 `timeout_seconds=2.0`，并给席位调用 `delay=5.0` 触发超时（接口层下限仍是 5 秒，所以走 monkeypatch 而不是直接传小值）。
   - 断言「降级」：`plan["degraded"] is True`、`plan["stop_reason"] in {"token_budget", "timeout", "invalid_plan"}`、`len(plan["steps"]) == 1`；断言「未降级」：`degraded is False and stop_reason == ""`。
 
+## 5A. 多模型讨论引擎、供应商中心与测试写法（v0.4.0）
+
+- **代码入口**：路由 `app/api/routes/debates.py` → `debate.engine.run_debate(session_id)`（`DebateRun`）；协作模式的 `orchestration/` 与讨论模式的 `debate/` 互不调用，只共用 `models/registry.resolve_target`、`storage`、SSE 约定与凭据库。不要把讨论逻辑塞进 LangGraph 节点，也不要在路由里直接调模型。
+- **改阶段 / 提示词**：阶段顺序与调用在 `engine.py::_stage / _review`；提示词与解析在 `prompts.py`、`normalize.py`。新增结构化字段时必须同时在 `normalize.py` 里显式重建 + 限长 + 枚举白名单，并在前端 `lib/types.ts` 与 `DebateView.tsx` 的 `MessageCard` / `ConclusionCard` 补渲染分支；**不要**把模型 JSON 原样落库或直接渲染成控制字段。
+- **输出上限 `MAX_STAGE_TOKENS`**：`{independent: 3500, cross_review: 5200, revise: 4500, review: 6000}`。推理型模型（如 `deepseek-reasoner`）的思考 token 计入 completion，上限过低会把结构化 JSON 截断，表现为交叉评审 `parsed=false`、最终评审 `review_invalid` 降级或 `empty_response`。调低前先用真实推理模型跑一遍 `.selftest/smoke-debate.mjs`。
+- **事件**：`events.py::emit_event(session_id, type, payload)` 在每事件循环 `asyncio.Lock` 下分配 `seq`（`exclusive()`）；新增事件类型时同步 `lib/types.ts` 的 `DebateEvent`、`lib/debate.ts::describeDebateEvent`、`DebateView.tsx::applyEvent` 与 `docs/ARCHITECTURE.md §7A.3`。
+- **用量与费用**：每次调用后 `_record_usage(participant, usage, pricing)`；单价来自 Provider 的 `pricing{input_per_mtok, output_per_mtok, currency}`（未配置则 `pricing_configured=false`、费用按 0 计），多币种混用标 `MIXED`；前端 `fmtCost` 渲染 ¥ / $ / ` (多币种)`。
+- **供应商与模型目录**：厂商预置在 `models/base.py::VENDOR_PRESETS`（key 与前端 `vendorLabel` 对应）；能力在 `ADAPTER_CAPABILITIES`（不支持显式 `False`）。新增厂商：先加 `SUPPORTED_KINDS` / `KIND_LABELS` / `DEFAULT_BASE_URLS`（如需新协议再加适配器），再加 `VENDOR_PRESETS` 条目与前端 `KIND_*`，并在 `tests/fake_llm.py` 增加协议编码分支。
+- **写讨论测试（`tests/test_debate.py`）**：
+  - 复用 `FakeLLM` 脚本式队列，但讨论按模型匹配：`fake_llm.push([text], match_model="model-a", usage=(100, 200))`；调用顺序为 `independent(A,B) → cross_review(A,B) → revise(A,B) → review(P1)`（单模型跳过 cross_review / revise；`match_model` 按参与者模型名分派，并行调用互不抢队列）。
+  - 辅助：`make_provider(...)`、`create_debate(client, headers, goal, participants)`、`wait_status(client, headers, sid, {"completed","failed","cancelled"})`（轮询）、`participants_of(*providers)`、`plan_a()/plan_b()/conclusions...`（合法结构化 JSON，可注入恶意字段）。
+  - 确定性护栏用例：小 `token_budget`（≥200）/ `cost_budget` / `delay` 构造预算、超时、暂停、取消；断言降级用 `conclusion["degraded"] is True and conclusion["stop_reason"] in {"token_budget","cost_budget","timeout","user_finished","review_invalid","review_failed"}`；断言隔离用 `participant["status"] == "failed"` 且其余 `completed`。
+  - 注入字段断言：结论里 `approved / status / permission / tool_calls` 都不能出现，且 `approvals / tasks / tool_calls` 表行数为 0；Key 不出现在详情 / 导出 JSON 中。
+  - 真实冒烟 `.selftest/smoke-debate.mjs` 需后端 8765 运行新代码（带 `debate_*` 配置），会用真实 DeepSeek 双模型跑完整一轮并把结果写到 `.selftest/debate-smoke-result.json`；不要把它当 pytest 替代品（真实模型输出长度会波动）。
+
 ## 6. 代码生成器
 
 | 脚本 | 作用 |
@@ -188,3 +210,9 @@ npm run tauri build                     # 产出 NSIS + MSI 安装包
 | 自检报「端口 8765 已被占用」/ 自检无法启动后端 | 先停掉正在运行的开发后端（自检会自己用隔离数据目录拉起后端）；检查 `.selftest/backend.log` 是否有导入错误（如缺 `langgraph` 依赖） |
 | `ModuleNotFoundError: langgraph` | 阶段三新增依赖未安装：`cd backend && ./.venv/Scripts/python.exe -m pip install -e ".[dev]"` |
 | `npm run tauri build` 报找不到 `cargo` | 当前机器未安装 Rust；先安装 rustup 与 MSVC Build Tools |
+| 讨论最终结论是「降级结论」 | 看 `conclusion.degraded` 与 `stop_reason`：`token_budget` / `cost_budget`（预算触顶，面板 Token 进度条可见）、`timeout`（超时上限）、`user_finished`（用户点了提前结束）、`review_invalid`（评审模型输出无法解析为结构化结论，多为输出被截断或上游异常）、`review_failed`（评审调用失败）；预算 / 超时类与 `MAX_STAGE_TOKENS` 或预算设置有关，可适当提高后重试 |
+| 讨论中某个模型 401 / 失败但其他模型继续 | 预期行为：失败参与者标 `failed` 并隔离，其余继续；在该模型卡片点「重试」（同阶段最多 3 轮）或移除后重开，也可先到模型中心检查 Key 与「测试响应」 |
+| 讨论室状态不动 / 事件不更新 | 先看 `GET /api/v1/debates/{id}` 的 `status`；若终态但页面仍显示进行中，刷新会重新拉详情。后端重启会把进行中的讨论标 `failed`（不自动续跑） |
+| 讨论室「重试」「移出」点了没反应 | 重试只对 `failed` 且在活动状态的参与者开放；移出在讨论终态后不再可用；按钮为 `disabled` 时先看卡片状态徽标 |
+| 供应商页「模型目录」获取失败 | 返回 `ok=false` 时看 `code`：`invalid_api_key`（Key 错误，401）、`unreachable` / `timeout`（Base URL 或网络）、`unsupported_kind`（该适配器无模型列表接口，可手动添加）；手动添加的模型来源标 `manual` |
+| 讨论/对话下拉里看不到某个模型 | 模型必须在供应商的默认 / 备用模型或「模型目录」中且未删除；目录里非默认模型可 X 删除，默认模型不可删除（400） |
