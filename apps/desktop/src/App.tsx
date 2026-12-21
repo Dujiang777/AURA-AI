@@ -18,6 +18,7 @@ import ProjectsView from './views/ProjectsView';
 import RecentView from './views/RecentView';
 import SettingsView from './views/SettingsView';
 import ToolsView from './views/ToolsView';
+import WorkflowsView from './views/WorkflowsView';
 import WorkspaceView from './views/WorkspaceView';
 
 type Theme = 'dark' | 'light';
@@ -398,6 +399,8 @@ export default function App() {
     content = <KnowledgeView onBack={() => setView('recent')} />;
   } else if (view === 'history') {
     content = <HistoryView onBack={() => setView('recent')} />;
+  } else if (view === 'workflows') {
+    content = <WorkflowsView onBack={() => setView('recent')} />;
   } else if (moduleInfo) {
     content = <PlannedView module={moduleInfo} onBack={() => setView('recent')} />;
   } else {

@@ -286,7 +286,7 @@ export function fetchDocuments(projectId: string): Promise<{ documents: import('
 
 export function importDocument(
   projectId: string,
-  body: { title: string; content: string; mime?: string },
+  body: { title?: string; content?: string; mime?: string; filename?: string; content_b64?: string },
 ): Promise<{ document: import('./types').DocumentInfo }> {
   return apiPost(`/api/v1/projects/${projectId}/documents`, body);
 }
@@ -387,4 +387,103 @@ export function patchAgentPrompt(
 
 export function fetchWorkspace(): Promise<import('./types').WorkspaceOverview> {
   return apiGet('/api/v1/workspace');
+}
+
+// ---------------------------------------------------------------------- 阶段七：附件 / 工作区 / 数据恢复 / 工作流
+
+export function extractFileText(filename: string, contentB64: string): Promise<import('./types').ExtractResult> {
+  return apiPost('/api/v1/extract', { filename, content_b64: contentB64 }, 30000);
+}
+
+export function browseWorkspace(path = ''): Promise<import('./types').WorkspaceBrowse> {
+  return apiGet(`/api/v1/workspace/browse?path=${encodeURIComponent(path)}`);
+}
+
+export function patchConversation(
+  id: string,
+  body: { title?: string; pinned?: boolean; workspace_dir?: string | null; provider_id?: string | null; model?: string | null },
+): Promise<{ conversation: import('./types').ConversationSummary }> {
+  return apiPatch(`/api/v1/conversations/${id}`, body);
+}
+
+export function importData(body: {
+  payload?: Record<string, unknown>;
+  filename?: string;
+  confirm?: boolean;
+}): Promise<{
+  confirmed: boolean;
+  dry_run?: Record<string, { total: number; insert: number; skip_existing: number; invalid: number }>;
+  imported?: Record<string, number>;
+  tables?: string[];
+}> {
+  return apiPost('/api/v1/data/import', body, 60000);
+}
+
+export function fetchWorkflows(): Promise<{ workflows: import('./types').WorkflowInfo[] }> {
+  return apiGet('/api/v1/workflows');
+}
+
+export function createWorkflow(body: {
+  name: string;
+  description?: string;
+  steps: import('./types').WorkflowStepSpec[];
+}): Promise<{ workflow: import('./types').WorkflowInfo }> {
+  return apiPost('/api/v1/workflows', body);
+}
+
+export function deleteWorkflow(id: string): Promise<{ deleted: boolean }> {
+  return apiDelete(`/api/v1/workflows/${id}`);
+}
+
+export function patchWorkflow(
+  id: string,
+  body: {
+    name?: string;
+    description?: string;
+    steps?: import('./types').WorkflowStepSpec[];
+  },
+): Promise<{ workflow: import('./types').WorkflowInfo }> {
+  return apiPatch(`/api/v1/workflows/${id}`, body);
+}
+
+export function startWorkflowRun(
+  workflowId: string,
+  goal: string,
+): Promise<{ run: import('./types').WorkflowRunInfo }> {
+  return apiPost(`/api/v1/workflows/${workflowId}/runs`, { goal }, 20000);
+}
+
+export function fetchWorkflowRun(runId: string): Promise<{ run: import('./types').WorkflowRunInfo }> {
+  return apiGet(`/api/v1/workflows/runs/${runId}`);
+}
+
+export function fetchWorkflowRuns(limit = 20): Promise<{ runs: import('./types').WorkflowRunInfo[] }> {
+  return apiGet(`/api/v1/workflows/runs?limit=${limit}`);
+}
+
+export function cancelWorkflowRun(runId: string): Promise<{ run: import('./types').WorkflowRunInfo }> {
+  return apiPost(`/api/v1/workflows/runs/${runId}/cancel`, {});
+}
+
+export function patchTask(taskId: string, body: { goal?: string }): Promise<{ task: import('./types').TaskInfo }> {
+  return apiPatch(`/api/v1/tasks/${taskId}`, body);
+}
+
+export function patchTaskStep(
+  taskId: string,
+  stepId: string,
+  body: { title?: string; detail?: string; risk?: string; depends_on?: string[]; tools?: string[]; status?: 'pending' | 'skipped' },
+): Promise<{ step: Record<string, unknown> }> {
+  return apiPatch(`/api/v1/tasks/${taskId}/steps/${stepId}`, body);
+}
+
+export function addTaskStep(
+  taskId: string,
+  body: { id?: string; title: string; detail?: string; risk?: string; depends_on?: string[]; tools?: string[] },
+): Promise<{ step: Record<string, unknown>; steps: number }> {
+  return apiPost(`/api/v1/tasks/${taskId}/steps`, body);
+}
+
+export function deleteTaskStep(taskId: string, stepId: string): Promise<{ deleted: boolean }> {
+  return apiDelete(`/api/v1/tasks/${taskId}/steps/${stepId}`);
 }

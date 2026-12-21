@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
   ArrowLeft,
   Check,
   ChevronDown,
+  ChevronRight,
   Copy,
   Cpu,
+  FileText,
+  FolderOpen,
   Paperclip,
   Pencil,
   RefreshCw,
@@ -18,7 +21,18 @@ import {
 } from 'lucide-react';
 import { LogoMark } from '../components/Logo';
 import Markdown from '../components/Markdown';
-import { ApiError, apiDelete, apiGet, apiPatch, apiPost, streamChat, streamTaskEvents } from '../lib/api';
+import {
+  ApiError,
+  apiDelete,
+  apiGet,
+  apiPatch,
+  apiPost,
+  browseWorkspace,
+  extractFileText,
+  patchConversation,
+  streamChat,
+  streamTaskEvents,
+} from '../lib/api';
 import { agentShortName } from '../lib/nav';
 import { describeTaskEvent, emptyProgress } from '../lib/task';
 import {
@@ -27,6 +41,7 @@ import {
   TASK_STATUS_LABELS,
   buildModelOptions,
   type ApprovalInfo,
+  type AttachmentInfo,
   type ChatMessage,
   type ConversationSummary,
   type Provider,
@@ -35,6 +50,7 @@ import {
   type TaskLogEntry,
   type TaskProgress,
   type TaskViewState,
+  type WorkspaceBrowse,
 } from '../lib/types';
 
 interface Props {
@@ -122,6 +138,17 @@ export default function ChatView({
   const stickRef = useRef(true);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const modelMenuRef = useRef<HTMLDivElement>(null);
+
+  // 阶段七（反馈修复）：真实附件 + 会话级工作区选择
+  const [attachments, setAttachments] = useState<AttachmentInfo[]>([]);
+  const [attBusy, setAttBusy] = useState(false);
+  const attachInputRef = useRef<HTMLInputElement>(null);
+  const [wsOpen, setWsOpen] = useState(false);
+  const [wsData, setWsData] = useState<WorkspaceBrowse | null>(null);
+  const [wsLoading, setWsLoading] = useState(false);
+  const [wsManual, setWsManual] = useState('');
+  const [wsError, setWsError] = useState('');
+  const wsMenuRef = useRef<HTMLDivElement>(null);
   const sendRef = useRef<(text: string, opts?: { ready?: boolean }) => void>(() => {});
   const autoSentRef = useRef(false);
   const lastSeqRef = useRef(0);
@@ -546,20 +573,127 @@ export default function ChatView({
     }
   };
 
+  // ------------------------------------------------------------------ 附件（阶段七：真实文件提取，不装样子）
+
+  const ATTACH_MAX = 3;
+  const ATTACH_TEXT_CAP = 20000;
+
+  const fileToAttachment = async (file: File): Promise<AttachmentInfo> => {
+    const name = file.name;
+    const dot = name.lastIndexOf('.');
+    const ext = dot >= 0 ? name.slice(dot).toLowerCase() : '';
+    if (file.size > 8 * 1024 * 1024) throw new Error(`附件过大（${name}）：单个文件不超过 8MB`);
+    if (ext === '.pdf' || ext === '.docx') {
+      const b64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || '').split(',')[1] || '');
+        reader.onerror = () => reject(new Error(`读取文件失败：${name}`));
+        reader.readAsDataURL(file);
+      });
+      const res = await extractFileText(name, b64);
+      return { name, text: res.content.slice(0, ATTACH_TEXT_CAP), chars: res.chars, mime: res.mime };
+    }
+    const text = await file.text();
+    if (!text.trim()) throw new Error(`文件内容为空或不是可读文本：${name}`);
+    return { name, text: text.slice(0, ATTACH_TEXT_CAP), chars: text.length, mime: 'text/plain' };
+  };
+
+  const onPickFiles = async (e: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    if (files.length === 0) return;
+    setAttBusy(true);
+    setErrorCard(null);
+    try {
+      const next: AttachmentInfo[] = [];
+      for (const f of files.slice(0, ATTACH_MAX)) {
+        next.push(await fileToAttachment(f));
+      }
+      setAttachments((prev) => [...prev, ...next].slice(0, ATTACH_MAX));
+    } catch (err) {
+      setErrorCard({ message: err instanceof Error ? err.message : '读取附件失败' });
+    } finally {
+      setAttBusy(false);
+    }
+  };
+
+  const attachmentBlock = (list: AttachmentInfo[]) =>
+    list.length > 0
+      ? list.map((a) => `【附件：${a.name}（约 ${a.chars} 字）】\n${a.text}`).join('\n\n')
+      : '';
+
+  // ------------------------------------------------------------------ 工作区选择（阶段七：任务/对话的工具沙箱根）
+
+  const openWsMenu = async () => {
+    const next = !wsOpen;
+    setWsOpen(next);
+    setWsError('');
+    if (next && !wsData) {
+      setWsLoading(true);
+      try {
+        setWsData(await browseWorkspace(''));
+      } catch (err) {
+        setWsError(err instanceof Error ? err.message : '加载目录失败');
+      } finally {
+        setWsLoading(false);
+      }
+    }
+  };
+
+  const wsNavigate = async (path: string) => {
+    setWsLoading(true);
+    setWsError('');
+    try {
+      setWsData(await browseWorkspace(path));
+    } catch (err) {
+      setWsError(err instanceof Error ? err.message : '无法打开该目录');
+    } finally {
+      setWsLoading(false);
+    }
+  };
+
+  const chooseWorkspace = async (path: string | null) => {
+    if (!conv) return;
+    setWsLoading(true);
+    setWsError('');
+    try {
+      const res = await patchConversation(conv.id, { workspace_dir: path ?? '' });
+      setConv({ ...conv, workspace_dir: res.conversation.workspace_dir ?? '' });
+      setWsOpen(false);
+    } catch (err) {
+      setWsError(err instanceof Error ? err.message : '设置工作区失败');
+    } finally {
+      setWsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!wsOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (wsMenuRef.current && !wsMenuRef.current.contains(e.target as Node)) setWsOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [wsOpen]);
+
   const sendMessage = (raw?: string, opts?: { ready?: boolean }) => {
     const text = (raw ?? input).trim();
-    if (!text || streaming || creatingTask || (!conv && !opts?.ready)) return;
+    const attText = attachmentBlock(attachments);
+    const content = [text, attText].filter(Boolean).join('\n\n');
+    if (!content || streaming || creatingTask || (!conv && !opts?.ready)) return;
     if (mode === 'task') {
-      if (!task) void sendTask(text);
+      if (!raw) setInput('');
+      if (!task) void sendTask(content);
       return;
     }
     if (!raw) setInput('');
+    setAttachments([]);
     const temp: ChatMessage = {
       id: `temp-${Date.now()}`,
       conversation_id: conversationId,
       parent_id: null,
       role: 'user',
-      content: text,
+      content,
       content_type: 'text',
       token_in: 0,
       token_out: 0,
@@ -569,7 +703,7 @@ export default function ChatView({
     setMessages((prev) => [...prev, temp]);
     void runStream(
       `/api/v1/conversations/${conversationId}/messages`,
-      { content: text },
+      { content },
       { restoreInput: raw ? undefined : text },
     );
   };
@@ -658,16 +792,22 @@ export default function ChatView({
   }, [taskId]);
 
   const sendTask = async (raw?: string) => {
-    const goal = (raw ?? input).trim();
+    const attText = attachmentBlock(attachments);
+    const goal = (raw ?? [input.trim(), attText].filter(Boolean).join('\n\n')).trim();
     if (!goal || creatingTask || task) return;
     if (!raw) setInput('');
+    setAttachments([]);
     setCreatingTask(true);
     setActionError(null);
     setErrorCard(null);
     try {
       const res = await apiPost<{ task: TaskInfo; conversation: ConversationSummary }>(
         '/api/v1/tasks',
-        { goal, conversation_id: conversationId },
+        {
+          goal,
+          conversation_id: conversationId,
+          ...(conv?.workspace_dir ? { workspace_dir: conv.workspace_dir } : {}),
+        },
         20000,
       );
       setTask(res.task);
@@ -769,7 +909,7 @@ export default function ChatView({
     return null;
   }, [messages]);
 
-  const canSend = !streaming && !creatingTask && input.trim().length > 0 && Boolean(conv);
+  const canSend = !streaming && !creatingTask && (input.trim().length > 0 || attachments.length > 0) && Boolean(conv);
   const errorNeedsModel = errorCard?.code === 'no_provider' || errorCard?.code === 'missing_api_key' || errorCard?.code === 'provider_disabled' || errorCard?.code === 'credential_unavailable';
   const modelLabel = currentOption ? `${currentOption.providerName ? `${currentOption.providerName} · ` : ''}${currentOption.model}` : '选择模型';
   const isTaskConv = Boolean(task) || conv?.mode === 'task';
@@ -1167,6 +1307,33 @@ export default function ChatView({
             disabled={loading || Boolean(loadError)}
             aria-label="输入消息"
           />
+
+          {/* 附件列表（阶段七：真实文件提取，随消息一起发送） */}
+          {attachments.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {attachments.map((a) => (
+                <span key={a.name} className="chip mono-chip h-7 max-w-[240px] gap-1.5 px-2">
+                  <FileText size={11} style={{ color: 'var(--accent)' }} />
+                  <span className="truncate text-[10.5px]">{a.name}</span>
+                  <span className="mono text-[9px] text-faint">{a.chars} 字</span>
+                  <button
+                    type="button"
+                    className="ml-0.5 rounded p-0.5 hover:opacity-70"
+                    aria-label={`移除附件 ${a.name}`}
+                    onClick={() => setAttachments((prev) => prev.filter((x) => x.name !== a.name))}
+                  >
+                    <X size={11} />
+                  </button>
+                </span>
+              ))}
+              {attBusy && (
+                <span className="chip mono-chip h-7 px-2 text-[10px] text-faint">
+                  <RefreshCw size={11} className="animate-spin" /> 正在提取…
+                </span>
+              )}
+            </div>
+          )}
+
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {/* 模式切换：对话（直接模型回复）/ 任务（总指挥编排 + 讨论室 + 审批门） */}
             <div className="segmented" role="group" aria-label="模式">
@@ -1190,9 +1357,103 @@ export default function ChatView({
               </button>
             </div>
 
-            <button type="button" className="icon-btn h-8 w-8" disabled title="文件与图片附件将在阶段四随文件沙箱开放" aria-label="添加附件（阶段四开放）">
+            <input
+              ref={attachInputRef}
+              type="file"
+              multiple
+              className="hidden"
+              accept=".txt,.md,.markdown,.json,.csv,.log,.yaml,.yml,.xml,.html,.css,.js,.ts,.tsx,.py,.java,.go,.rs,.sql,.pdf,.docx,text/*"
+              onChange={onPickFiles}
+            />
+            <button
+              type="button"
+              className="icon-btn h-8 w-8"
+              disabled={attBusy || attachments.length >= 3}
+              title="添加附件（TXT / Markdown / PDF / DOCX，最多 3 个）"
+              aria-label="添加附件"
+              onClick={() => attachInputRef.current?.click()}
+            >
               <Paperclip size={15} />
             </button>
+
+            {/* 会话级工作区：文件 / 终端工具在该目录内执行（阶段七） */}
+            <div className="relative" ref={wsMenuRef}>
+              <button
+                type="button"
+                className="chip mono-chip h-8 max-w-[220px] gap-1.5 px-2.5 transition-colors hover:border-line-strong"
+                onClick={() => void openWsMenu()}
+                disabled={streaming || creatingTask || !conv}
+                title="选择工作区：任务与文件工具将在该目录内工作"
+                aria-label="选择工作区"
+              >
+                <FolderOpen size={12} className="shrink-0" style={{ color: conv?.workspace_dir ? 'var(--accent)' : undefined }} />
+                <span className="truncate">{conv?.workspace_dir ? conv.workspace_dir.split(/[\\/]/).filter(Boolean).slice(-2).join('/') : '默认工作区'}</span>
+                <ChevronDown size={12} className="shrink-0" />
+              </button>
+              {wsOpen && (
+                <div className="dropdown-panel absolute bottom-full left-0 z-30 mb-2 w-[340px] rounded-2xl p-2">
+                  <div className="mono px-1.5 pb-1.5 text-[9.5px] tracking-[0.16em] text-faint">选择工作区目录</div>
+                  {wsError && <div className="mb-1.5 rounded-lg px-2 py-1.5 text-[11px]" style={{ background: 'var(--danger-soft)', color: 'var(--danger)' }}>{wsError}</div>}
+                  <div className="flex gap-1.5">
+                    <input
+                      className="field h-8 flex-1 text-[11.5px]"
+                      placeholder="输入绝对路径，如 D:/Desktop/文档整理"
+                      value={wsManual}
+                      onChange={(e) => setWsManual(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') void wsNavigate(wsManual.trim());
+                      }}
+                    />
+                    <button type="button" className="ghost-btn h-8 shrink-0 text-[11px]" disabled={wsLoading || !wsManual.trim()} onClick={() => void wsNavigate(wsManual.trim())}>
+                      打开
+                    </button>
+                  </div>
+                  <div className="mt-2 max-h-[220px] overflow-y-auto">
+                    {(wsData?.quick ?? []).map((q) => (
+                      <button key={q.path} type="button" className="dropdown-item text-[11.5px]" disabled={wsLoading} onClick={() => void chooseWorkspace(q.path)}>
+                        <FolderOpen size={12} />
+                        <span className="min-w-0 flex-1 truncate">{q.label}</span>
+                        <span className="mono truncate text-[9px] text-faint">{q.path}</span>
+                      </button>
+                    ))}
+                    {wsData && wsData.parent && (
+                      <button type="button" className="dropdown-item text-[11.5px]" disabled={wsLoading} onClick={() => void wsNavigate(wsData.parent)}>
+                        <ChevronRight size={12} className="rotate-180" />
+                        上一级
+                      </button>
+                    )}
+                    {(wsData?.dirs ?? []).map((d) => (
+                      <button
+                        key={d}
+                        type="button"
+                        className="dropdown-item text-[11.5px]"
+                        disabled={wsLoading}
+                        onClick={() => {
+                          const base = wsData?.path.replace(/[\\/]+$/, '') ?? '';
+                          void wsNavigate(`${base}/${d}`);
+                        }}
+                      >
+                        <FolderOpen size={12} />
+                        <span className="min-w-0 flex-1 truncate">{d}</span>
+                        <ChevronRight size={12} />
+                      </button>
+                    ))}
+                    {wsLoading && <div className="px-2 py-1.5 text-[11px] text-faint">加载中…</div>}
+                  </div>
+                  <div className="mt-1.5 flex gap-1.5 border-t border-line pt-1.5">
+                    <button type="button" className="accent-btn h-8 flex-1 text-[11px]" disabled={wsLoading || !wsData} onClick={() => void chooseWorkspace(wsData?.path ?? null)}>
+                      设为工作区
+                    </button>
+                    <button type="button" className="ghost-btn h-8 text-[11px]" disabled={wsLoading} onClick={() => void chooseWorkspace(null)}>
+                      恢复默认
+                    </button>
+                  </div>
+                  <div className="mt-1 px-1 text-[9.5px] leading-relaxed text-faint">
+                    文件 / 终端工具只允许在选定工作区内操作；系统目录与盘符根会被拒绝。任务会继承此设置。
+                  </div>
+                </div>
+              )}
+            </div>
 
             {/* 模型切换 */}
             <div className="relative" ref={modelMenuRef}>

@@ -2,13 +2,14 @@
  * 知识库与数据（阶段五）：全局知识检索、用户长期偏好（显式保存）、备份 / 导出 / 清除。
  * 用户偏好只能手动保存，不自动吸收聊天内容；清除操作先 dry-run 计数再确认。
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
   Check,
   Database,
   Download,
+  FileUp,
   HardDriveDownload,
   Pin,
   RefreshCw,
@@ -25,10 +26,13 @@ import {
   exportData,
   fetchDataOverview,
   fetchMemories,
+  importData,
   patchMemory,
 } from '../lib/api';
 import type { DataOverview, MemoryInfo } from '../lib/types';
 import { MEMORY_KIND_LABELS } from '../lib/types';
+
+type ImportTableStat = { total: number; insert: number; skip_existing: number; invalid: number };
 
 function fmtBytes(n: number) {
   if (n < 1024) return `${n} B`;
@@ -64,6 +68,12 @@ export default function KnowledgeView({ onBack }: { onBack: () => void }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [dryRun, setDryRun] = useState<Record<string, number> | null>(null);
   const [confirming, setConfirming] = useState(false);
+
+  // 导入恢复（阶段七）：选导出 JSON → dry-run 差异统计 → 确认写入
+  const importFileRef = useRef<HTMLInputElement>(null);
+  const [restoreName, setRestoreName] = useState('');
+  const [restorePayload, setRestorePayload] = useState<Record<string, unknown> | null>(null);
+  const [restoreStats, setRestoreStats] = useState<Record<string, ImportTableStat> | null>(null);
 
   const load = useCallback(async () => {
     setError('');
@@ -132,6 +142,59 @@ export default function KnowledgeView({ onBack }: { onBack: () => void }) {
       setConfirming(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : '统计失败');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** 选中导出 JSON 后先 dry-run：只统计新增 / 已存在跳过 / 非法行，不写库 */
+  async function onPickRestoreFile(file: File) {
+    setError('');
+    setNotice('');
+    setBusy(true);
+    setRestorePayload(null);
+    setRestoreStats(null);
+    setRestoreName('');
+    try {
+      if (file.size > 30 * 1024 * 1024) throw new Error(`文件过大（${fmtBytes(file.size)}），导出 JSON 不超过 30MB`);
+      const text = await file.text();
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        throw new Error('不是合法的 JSON 文件，请选择由本应用导出的数据文件');
+      }
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error('导出文件格式不正确：顶层应为按表分组的对象');
+      }
+      const res = await importData({ payload: parsed as Record<string, unknown>, confirm: false });
+      if (!res.dry_run || Object.keys(res.dry_run).length === 0) {
+        throw new Error('文件里没有可导入的数据表');
+      }
+      setRestoreName(file.name);
+      setRestorePayload(parsed as Record<string, unknown>);
+      setRestoreStats(res.dry_run as Record<string, ImportTableStat>);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '解析导出文件失败');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onConfirmRestore() {
+    if (!restorePayload) return;
+    setBusy(true);
+    setError('');
+    try {
+      const res = await importData({ payload: restorePayload, confirm: true });
+      const total = Object.values(res.imported ?? {}).reduce((a, b) => a + b, 0);
+      setNotice(`已从 ${restoreName} 恢复 ${total} 条记录（已存在的记录自动跳过）`);
+      setRestoreName('');
+      setRestorePayload(null);
+      setRestoreStats(null);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '导入恢复失败');
     } finally {
       setBusy(false);
     }
@@ -208,7 +271,7 @@ export default function KnowledgeView({ onBack }: { onBack: () => void }) {
                 阶段五交付
               </span>
             </div>
-            <div className="mt-1 text-[12px] text-muted">用户偏好显式保存 · 备份 / 导出 / 清除 · 文档检索在「项目管理」内按项目进行</div>
+            <div className="mt-1 text-[12px] text-muted">用户偏好显式保存 · 备份 / 导出 / 导入恢复 / 清除 · 文档检索在「项目管理」内按项目进行</div>
           </div>
           <button type="button" className="ghost-btn" onClick={() => void load()}>
             <RefreshCw size={13} /> 刷新
@@ -341,6 +404,65 @@ export default function KnowledgeView({ onBack }: { onBack: () => void }) {
             <button type="button" className="ghost-btn" disabled={busy} onClick={() => void onExport()}>
               <Download size={13} /> 导出全部数据（JSON）
             </button>
+          </div>
+
+          <div className="mt-4 rounded-2xl border border-line bg-panel px-4 py-3.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="mono text-[9px] tracking-[0.18em] text-faint">从导出 JSON 恢复数据 · 先统计后确认</div>
+              <span className="text-[10px] text-faint">已存在的记录跳过不覆盖；系统凭据与设置不在导出范围内</span>
+            </div>
+            <input
+              ref={importFileRef}
+              type="file"
+              accept=".json,application/json"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = '';
+                if (f) void onPickRestoreFile(f);
+              }}
+            />
+            <div className="mt-2">
+              <button type="button" className="ghost-btn" disabled={busy} onClick={() => importFileRef.current?.click()}>
+                <FileUp size={13} /> 选择导出的 JSON 文件并预览差异
+              </button>
+            </div>
+            {restoreStats && restorePayload && (
+              <div className="mt-3 rounded-xl border border-line px-3.5 py-3">
+                <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-ink">
+                  <span className="font-medium">{restoreName}</span>
+                  <span className="text-[10.5px] text-faint">dry-run 结果 · 尚未写入任何数据</span>
+                </div>
+                <div className="mt-2 flex flex-col gap-1">
+                  {Object.entries(restoreStats).map(([table, st]) => (
+                    <div key={table} className="mono flex flex-wrap items-center gap-2 text-[9.5px] text-muted">
+                      <span className="w-36 shrink-0 truncate text-ink">{table}</span>
+                      <span>共 {st.total}</span>
+                      <span style={{ color: 'var(--ok)' }}>新增 {st.insert}</span>
+                      <span>已存在跳过 {st.skip_existing}</span>
+                      {st.invalid > 0 && <span style={{ color: 'var(--danger)' }}>非法 {st.invalid}</span>}
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button type="button" className="accent-btn" disabled={busy} onClick={() => void onConfirmRestore()}>
+                    {busy ? '写入中…' : '确认写入恢复'}
+                  </button>
+                  <button
+                    type="button"
+                    className="ghost-btn"
+                    disabled={busy}
+                    onClick={() => {
+                      setRestoreName('');
+                      setRestorePayload(null);
+                      setRestoreStats(null);
+                    }}
+                  >
+                    取消
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="mt-4 rounded-2xl border border-line bg-panel px-4 py-3.5">

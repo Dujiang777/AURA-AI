@@ -47,7 +47,7 @@ function fmtBytes(n: number) {
   return `${(n / 1024 / 1024).toFixed(1)} MB`;
 }
 
-/** 本地文件导入：只读纯文本（TXT / Markdown / JSON / CSV 等），单篇 ≤ 40 万字符 */
+/** 本地文件导入：纯文本直接读取；PDF / DOCX 走后端提取（阶段七）。单篇 ≤ 40 万字符 */
 async function readTextFile(file: File): Promise<string> {
   if (file.size > 2_000_000) throw new Error(`文件过大（${fmtBytes(file.size)}），请拆分到 2MB 以内再导入`);
   const text = await file.text();
@@ -56,7 +56,26 @@ async function readTextFile(file: File): Promise<string> {
   return text;
 }
 
-const TEXT_FILE_ACCEPT = '.txt,.md,.markdown,.json,.csv,.log,.yaml,.yml,.xml,.html,.css,.js,.ts,.tsx,.py,.java,.go,.rs,.sql,text/*';
+/** 统一读取导入文件：文本直接取内容；PDF / DOCX 以 Base64 交给后端提取 */
+async function readFilePayload(file: File): Promise<{ title: string; content?: string; filename?: string; content_b64?: string }> {
+  const title = file.name.replace(/\.[^.]+$/, '') || file.name;
+  const dot = file.name.lastIndexOf('.');
+  const ext = dot >= 0 ? file.name.slice(dot).toLowerCase() : '';
+  if (ext === '.pdf' || ext === '.docx') {
+    if (file.size > 8 * 1024 * 1024) throw new Error(`文件过大（${fmtBytes(file.size)}），PDF / DOCX 不超过 8MB`);
+    const b64 = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || '').split(',')[1] || '');
+      reader.onerror = () => reject(new Error('读取文件失败'));
+      reader.readAsDataURL(file);
+    });
+    return { title, filename: file.name, content_b64: b64 };
+  }
+  return { title, content: await readTextFile(file) };
+}
+
+const TEXT_FILE_ACCEPT =
+  '.txt,.md,.markdown,.json,.csv,.log,.yaml,.yml,.xml,.html,.css,.js,.ts,.tsx,.py,.java,.go,.rs,.sql,.pdf,.docx,text/*';
 
 export default function ProjectsView({ onBack }: { onBack: () => void }) {
   const [projects, setProjects] = useState<ProjectInfo[]>([]);
@@ -78,6 +97,8 @@ export default function ProjectsView({ onBack }: { onBack: () => void }) {
   const [importOpen, setImportOpen] = useState(false);
   const [docTitle, setDocTitle] = useState('');
   const [docContent, setDocContent] = useState('');
+  /** 已选的 PDF / DOCX 二进制文件：提交时走后端提取，不填充文本域 */
+  const [docFile, setDocFile] = useState<File | null>(null);
   const [openChunks, setOpenChunks] = useState<string | null>(null);
   const [chunks, setChunks] = useState<ChunkInfo[]>([]);
 
@@ -141,9 +162,8 @@ export default function ProjectsView({ onBack }: { onBack: () => void }) {
       const res = await createProject({ name: newName.trim(), goal: newGoal.trim() });
       let msg = `项目「${res.project.name}」已创建`;
       if (createFile) {
-        const text = await readTextFile(createFile);
-        const title = createFile.name.replace(/\.[^.]+$/, '') || createFile.name;
-        const dRes = await importDocument(res.project.id, { title, content: text });
+        const payload = await readFilePayload(createFile);
+        const dRes = await importDocument(res.project.id, payload);
         msg += `，文档已导入并切为 ${dRes.document.chunk_count ?? 0} 片`;
       }
       setNotice(msg);
@@ -191,14 +211,18 @@ export default function ProjectsView({ onBack }: { onBack: () => void }) {
   }
 
   async function onImportDoc() {
-    if (!active || !docTitle.trim() || !docContent.trim()) return;
+    if (!active || !docTitle.trim() || (!docContent.trim() && !docFile)) return;
     setDocBusy(true);
     setError('');
     try {
-      const res = await importDocument(active.id, { title: docTitle.trim(), content: docContent });
+      const payload = docFile
+        ? await readFilePayload(docFile)
+        : { title: docTitle.trim(), content: docContent };
+      const res = await importDocument(active.id, payload);
       setNotice(`文档已导入并切为 ${res.document.chunk_count ?? 0} 片`);
       setDocTitle('');
       setDocContent('');
+      setDocFile(null);
       setImportOpen(false);
       await loadDetail(active.id);
       await loadProjects();
@@ -437,7 +461,18 @@ export default function ProjectsView({ onBack }: { onBack: () => void }) {
                   <div className="flex items-center gap-2">
                     <BookOpen size={15} style={{ color: 'var(--accent)' }} />
                     <span className="mono text-[9.5px] tracking-[0.2em] text-faint">知识库 · 文档 / 切片 / 检索</span>
-                    <button type="button" className="ghost-btn ml-auto" onClick={() => setImportOpen((v) => !v)}>
+                    <button
+                      type="button"
+                      className="ghost-btn ml-auto"
+                      onClick={() => {
+                        if (importOpen) {
+                          setDocTitle('');
+                          setDocContent('');
+                          setDocFile(null);
+                        }
+                        setImportOpen(!importOpen);
+                      }}
+                    >
                       <FilePlus2 size={13} /> 导入文档
                     </button>
                   </div>
@@ -453,10 +488,21 @@ export default function ProjectsView({ onBack }: { onBack: () => void }) {
                           const f = e.target.files?.[0];
                           e.target.value = '';
                           if (!f) return;
+                          const dot = f.name.lastIndexOf('.');
+                          const ext = dot >= 0 ? f.name.slice(dot).toLowerCase() : '';
+                          const title = f.name.replace(/\.[^.]+$/, '') || f.name;
                           try {
-                            const text = await readTextFile(f);
-                            setDocTitle(f.name.replace(/\.[^.]+$/, '') || f.name);
-                            setDocContent(text);
+                            if (ext === '.pdf' || ext === '.docx') {
+                              if (f.size > 8 * 1024 * 1024) throw new Error(`文件过大（${fmtBytes(f.size)}），PDF / DOCX 不超过 8MB`);
+                              setDocFile(f);
+                              setDocTitle(title);
+                              setDocContent('');
+                            } else {
+                              const text = await readTextFile(f);
+                              setDocFile(null);
+                              setDocTitle(title);
+                              setDocContent(text);
+                            }
                             setError('');
                           } catch (err) {
                             setError(err instanceof Error ? err.message : '读取文件失败');
@@ -468,7 +514,7 @@ export default function ProjectsView({ onBack }: { onBack: () => void }) {
                         className="ghost-btn mb-2 h-8 w-full justify-center text-[11px]"
                         onClick={() => importFileRef.current?.click()}
                       >
-                        <Upload size={12} /> 从本地文件选择（TXT / Markdown / 代码等纯文本）
+                        <Upload size={12} /> 从本地文件选择（TXT / Markdown / 代码 / PDF / DOCX）
                       </button>
                       <input
                         className="mb-2 w-full rounded-xl border border-line bg-transparent px-2.5 py-1.5 text-[12px] text-ink"
@@ -476,17 +522,41 @@ export default function ProjectsView({ onBack }: { onBack: () => void }) {
                         value={docTitle}
                         onChange={(e) => setDocTitle(e.target.value)}
                       />
-                      <textarea
-                        className="mb-2 h-32 w-full resize-y rounded-xl border border-line bg-transparent px-2.5 py-1.5 text-[11.5px] leading-relaxed text-ink"
-                        placeholder="粘贴文本内容，或点上方按钮选择本地文件（单篇 ≤ 40 万字符）"
-                        value={docContent}
-                        onChange={(e) => setDocContent(e.target.value)}
-                      />
+                      {docFile ? (
+                        <div className="mb-2 flex items-center gap-2 rounded-xl border border-line bg-panel px-3 py-2.5 text-[11.5px] text-muted">
+                          <FileText size={13} style={{ color: 'var(--accent)' }} />
+                          <span className="min-w-0 flex-1 truncate">
+                            已选 {docFile.name}（{fmtBytes(docFile.size)}）· 导入时由后端提取正文并切片
+                          </span>
+                          <button
+                            type="button"
+                            className="text-[11px] underline"
+                            onClick={() => {
+                              setDocFile(null);
+                              setDocTitle('');
+                            }}
+                          >
+                            清除
+                          </button>
+                        </div>
+                      ) : (
+                        <textarea
+                          className="mb-2 h-32 w-full resize-y rounded-xl border border-line bg-transparent px-2.5 py-1.5 text-[11.5px] leading-relaxed text-ink"
+                          placeholder="粘贴文本内容，或点上方按钮选择本地文件（纯文本单篇 ≤ 40 万字符；PDF / DOCX ≤ 8MB）"
+                          value={docContent}
+                          onChange={(e) => setDocContent(e.target.value)}
+                        />
+                      )}
                       <div className="flex items-center gap-2">
-                        <button type="button" className="accent-btn" disabled={docBusy || !docTitle.trim() || !docContent.trim()} onClick={() => void onImportDoc()}>
-                          {docBusy ? '导入中…' : '导入并切片'}
+                        <button
+                          type="button"
+                          className="accent-btn"
+                          disabled={docBusy || !docTitle.trim() || (!docContent.trim() && !docFile)}
+                          onClick={() => void onImportDoc()}
+                        >
+                          {docBusy ? (docFile ? '提取并切片中…' : '导入中…') : docFile ? '提取并导入切片' : '导入并切片'}
                         </button>
-                        <span className="text-[10.5px] text-faint">按段落切片（约 700 字 / 片，重叠 120 字），纯本地关键词检索。</span>
+                        <span className="text-[10.5px] text-faint">按段落切片（约 700 字 / 片，重叠 120 字），BM25 本地检索。</span>
                       </div>
                     </div>
                   )}

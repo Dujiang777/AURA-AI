@@ -77,10 +77,10 @@ function PromptEditor({ agent, onSaved }: { agent: AgentInfo; onSaved: (a: Agent
           <pre className="select-none whitespace-pre-wrap break-words rounded-xl border border-line bg-panel px-3 py-2.5 text-[11.5px] leading-relaxed text-muted">
             {agent.system_prompt}
           </pre>
-          <div className="mt-1.5 flex items-center gap-2">
+          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
             <button
               type="button"
-              className="ghost-btn h-7 px-2.5 text-[11px]"
+              className="ghost-btn h-7 shrink-0 whitespace-nowrap px-2.5 text-[11px]"
               onClick={() => {
                 setDraft(agent.system_prompt);
                 setEditing(true);
@@ -88,7 +88,9 @@ function PromptEditor({ agent, onSaved }: { agent: AgentInfo; onSaved: (a: Agent
             >
               <Pencil size={12} /> 编辑提示词
             </button>
-            <span className="text-[10px] text-faint">提示词默认不可选中，防止旁人复制；修改立即对讨论室生效</span>
+            <span className="w-full text-[10px] leading-relaxed text-faint">
+              提示词默认不可选中，防止旁人复制；修改立即对讨论室生效
+            </span>
           </div>
         </div>
       )}
@@ -175,7 +177,7 @@ export default function AgentsView({ onBack }: Props) {
             正在读取智能体配置…
           </div>
         ) : (
-          <div className="mt-6 grid gap-3 md:grid-cols-2">
+          <div className="mt-6 grid gap-4 xl:grid-cols-2">
             {agents.map((a) => {
               const isSeat = SEAT_KEYS.includes(a.key);
               return (

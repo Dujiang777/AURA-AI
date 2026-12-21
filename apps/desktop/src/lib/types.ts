@@ -169,6 +169,7 @@ export interface ConversationSummary {
   model_provider_id: string | null;
   model_name: string;
   pinned: boolean;
+  workspace_dir?: string;
   created_at: number;
   updated_at: number;
   // 以下三项仅列表接口（含摘要）一定返回；创建 / 更新 / SSE 事件里的会话对象可能不带
@@ -867,6 +868,8 @@ export interface TaskTreeNode {
   tools: string[];
   status: string;
   note: string;
+  /** 阶段七：手动跳过标记（skipped / 空）；执行器读取此字段决定是否跳过 */
+  manual_status?: string;
   tool_calls: {
     id: string;
     tool_name: string;
@@ -935,4 +938,75 @@ export interface WorkspaceOverview {
     created_at: number;
   }[];
   note: string;
+}
+
+// ---------------------------------------------------------------------- 阶段七：附件 / 工作区 / 工作流
+
+export interface AttachmentInfo {
+  name: string;
+  text: string;
+  chars: number;
+  mime: string;
+}
+
+export interface WorkspaceBrowse {
+  path: string;
+  parent: string;
+  dirs: string[];
+  quick: { label: string; path: string }[];
+  default_root: string;
+}
+
+export interface ExtractResult {
+  title: string;
+  mime: string;
+  content: string;
+  chars: number;
+  truncated: boolean;
+}
+
+export interface WorkflowStepSpec {
+  key: string;
+  name: string;
+  agent_key: string;
+  prompt: string;
+  depends_on: string[];
+}
+
+export interface WorkflowInfo {
+  id: string;
+  name: string;
+  description: string;
+  steps: WorkflowStepSpec[];
+  builtin: boolean;
+  created_at: number;
+  updated_at: number;
+}
+
+export interface WorkflowRunStepInfo {
+  id: string;
+  step_key: string;
+  ordinal: number;
+  name: string;
+  agent_key: string;
+  status: string;
+  output: string;
+  error: string;
+  prompt?: string;
+  started_at: number | null;
+  finished_at: number | null;
+}
+
+export interface WorkflowRunInfo {
+  id: string;
+  workflow_id: string;
+  goal: string;
+  status: string;
+  error: string;
+  result: { tokens?: { prompt: number; completion: number; calls: number }; outputs?: Record<string, string> };
+  started_at: number | null;
+  finished_at: number | null;
+  created_at: number;
+  updated_at: number;
+  steps?: WorkflowRunStepInfo[];
 }

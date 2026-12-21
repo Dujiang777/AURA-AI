@@ -100,6 +100,13 @@ export const PHASES: PhaseInfo[] = [
   },
   { code: '06', name: '阶段六', title: '测试与打包', desc: 'sidecar、启动向导、CI 与安装包编排已交付；NSIS / MSI 编译需 Rust + MSVC 环境。', status: 'done' },
   {
+    code: '07',
+    name: '阶段七',
+    title: '内容导入与任务闭环',
+    desc: 'PDF / DOCX / Markdown 导入、BM25 检索、任务树编辑、导出数据可恢复、工作流 DAG 与运行可视化。',
+    status: 'done',
+  },
+  {
     code: 'U1',
     name: '升级',
     title: '多模型讨论模式',
@@ -119,16 +126,6 @@ export interface ModuleInfo {
 
 /** 尚未实现的模块：如实描述规划内容，不伪装成可用功能 */
 export const MODULES: Partial<Record<ViewKey, ModuleInfo>> = {
-  workflows: {
-    title: '工作流',
-    phase: '规划中',
-    tagline: '状态图可视化 · 检查点回放',
-    intro:
-      '阶段三已用 LangGraph 状态图编排「分析 → 独立分析 → 交叉质询 → 收敛表态 → 裁决 → 审批」，并用 SQLite 检查点持久化每个节点状态；' +
-      '状态图可视化、检查点回放与自定义工作流编辑仍在规划中。',
-    capabilities: ['讨论室状态图可视化', '检查点回放与恢复', '自定义席位 / 轮次模板', '工作流级预算与超时策略'],
-    icon: Workflow,
-  },
   tools: {
     title: '工具中心',
     phase: '阶段四',
