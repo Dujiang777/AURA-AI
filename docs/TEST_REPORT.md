@@ -281,3 +281,62 @@
 - `tsc --noEmit` 通过。
 - 浏览器自检 `.selftest/ui-feedback.cjs` **15 / 15**（`docs/screenshots/feedback/` 6 张：工作空间 / MCP 诚实文案 / 提示词编辑保存 / 本地文件创建并导入 / 导入对话框 / 进度 7/7）。
 - 主自检 `scripts/selftest.mjs` **77 / 77**（进度断言更新为 7 / 7）。
+
+---
+
+# 阶段七测试报告（v0.7.0 · 内容导入与任务闭环）
+
+## 1. 后端 pytest
+
+**结果：188 passed, 3 skipped**。新增 `tests/test_phase7.py` 13 项 + `tests/test_adapters.py` 2 项（Kimi / Moonshot 温度归一与连通性预算）：
+
+| 用例 | 要点 |
+| --- | --- |
+| `test_extract_pdf_docx_md` | PDF（最小合法 xref 构造）/ DOCX / Markdown 正文提取与 MIME / 标题 |
+| `test_bm25_ranking_prefers_title_and_terms` | BM25 分数排序、标题命中加权、命中片段 |
+| `test_extract_api` | `POST /extract` 提取 DOCX / PDF；非法 Base64 返回 400 |
+| `test_task_tree_edit_crud` | 改目标名、改步骤、加步骤、删步骤与级联依赖清理（含 provider 夹具） |
+| `test_task_tree_edit_guard_when_running` | 运行中任务编辑返回 409；不存在步骤 404 |
+| `test_task_tree_manual_skip_respected` | `status=skipped` 写入 `manual_status`，执行器跳过该步骤 |
+| `test_data_import_dry_run_and_confirm` | 导出 JSON 回灌：未知表 400、dry-run 计数、确认写入、重复导入全部跳过 |
+| `test_workflows_crud_and_validation` | 预置种子、无环校验（自依赖 / 环 / 重复 key 400）、预置不可删、自定义可删 |
+| `test_workflow_run_executes_in_topo_order` | 3 步预置按拓扑顺序执行、输出注入下游、token 统计；`GET /workflows/runs` 回归断言 |
+| `test_workflow_run_cancel` | 取消后终态 cancelled、取消接口 409 幂等 |
+| `test_workflow_run_failure_marks_run_failed` | 模型失败 → 步骤 failed、运行 failed |
+| `test_workspace_browse_and_conversation_binding` | 浏览子目录、系统目录与盘符根 400、会话绑定 / 清除工作区 |
+| `test_task_create_carries_workspace` | `POST /tasks` 携带 `workspace_dir` 写入会话；非法工作区 400 |
+
+顺带修复：`GET /workflows/runs` 被 `/{workflow_id}` 动态段抢先匹配返回 404 —— 路由改为静态前缀先行注册，并补回归断言。
+
+## 2. 浏览器界面自检（`.selftest/ui-phase7.cjs`，27 项断言全过）
+
+7 张截图 `docs/screenshots/phase7/`：
+
+1. 工作流列表（预置三套，阶段七交付徽标）
+2. 新建两步工作流（含依赖）
+3. 真实运行完成：运行记录、两步「完成」、步骤输出展开
+4. 任务树编辑：目标重命名、步骤编辑、新增步骤、手动跳过后截图（随后删除新增步骤并还原目标名）
+5. 数据恢复 dry-run：真实导出 870 条 → 逐表「已存在跳过」→ 确认写入
+6. DOCX 选择：提示「导入时由后端提取正文并切片」
+7. DOCX 导入完成：文档进入列表
+
+补充：自检脚本临时将默认模型切到上游可用的 `deepseek-flash`（原配置 `deepseek-v4.1flash` 被 DeepSeek 拒绝：可用 `deepseek-flash` / `deepseek-v4-pro`），结束后还原；被拒报错在界面如实展示。
+
+## 3. 主自检回归（`scripts/selftest.mjs`，真实 DeepSeek）
+
+**77 / 77 通过**；阶段进度断言更新为 **8 / 8 已完成**（新增阶段七条目）。
+
+## 4. 未验证项（如实说明）
+
+1. **扫描件 / 加密 PDF**：仅文本层提取；无 OCR、加密 PDF 会报提取失败。
+2. **向量检索**：仍无嵌入模型，BM25 为词面检索。
+3. **工作流内工具调用**：按设计不直接执行工具（只调模型），工具类步骤仍走任务执行器。
+4. **运行记录实时推送**：为 1.2s 轮询，不是 SSE。
+
+
+## 5. 补充：Kimi / Moonshot 接入（同日）
+
+- 新增 `test_moonshot_temperature_forced_to_one`：Moonshot Base URL 下 `temperature=0.0 / 0.35` 均被归一为 `1.0` 再发送。
+- 新增 `test_non_moonshot_keeps_requested_temperature`：其他服务商保持调用方传入的温度不变。
+- `test_test_connection_ok` 断言连通性测试请求 `max_tokens == 256`（推理模型需为 `reasoning_content` 留预算）。
+- 实测：Kimi 供应商 6 个远端模型逐个测试——`kimi-k2-0905-preview` 404（下架），`kimi-k2.6 / k2.7-code / k2.7-code-highspeed / k3 / k3.1-pro` 全部 `ok`；默认模型 `kimi-k3.1-pro` 复测 3/3 通过。数据目录明文扫描未发现 API Key。

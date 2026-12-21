@@ -466,3 +466,68 @@
 3. **「提示词应后台可改、其他人不能选中」**——`PATCH /api/v1/agents/{id}`（10–8000 字符校验，`reset` 恢复预置）；界面默认 `select-none` 防旁人复制，点「编辑提示词」才进入可改态；保存后立即对讨论室编排生效（`nodes.py` 读库内 `system_prompt`）。
 
 验证：pytest **173 passed**（+2）；ui-feedback.cjs **15 / 15**（6 张截图 `docs/screenshots/feedback/`）；主自检 **77 / 77**。
+
+## 阶段七完成报告（v0.7.0 · 内容导入与任务闭环）
+
+本轮把 v0.6.1 标注的遗留短板做实，并接续用户反馈补齐输入区能力。
+
+### 已交付
+
+**文档导入与检索**
+- `app/projects/extract.py`：PDF（pypdf）、DOCX（python-docx）、Markdown / 文本提取正文；文件名清洗、MIME 映射、截断标记；PDF / DOCX 导入上限 8MB，正文 40 万字符。
+- `POST /api/v1/projects/{id}/documents` 扩展二进制路径（`filename` + `content_b64`）；文本与二进制二选一（Pydantic `model_validator` 校验）。
+- `POST /api/v1/extract`：对话输入区附件提取（TXT/MD 直读，PDF/DOCX 走后端提取），不落库。
+- BM25 检索替换 TF 评分：jieba 分词 + 标题命中加分（`_TITLE_BONUS`）+ BM25（k1=1.5 / b=0.75），返回分数与片段；中文检索召回显著提升。
+
+**任务树可编辑**
+- 接口：`PATCH /tasks/{id}`（改目标名）、`POST /tasks/{id}/steps`、`PATCH /tasks/{id}/steps/{step_id}`（标题 / 详情 / 风险 / 依赖 / 工具 / `status: pending|skipped`）、`DELETE /tasks/{id}/steps/{step_id}`（级联清理其他步骤对它的依赖）。
+- 守卫：仅 `awaiting_approval / completed / failed / cancelled / rejected` 可编辑，其余 409；写入 `task.plan` 并留事件（`task.renamed` / `task.step_*`）。
+- 执行器：读取 `manual_status = skipped` 的步骤直接跳过（断点续跑也生效）。
+- `HistoryView`：目标重命名、步骤编辑表单、新增 / 删除、手动跳过 / 恢复、跳过徽标。
+
+**导出数据导入恢复**
+- `POST /api/v1/data/import`：`payload`（对象）或 `filename`（exports 目录内文件名）二选一；`confirm=false` 返回逐表 dry-run（total / insert / skip_existing / invalid），`confirm=true` 按父表在前顺序写入；已存在 id 跳过不覆盖、未知表拒绝、单项上限 20 万行。
+- `KnowledgeView`：选导出 JSON → dry-run 统计 → 确认写入；显示每表新增 / 跳过 / 非法数量。
+
+**工作流模块（从规划中转正）**
+- 迁移 `0003_workflows`：`workflows` / `workflow_runs` / `workflow_run_steps`。
+- `app/workflows/service.py`：预置三套工作流（研究→初稿→评审、问题分析→方案→风险审查、另有种子）；DAG 校验（key 唯一、依赖存在、无环、≤ 12 步）；Kahn 拓扑执行；提示词模板仅替换 `{goal}` / `{output.<key>}` / `{outputs}`；步骤只调用模型、不执行工具。
+- 原子状态迁移：`queued → running` 用条件 UPDATE，取消 `queued/running → cancelling` 同样原子化，避免丢更新竞态；取消在步骤边界生效，未执行步骤标 `skipped`。
+- API：定义 CRUD、发起运行、运行列表 / 详情 / 取消；预置不可删（可复制为自定义）；有进行中运行时不可删工作流。
+- `WorkflowsView`：工作流列表、步骤 DAG 概览、新建 / 编辑表单（key / 名称 / 席位 / 依赖 / 提示词）、复制预置、发起运行、运行记录轮询（1.2s）、步骤状态与输出 / 错误展开、取消。
+- 路由顺序修复：`/runs` 等静态前缀必须在 `/{workflow_id}` 之前注册，并补回归断言。
+
+**用户反馈：附件与工作区**
+- `Conversation.workspace_dir`（迁移 `0004`）+ `PATCH /api/v1/conversations/{id}` 支持 `workspace_dir`（空串清除）；`POST /api/v1/tasks` 接受 `workspace_dir` 并写入会话。
+- `validate_workspace_choice`：必须绝对路径、非盘符根、非系统目录（Windows / Program Files / ProgramData 等）、存在且是目录、非符号链接 / junction。
+- `GET /api/v1/workspace/browse`：目录浏览 + 常用位置（主目录 / 桌面 / 文档 / 下载 / 全局工作区）；只读。
+- 执行器 `_workspace_for(conversation_id)`：会话绑定工作区时，文件 / 终端工具以该目录为沙箱根，否则退回全局工作区。
+- `ChatView`：回形针真实选文件（≤ 3 个、8MB；PDF/DOCX 走后端提取）、附件随消息 / 任务发送；工作区选择器（常用位置、逐级浏览、手动输入、设为工作区 / 恢复默认）。
+- `ProjectsView`：导入对话框与新建项目均支持 PDF / DOCX 二进制走 `content_b64`，标题自动回填。
+
+### 测试结果
+
+| 项 | 结果 |
+| --- | --- |
+| 后端 `pytest` | **188 passed, 3 skipped**（新增 `test_phase7.py` 13 项：PDF/DOCX/MD 提取、BM25 排序、附件提取接口、任务树 CRUD 与运行态 409、数据导入 dry-run / 确认、工作流 CRUD / 拓扑执行 / 取消 / 竞态、工作区浏览与会话绑定；另 +2 项 Kimi / Moonshot 适配测试） |
+| 前端 `tsc --noEmit` | 通过（strict） |
+| 浏览器自检 `.selftest/ui-phase7.cjs` | **27 项断言全过**（7 张截图 `docs/screenshots/phase7/`：工作流列表 / 新建 / 真实两步运行 / 任务树编辑 / 数据恢复 dry-run / DOCX 选择 / DOCX 导入） |
+| 主自检 `scripts/selftest.mjs` | **77 / 77 通过**（阶段进度断言更新为 8 / 8） |
+| 真实模型运行 | 自检临时把默认模型切到上游可用名（`deepseek-flash`）执行两步工作流，结束后还原原配置 |
+
+### 未解决 / 限制
+
+1. **工作流步骤只调用模型**：不直接执行工具；需要文件 / 终端操作仍走任务方案执行器（Tool Gateway），避免第二条越权链路。
+2. **检索仍无向量嵌入**：BM25 依赖 jieba 词典，专业术语 / 同义表达召回有限；`embedding_ref` 仍留空可插拔。
+3. **PDF 仅文本层**：扫描件 / 加密 PDF 无 OCR，加密文件会报提取失败。
+4. **工作流运行记录轮询而非 SSE**：1.2s 轮询；运行结果不自动回写到对话或任务，仅供查看。
+5. **本地模型配置滞后**：自检发现原有 `deepseek-v4.1flash` 模型名已被上游拒绝，需在「模型中心」改为 `deepseek-flash` / `deepseek-v4-pro`（应用已如实展示上游报错）。
+
+
+### 补充（同日）· Kimi / Moonshot 供应商接入修复
+
+- 新增供应商「Kimi (Moonshot)」（`vendor=moonshot`，`base_url=https://api.moonshot.cn/v1`），Key 写入系统凭据库，明文扫描数据目录无泄漏；远端模型目录拉到 6 个模型（`kimi-k2-0905-preview` 已 404，其余 `kimi-k2.6 / k2.7-code / k2.7-code-highspeed / k3 / k3.1-pro` 可用），默认模型设为 **`kimi-k3.1-pro`**。
+- `app/models/adapters.py` 两处兼容修复：
+  1. **Moonshot 端点 temperature 归一为 1**：Kimi K2.6+ / K3 系列只接受 `temperature=1`，其他值上游返回 400 `invalid temperature`。按 Base URL 识别 Moonshot 端点（不猜第三方兼容服务），保留 `_normalize_temperature` 可测。
+  2. **连通性测试 `max_tokens` 16 → 256**：Kimi K2.6+ / K3 为推理模型，会先流式输出 `reasoning_content` 再给 `content`；16 token 预算被推理吃光，误报「空回复」。流式解析器继续只把 `content` 增量作为可见回复，思考内容不进对话、不落库。
+- 验证：`pytest` **188 passed, 3 skipped**；对 6 个远端模型逐个真实调用测试（5 个可用），默认模型 `kimi-k3.1-pro` 连续 3 次连通性测试均 `ok`（1.3–1.8s，回复 `ok`）。

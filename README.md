@@ -4,9 +4,18 @@
 
 用户提出目标后，AURA 判断复杂度：简单问题直接回答；复杂任务由总指挥（Supervisor）分析并组队，多个预置智能体在「AI 讨论室」中结构化讨论、互相质询、融合共识，产出带步骤、成本预估、风险与权限边界的方案，经人工审批后通过统一工具网关在本机执行，实时汇报进度并验收交付。所有数据保存在本机；模型 API Key 存入系统凭据库。
 
-> **当前进度：v0.6.1「测试与打包」已交付**。在阶段一～五之上，阶段六落地了 **PyInstaller sidecar 真实打包**（34 MB 单文件，`/healthz` 验证通过）、**WebView2 检测 + 首次启动向导**、**工作空间视图**（目录树 / 写入前备份 / 文件工具审计）、**席位提示词后台可改**（默认不可选中）、**本地文件导入**、**CI 工作流**与 **`build-installer.ps1` 安装包编排**。NSIS / MSI 实际编译需 Rust + MSVC 环境；MCP / 工作流可视化 / 浏览器工具仍如实标注「规划中」。详见 [docs/ROADMAP.md](docs/ROADMAP.md)、[docs/UPGRADE-AUDIT.md](docs/UPGRADE-AUDIT.md)。
+> **当前进度：v0.7.0「内容导入与任务闭环」已交付**。在阶段一～六之上，阶段七落地了 **PDF / DOCX / Markdown 导入提取**、**BM25 检索**（jieba 分词 + 标题加权）、**任务树可编辑**（增删改步骤 / 手动跳过）、**导出数据可导入恢复**（dry-run 先行）、**工作流模块**（DAG 校验 / 拓扑执行 / 运行可视化 / 取消），并补齐对话输入区的**真实附件**与**工作区选择器**（选中目录后文件工具即在其中执行）。NSIS / MSI 实际编译仍需 Rust + MSVC 环境；MCP / 浏览器工具 / 向量检索仍如实标注未实现。详见 [docs/ROADMAP.md](docs/ROADMAP.md)、[docs/UPGRADE-AUDIT.md](docs/UPGRADE-AUDIT.md)。
 
-## 已经能跑什么（阶段一 ～ 阶段六 + v0.4.0 升级）
+## 已经能跑什么（阶段一 ～ 阶段七 + v0.4.0 升级）
+
+**阶段七 · 内容导入与任务闭环（v0.7.0 新增）**
+
+- **PDF / DOCX / Markdown 导入**：`app/projects/extract.py` 提取正文（pypdf / python-docx，8MB 上限、40 万字符上限），与管理页文本导入共用切片管道；输入区附件也走同一提取接口。
+- **BM25 检索**：jieba 分词 + BM25 评分 + 标题加权，替换原纯 TF 关键词评分；返回命中片段与分数。
+- **任务树编辑**：`PATCH /tasks/{id}` 改目标名；`/steps` 增 / 删 / 改（标题、详情、风险、依赖、工具）与手动跳过；运行中 / 暂停 / 审批中一律 409；执行器尊重 `manual_status=skipped`。
+- **数据导入恢复**：`POST /data/import` 支持导出 JSON 回灌——`confirm=false` 只返回逐表 dry-run 差异（新增 / 已存在跳过 / 非法），`confirm=true` 才写入；已存在 id 跳过不覆盖。
+- **工作流（侧栏「工作流」转正）**：`workflows` / `workflow_runs` / `workflow_run_steps` 三表 + 迁移 `0003`；DAG 校验（key 唯一、依赖存在、无环）→ 拓扑执行 → 步骤输出与 token 统计；支持新建 / 复制预置 / 编辑 / 删除、发起运行、取消（原子状态迁移防竞态）与运行记录轮询。
+- **附件与工作区（反馈修复）**：输入区回形针真实可选文件（TXT/MD/PDF/DOCX 提取后随消息或任务发送）；会话 / 任务可选择工作区目录（常用位置、目录浏览、手动路径），系统目录与盘符根拒绝，执行器按会话工作区运行文件与终端工具（迁移 `0004 conversations.workspace_dir`）。
 
 **阶段六 · 测试与打包（v0.6.0 新增）**
 
@@ -153,7 +162,7 @@ cd apps/desktop && npm run dev
 ```bash
 # 后端单元 / 接口 / 安全测试（使用独立临时数据目录与内存凭据库，不触网、不触碰真实 Key）
 cd backend && ./.venv/Scripts/python.exe -m pytest -q
-# 最近一次：173 passed, 3 skipped（v0.6.1，含工具网关 / 审批 / 执行器 / 项目 / 知识库 / 记忆 / 数据管理 / 环境检测 / 提示词编辑 / 工作空间测试）
+# 最近一次：188 passed, 3 skipped（v0.7.0，含 PDF/DOCX 提取 / BM25 检索 / 任务树编辑 / 数据恢复 / 工作流 / 附件与工作区 / Kimi 适配测试）
 
 # 前端类型检查 + 生产构建
 cd apps/desktop && npm run build
@@ -161,7 +170,7 @@ cd apps/desktop && npm run build
 # 桌面端真实浏览器端到端自检（真实模型 + 真实系统凭据库，不 mock）
 # 前置：① Vite 已运行在 1420；② 8765 端口空闲（脚本自行启停后端）；③ 环境变量 DEEPSEEK_API_KEY 可用
 node scripts/selftest.mjs
-# 最近一次：77 / 77 通过（v0.6.0 重跑；另有 ui-phase5 12 张 + ui-phase6 6 张阶段截图）
+# 最近一次：77 / 77 通过（v0.7.0 重跑；阶段进度断言 8 / 8；另有 ui-phase5 / ui-phase6 / ui-phase7 阶段截图，其中 ui-phase7 27 项断言 7 张截图）
 # v0.4.0 另有讨论模式真实冒烟（.selftest/smoke-debate.mjs，两次真实模型讨论 + 导出）与 Playwright 界面截图
 # （.selftest/ui-debate.cjs / ui-debate-result.cjs，16 张截图归档在 docs/screenshots/upgrade/）
 ```

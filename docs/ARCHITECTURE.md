@@ -479,3 +479,44 @@ AURA-AI/
 ### 9.4 CI 与安装包编排
 
 - `.github/workflows/ci.yml`：pytest / tsc+build / sidecar 冒烟 三作业；安装包编译留给 `scripts/build-installer.ps1`（工具链预检 → sidecar → 前端 → `tauri build` → NSIS/MSI 产物校验）。
+
+## 11. 阶段七实现：内容导入、任务树编辑、数据恢复与工作流
+
+### 11.1 文档提取（`app/projects/extract.py`）
+
+- `extract_text(filename, data)`：按扩展名分派——`.pdf` → pypdf 抽取每页文本；`.docx` → python-docx 段落拼接；`.md` / `.txt` 等按 UTF-8（带回退解码）读文本；空白结果报 400。
+- 统一返回 `{title, mime, content, chars, truncated}`；二进制导入上限 8MB（Base64 约 12MB 字段），正文截断 40 万字符。
+- 输入区附件走 `POST /api/v1/extract`（不落库），项目管理导入走 `POST /projects/{id}/documents`（`filename + content_b64`）。
+
+### 11.2 BM25 检索（`app/projects/service.py`）
+
+- 分词：jieba `cut_for_search`（英文单词保留）；去停用与单字噪声。
+- 评分：`score = Σ idf(t) · tf·(k1+1) / (tf + k1·(1-b+b·dl/avgdl))`，k1=1.5、b=0.75；标题命中额外 `_TITLE_BONUS`。
+- 语料为当前检索范围内（项目 / 全局）切片；上限 400 片内存计算，返回 top-N 与命中片段。
+
+### 11.3 任务树编辑（`routes/tasks.py`）
+
+- 可编辑状态集合 `EDITABLE_STATUSES = {awaiting_approval, completed, failed, cancelled, rejected}`；运行类状态一律 409。
+- 编辑写入 `task.plan["steps"]`（保留原有字段，新增 `manual_status`）；增 / 改时校验依赖存在且不指向自身；删除时级联移除其他步骤的依赖。
+- 执行器在步骤循环前检查 `manual_status == "skipped"`（`executor.py`），命中则记 skipped 继续。
+
+### 11.4 数据导入恢复（`routes/data.py`）
+
+- `_plan_import`：逐个 `_EXPORT_TABLES` 校验行对象与 `id` 字段，按已有 id 集合分三类（insert / skip_existing / invalid），未知表名 400；单次 20 万行上限。
+- `confirm=false` 只回统计；`confirm=true` 按父表在前顺序 `session.add` 写库（已存在 id 跳过）。
+- 导出与导入使用同一 `_EXPORT_TABLES` 表清单（17 张业务表），不包含凭据与设置。
+
+### 11.5 工作流（`app/workflows/`）
+
+- 数据模型（迁移 `0003`）：`workflows(id, name, description, steps JSON, builtin)`、`workflow_runs(id, workflow_id, goal, status, error, result JSON)`、`workflow_run_steps(run_id, step_key, ordinal, status, output, error, prompt)`。
+- 校验 `validate_steps`：1–12 步、key 唯一、依赖存在且非自依赖、Kahn 拓扑排序无环；失败抛中文 `ValueError` → 400。
+- 执行 `_execute_run`（asyncio 后台任务）：`queued → running` 用条件 UPDATE 原子迁移；按拓扑序逐步渲染提示词（仅字符串占位符替换）、调 `complete()`（`resolve_target` 取默认服务商 / 模型）；每步写 output / token 统计；单步超时 150s、输出上限 2 万字符；取消在步骤边界检查 `cancelling`。
+- 路由顺序：`/runs`、`/runs/{run_id}`、`/runs/{run_id}/cancel` 必须在 `/{workflow_id}` 之前注册（FastAPI 按注册顺序匹配），否则 `GET /workflows/runs` 被动态段吞掉。
+- 安全边界：工作流步骤不触达 Tool Gateway，只与模型服务通信；提示词模板不做 eval / 拼接命令。
+
+### 11.6 会话级工作区（反馈修复）
+
+- 迁移 `0004`：`conversations.workspace_dir TEXT NULL`。
+- `security/paths.py::validate_workspace_choice`：绝对路径、非盘符根、非系统目录前缀（Windows / Program Files / ProgramData 等，统一 `/` 归一比较）、存在且为目录、非 reparse point（符号链接 / junction）。
+- `GET /workspace/browse?path=`：只读列目录（跳过符号链接，≤120 项）+ 常用位置 + 默认根目录。
+- `orchestration/executor.py::_workspace_for(conversation_id)`：任务或会话绑定了工作区时，`ToolContext.workspace_root` 使用该目录；否则回退 `settings.workspace_root`。
