@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from .routes import agents, conversations, data, debates, memories, providers, projects, system, tasks, tools, workspace
+from .routes import agents, conversations, data, debates, extract, memories, providers, projects, system, tasks, tools, workflows, workspace
 
 api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(system.router)
@@ -16,3 +16,5 @@ api_router.include_router(projects.router)
 api_router.include_router(memories.router)
 api_router.include_router(data.router)
 api_router.include_router(workspace.router)
+api_router.include_router(workflows.router)
+api_router.include_router(extract.router)

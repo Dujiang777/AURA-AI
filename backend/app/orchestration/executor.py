@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy import select
@@ -19,7 +20,7 @@ from ..models.base import ChatTurn, ModelError
 from ..models.registry import resolve_target
 from ..security.risk import RiskLevel
 from ..storage.db import get_sessionmaker
-from ..storage.models import Agent, Task, now_ms
+from ..storage.models import Agent, Conversation, Task, now_ms
 from ..tools.base import ToolContext
 from ..tools.gateway import GatewayError, execute as gateway_execute, execute_after_approval
 from ..tools.registry import PERMISSION_TOOLS
@@ -260,9 +261,16 @@ async def run_plan_execution(
             if st.get("status") in {"completed", "skipped", "failed"}:
                 continue
 
+            # 任务树手动标记跳过（阶段七）：不执行任何工具调用
+            if str(step.get("manual_status") or "") == "skipped":
+                st["status"] = "skipped"
+                st["note"] = "用户在任务树中手动标记跳过"
+                await emit_event(task_id, "step.skipped", {"step_id": sid, "title": step.get("title"), "reason": st["note"]})
+                continue
+
             # 断点恢复：若该步骤正在等审批，先执行已批准的挂起调用
             if st.get("status") == "awaiting_approval" and pending_call_id:
-                ctx = ToolContext(workspace_root=_workspace(), task_id=task_id, step_id=sid, control=control)
+                ctx = ToolContext(workspace_root=await _workspace_for(task_id), task_id=task_id, step_id=sid, control=control)
                 try:
                     result = await execute_after_approval(pending_call_id, ctx)
                 except GatewayError as exc:
@@ -318,7 +326,7 @@ async def run_plan_execution(
                     if tool_name not in allowed:
                         history.append({"tool": tool_name, "ok": False, "error": "不在允许列表，已拒绝"})
                         continue
-                    ctx = ToolContext(workspace_root=_workspace(), task_id=task_id, step_id=sid, control=control)
+                    ctx = ToolContext(workspace_root=await _workspace_for(task_id), task_id=task_id, step_id=sid, control=control)
                     try:
                         result = await gateway_execute(tool_name, call.get("args") or {}, ctx, requested_by="executor")
                     except GatewayError as exc:
@@ -462,6 +470,22 @@ def _workspace():
     root = settings.workspace_root
     root.mkdir(parents=True, exist_ok=True)
     return root
+
+
+async def _workspace_for(task_id: str):
+    """工具沙箱根：优先取会话级工作区（阶段七），未设置则用全局默认工作区。"""
+    try:
+        async with get_sessionmaker()() as session:
+            task = await session.get(Task, task_id)
+            if task is not None and task.conversation_id:
+                conv = await session.get(Conversation, task.conversation_id)
+                if conv is not None and (conv.workspace_dir or "").strip():
+                    p = Path(conv.workspace_dir.strip())
+                    if p.is_dir():
+                        return p
+    except Exception:  # noqa: BLE001 - 解析失败回退默认工作区，不阻断执行
+        logger.warning("resolve conversation workspace failed, fallback to default", exc_info=True)
+    return _workspace()
 
 
 # --------------------------------------------------------------------------- 启动 / 恢复

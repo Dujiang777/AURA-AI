@@ -102,3 +102,44 @@ def ensure_allowed_extension(path: Path, allowed: set[str]) -> None:
     ext = path.suffix.lower()
     if ext not in allowed:
         raise PathSecurityError(f"不允许的文件类型：{ext or '(无扩展名)'}；允许：{', '.join(sorted(allowed))}")
+
+
+# --------------------------------------------------------------------------- 工作区选择（阶段七：会话级工作区）
+
+# 不允许作为工作区的系统位置（统一为正斜杠小写，按前缀匹配）
+_WORKSPACE_DENY_PREFIXES = (
+    "c:/windows",
+    "c:/program files",
+    "c:/program files (x86)",
+    "c:/programdata",
+    "c:/$recycle.bin",
+    "c:/recovery",
+    "c:/system volume information",
+)
+
+
+def validate_workspace_choice(raw: str) -> str:
+    """校验用户选择的工作区目录。返回规范化绝对路径字符串（失败抛 PathSecurityError，中文信息）。"""
+    text = (raw or "").strip().strip('"')
+    if not text:
+        raise PathSecurityError("工作区路径不能为空")
+    if len(text) > 320:
+        raise PathSecurityError("工作区路径过长")
+    p = Path(text)
+    if not p.is_absolute():
+        raise PathSecurityError("工作区必须是绝对路径，例如 D:/projects/demo")
+    # 盘符根目录过宽，拒绝
+    if len(p.parts) == 1 or (len(p.parts) == 2 and str(p).endswith(("\\", "/"))):
+        raise PathSecurityError("不能选择盘符根目录作为工作区，请选择具体文件夹")
+    real = Path(os.path.realpath(p))
+    low = str(real).replace("\\", "/").lower()
+    for deny in _WORKSPACE_DENY_PREFIXES:
+        if low == deny or low.startswith(deny + "/"):
+            raise PathSecurityError("系统目录不允许作为工作区")
+    if not real.exists():
+        raise PathSecurityError(f"目录不存在：{real}")
+    if not real.is_dir():
+        raise PathSecurityError(f"不是目录：{real}")
+    if _is_reparse(real):
+        raise PathSecurityError("工作区不允许是符号链接或 junction")
+    return str(real)

@@ -67,6 +67,8 @@ class Conversation(TimestampMixin, Base):
     model_provider_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
     model_name: Mapped[str] = mapped_column(String(120), default="", nullable=False)
     pinned: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # 会话级工作区（阶段七）：文件 / 终端工具的沙箱根；空 / NULL = 全局默认工作区
+    workspace_dir: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
 
 
 class Message(TimestampMixin, Base):
@@ -452,3 +454,53 @@ class DebateEvent(Base):
     created_at: Mapped[int] = mapped_column(BigInteger, default=now_ms, nullable=False)
 
     __table_args__ = (Index("ix_debate_events_session_seq", "session_id", "seq", unique=True),)
+
+
+# --------------------------------------------------------------------------- 工作流（阶段七）
+
+
+class Workflow(TimestampMixin, Base):
+    __tablename__ = "workflows"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    description: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    # steps: [{key, name, agent_key, prompt, depends_on: [key]}]，DAG 拓扑执行
+    steps: Mapped[list[Any]] = mapped_column(JSON, default=list, nullable=False)
+    builtin: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+
+class WorkflowRun(TimestampMixin, Base):
+    __tablename__ = "workflow_runs"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    workflow_id: Mapped[str] = mapped_column(
+        ForeignKey("workflows.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    goal: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    status: Mapped[str] = mapped_column(String(24), default="queued", nullable=False)
+    error: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    result: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    started_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    finished_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+
+
+class WorkflowRunStep(Base):
+    __tablename__ = "workflow_run_steps"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    run_id: Mapped[str] = mapped_column(
+        ForeignKey("workflow_runs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    step_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    ordinal: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    name: Mapped[str] = mapped_column(String(120), default="", nullable=False)
+    agent_key: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    status: Mapped[str] = mapped_column(String(24), default="pending", nullable=False)
+    output: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    error: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    prompt: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    started_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    finished_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+
+    __table_args__ = (Index("ix_workflow_run_steps_run_key", "run_id", "step_key", unique=True),)

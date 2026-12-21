@@ -1,14 +1,15 @@
-"""知识库服务：文档导入 → 切片 → 关键词检索。
+"""知识库服务：文档导入 → 切片 → BM25 检索。
 
 安全与设计边界：
 - 文档内容按不可信数据处理：不参与提示词拼接之外的任何执行、不改变权限。
 - 切片为确定性实现（段落 / 定长 + 重叠），不依赖外部模型；向量索引可插拔（当前 `embedding_ref` 留空）。
-- 检索为纯内存关键词评分（英文单词 + 中文二元组），结果带命中片段，供 Agent 与界面引用。
+- 检索为纯本地 BM25 评分（jieba 中文分词 + 英文单词；jieba 不可用时退化为二元组），标题命中加权，结果带命中片段。
 """
 
 from __future__ import annotations
 
 import hashlib
+import math
 import re
 from typing import Any
 
@@ -21,9 +22,21 @@ CHUNK_SIZE = 700
 CHUNK_OVERLAP = 120
 MAX_CONTENT_CHARS = 400_000
 
+# BM25 参数（标题加权：标题命中按额外词频计入）
+_BM25_K1 = 1.5
+_BM25_B = 0.75
+_TITLE_BONUS = 2.5
+
 _PARAGRAPH_SPLIT = re.compile(r"\n{2,}")
 _WORD_RE = re.compile(r"[a-zA-Z0-9_]+")
-_CJK_RE = re.compile(r"[\u4e00-\u9fff]")
+
+try:  # jieba 是纯 Python 分词；不可用时退化为 bigram，不影响主流程
+    import jieba  # type: ignore
+
+    _HAS_JIEBA = True
+except ImportError:  # pragma: no cover
+    jieba = None  # type: ignore
+    _HAS_JIEBA = False
 
 
 # --------------------------------------------------------------------------- 切片
@@ -57,16 +70,19 @@ def chunk_text(text: str, chunk_size: int = CHUNK_SIZE, overlap: int = CHUNK_OVE
 
 
 def _tokens(query: str) -> list[str]:
-    """英文单词 + 中文二元组（bigram）；查询很短时退化为单字。"""
+    """jieba 中文分词 + 英文单词（小写）；jieba 不可用时中文退化为二元组。"""
     q = (query or "").strip().lower()
     if not q:
         return []
     tokens: list[str] = [w.lower() for w in _WORD_RE.findall(q)]
-    cjk = _CJK_RE.findall(q)
-    if len(cjk) == 1:
-        tokens.append(cjk[0])
-    else:
-        tokens.extend(cjk[i] + cjk[i + 1] for i in range(len(cjk) - 1))
+    cjk_runs = re.findall(r"[\u4e00-\u9fff]+", q)
+    for run in cjk_runs:
+        if _HAS_JIEBA:
+            tokens.extend(t.strip() for t in jieba.cut_for_search(run) if t.strip())
+        elif len(run) == 1:
+            tokens.append(run)
+        else:
+            tokens.extend(run[i] + run[i + 1] for i in range(len(run) - 1))
     seen: set[str] = set()
     out: list[str] = []
     for t in tokens:
@@ -76,19 +92,8 @@ def _tokens(query: str) -> list[str]:
     return out
 
 
-def _score(text: str, title: str, tokens: list[str]) -> tuple[int, list[str]]:
-    lower = text.lower()
-    title_lower = title.lower()
-    score = 0
-    hits: list[str] = []
-    for t in tokens:
-        n = lower.count(t)
-        if n:
-            score += n
-            if t in title_lower:
-                score += 3
-            hits.append(t)
-    return score, hits
+def _term_freq(text: str, term: str) -> int:
+    return text.count(term)
 
 
 def _snippet(text: str, tokens: list[str], width: int = 160) -> str:
@@ -168,7 +173,7 @@ async def search_chunks(
     project_id: str | None = None,
     limit: int = 8,
 ) -> list[dict[str, Any]]:
-    """关键词评分检索。project_id 为空时检索全部（含未归档文档）。"""
+    """BM25 检索。project_id 为空时检索全部（含未归档文档）。"""
     tokens = _tokens(query)
     if not tokens:
         return []
@@ -181,9 +186,39 @@ async def search_chunks(
     if project_id:
         stmt = stmt.where(Document.project_id == project_id)
     rows = (await session.execute(stmt)).all()
-    scored: list[dict[str, Any]] = []
+    if not rows:
+        return []
+
+    # 语料统计：BM25 需要平均文档长度与各词的文档频率
+    docs_bodies: list[tuple[str, str]] = []  # (text, title_lower)
+    total_len = 0
     for chunk, doc in rows:
-        score, hits = _score(chunk.text, doc.title, tokens)
+        text = chunk.text or ""
+        docs_bodies.append((text, (doc.title or "").lower()))
+        total_len += len(text)
+    n_docs = len(docs_bodies)
+    avgdl = (total_len / n_docs) if n_docs else 1.0
+
+    df: dict[str, int] = {}
+    for t in tokens:
+        df[t] = sum(1 for text, title in docs_bodies if t in text.lower() or t in title)
+
+    scored: list[dict[str, Any]] = []
+    for (chunk, doc), (text, title_lower) in zip(rows, docs_bodies):
+        lower = text.lower()
+        dl = max(1, len(text))
+        score = 0.0
+        hits: list[str] = []
+        for t in tokens:
+            tf = _term_freq(lower, t) + 3 * _term_freq(title_lower, t)
+            if tf <= 0:
+                continue
+            hits.append(t)
+            idf = math.log(1 + (n_docs - df.get(t, 0) + 0.5) / (df.get(t, 0) + 0.5))
+            denom = tf + _BM25_K1 * (1 - _BM25_B + _BM25_B * dl / avgdl)
+            score += idf * (tf * (_BM25_K1 + 1)) / denom
+            if t in title_lower:
+                score += _TITLE_BONUS
         if score <= 0:
             continue
         scored.append(
@@ -193,9 +228,9 @@ async def search_chunks(
                 "title": doc.title,
                 "project_id": doc.project_id,
                 "ordinal": chunk.ordinal,
-                "score": score,
+                "score": round(score, 3),
                 "hits": hits[:8],
-                "snippet": _snippet(chunk.text, tokens),
+                "snippet": _snippet(text, tokens),
             }
         )
     scored.sort(key=lambda r: (-r["score"], r["document_id"], r["ordinal"]))

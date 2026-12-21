@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from sqlalchemy import select
 
 from ...core.config import get_settings
@@ -103,4 +103,74 @@ async def workspace_overview() -> dict:
         "backups": backups,
         "file_tool_calls": audits,
         "note": "文件工具只允许在该目录内工作；路径穿越 / 盘符 / UNC / 符号链接越权会被后端拒绝。写入前自动备份在 backups/。",
+    }
+
+
+# --------------------------------------------------------------------------- 工作区选择器（阶段七）
+
+
+def _quick_locations() -> list[dict]:
+    home = Path.home()
+    settings = get_settings()
+    candidates = [
+        ("主目录", home),
+        ("桌面", home / "Desktop"),
+        ("文档", home / "Documents"),
+        ("下载", home / "Downloads"),
+        ("全局工作区", Path(settings.workspace_root)),
+    ]
+    out = []
+    for label, p in candidates:
+        try:
+            if p.is_dir():
+                out.append({"label": label, "path": str(p)})
+        except OSError:
+            continue
+    return out
+
+
+def _list_dirs(path: Path, limit: int = 120) -> list[str]:
+    names: list[str] = []
+    try:
+        for c in sorted(path.iterdir(), key=lambda x: x.name.lower()):
+            if len(names) >= limit:
+                break
+            try:
+                if c.is_symlink() or (hasattr(c, "is_junction") and c.is_junction()):
+                    continue
+                if c.is_dir():
+                    names.append(c.name)
+            except OSError:
+                continue
+    except OSError:
+        pass
+    return names
+
+
+@router.get("/browse")
+async def browse_dirs(path: str = "") -> dict:
+    """工作区选择器：列出某目录下的子目录 + 常用位置。只读，不做任何修改。"""
+    from ...security.paths import PathSecurityError, validate_workspace_choice
+
+    if not path.strip():
+        home = Path.home()
+        return {
+            "path": str(home),
+            "parent": "",
+            "dirs": _list_dirs(home),
+            "quick": _quick_locations(),
+            "default_root": str(get_settings().workspace_root),
+        }
+    try:
+        chosen = validate_workspace_choice(path)
+    except PathSecurityError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    p = Path(chosen)
+    parent = str(p.parent) if p.parent != p else ""
+    return {
+        "path": chosen,
+        "parent": parent,
+        "dirs": _list_dirs(p),
+        "quick": _quick_locations(),
+        "default_root": str(get_settings().workspace_root),
     }

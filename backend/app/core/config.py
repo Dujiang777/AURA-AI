@@ -43,7 +43,7 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "AURA AI"
-    version: str = "0.6.1"
+    version: str = "0.7.0"
     phase: str = "测试与打包 · sidecar + 启动向导"
 
     host: str = "127.0.0.1"

@@ -1,7 +1,8 @@
-"""数据管理 API：备份 / 导出 / 清除。
+"""数据管理 API：备份 / 导出 / 导入恢复 / 清除。
 
 安全边界：
 - 导出为本地 JSON 文件（默认落 data_dir/exports），内容含全部业务表，不含系统凭据库密钥。
+- 导入恢复只接受导出格式的 JSON：先 dry-run 报告新增 / 冲突，确认后按表写入；已存在 id 一律跳过，不覆盖。
 - 备份复制 SQLite 主库到 backups 目录（带时间戳），只读操作，不动原库。
 - 清除是破坏性操作：先 dry-run 统计数量，确认后按域删除；凭据库与设置表不动。
 """
@@ -74,6 +75,123 @@ _EXPORT_TABLES: list[tuple[str, Any]] = [
     ("debate_conclusions", DebateConclusion),
     ("debate_events", DebateEvent),
 ]
+
+
+class ImportRequest(BaseModel):
+    model_config = {"extra": "ignore"}
+
+    payload: dict[str, Any] | None = None
+    filename: str | None = Field(default=None, max_length=200)  # exports 目录内的文件名（不接受任意路径）
+    confirm: bool = False
+
+
+MAX_IMPORT_ROWS = 200_000
+
+
+def _load_import_payload(payload: dict[str, Any] | None, filename: str | None) -> dict[str, Any]:
+    if payload is not None:
+        return payload
+    if not filename:
+        raise HTTPException(status_code=400, detail="请提供 payload 或 exports 目录内的 filename")
+    safe = filename.replace("/", "_").replace("\\", "_").strip()
+    if not safe or safe != Path(safe).name:
+        raise HTTPException(status_code=400, detail="文件名不合法")
+    if not safe.endswith(".json"):
+        safe += ".json"
+    settings = get_settings()
+    path = settings.data_dir / "exports" / safe
+    if not path.exists():
+        raise HTTPException(status_code=404, detail=f"导出文件不存在：exports/{safe}")
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=400, detail=f"导出文件解析失败：{exc}") from exc
+
+
+async def _plan_import(session, payload: dict[str, Any]) -> dict[str, Any]:
+    """dry-run：逐表统计新增 / 冲突 / 非法行；严格拒绝未知表。"""
+    tables: dict[str, list[dict[str, Any]]] = {}
+    unknown: list[str] = []
+    for key, val in payload.items():
+        if key in {"exported_at", "version"}:
+            continue
+        if not isinstance(val, list):
+            continue
+        if key not in dict(_EXPORT_TABLES):
+            unknown.append(key)
+            continue
+        tables[key] = val
+    if unknown:
+        raise HTTPException(status_code=400, detail=f"导出文件包含未知的表：{unknown}")
+    if not tables:
+        raise HTTPException(status_code=400, detail="导出文件里没有可导入的表")
+
+    total_rows = sum(len(v) for v in tables.values())
+    if total_rows > MAX_IMPORT_ROWS:
+        raise HTTPException(status_code=400, detail=f"导入行数超过上限 {MAX_IMPORT_ROWS}")
+
+    plan: dict[str, Any] = {}
+    for name, model in _EXPORT_TABLES:
+        if name not in tables:
+            continue
+        rows = tables[name]
+        cols = set(model.__table__.columns.keys())
+        insert = 0
+        skip_existing = 0
+        invalid = 0
+        existing_ids: set[str] = set()
+        id_rows = [r for r in rows if isinstance(r, dict) and r.get("id")]
+        if id_rows:
+            ids = [str(r["id"]) for r in id_rows]
+            found = (
+                await session.execute(select(model.id).where(model.id.in_(ids)))
+            ).scalars().all()
+            existing_ids = set(found)
+        prepared: list[dict[str, Any]] = []
+        for r in rows:
+            if not isinstance(r, dict) or not r.get("id"):
+                invalid += 1
+                continue
+            if str(r["id"]) in existing_ids:
+                skip_existing += 1
+                continue
+            prepared.append({k: v for k, v in r.items() if k in cols})
+            insert += 1
+        plan[name] = {
+            "total": len(rows),
+            "insert": insert,
+            "skip_existing": skip_existing,
+            "invalid": invalid,
+            "_prepared": prepared,
+        }
+    return plan
+
+
+@router.post("/import")
+async def import_data(payload: ImportRequest) -> dict:
+    """导入导出 JSON 恢复数据。confirm=false 只返回 dry-run；confirm=true 才写库。已存在 id 跳过，不覆盖。"""
+    raw = _load_import_payload(payload.payload, payload.filename)
+    async with get_sessionmaker()() as session:
+        plan = await _plan_import(session, raw)
+        stats = {k: {kk: vv for kk, vv in v.items() if kk != "_prepared"} for k, v in plan.items()}
+
+        if not payload.confirm:
+            return {"confirmed": False, "dry_run": stats, "tables": list(stats.keys())}
+
+        # 写入顺序即 _EXPORT_TABLES 顺序（父表在前，满足外键）
+        written: dict[str, int] = {}
+        for name, model in _EXPORT_TABLES:
+            entry = plan.get(name)
+            if entry is None:
+                continue
+            n = 0
+            for row in entry["_prepared"]:
+                session.add(model(**row))
+                n += 1
+            written[name] = n
+        await session.commit()
+
+    return {"confirmed": True, "imported": written, "dry_run": stats}
 
 
 class ClearRequest(BaseModel):

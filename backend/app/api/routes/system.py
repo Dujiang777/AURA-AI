@@ -31,6 +31,11 @@ FEATURE_MATRIX: list[dict[str, str]] = [
     {"key": "workspace", "title": "工作空间（目录树 / 文件审计 / 备份）", "phase": "阶段六", "status": "ready"},
     {"key": "prompt_admin", "title": "席位系统提示词后台可改", "phase": "阶段六", "status": "ready"},
     {"key": "packaging", "title": "Windows 安装包编译（NSIS / MSI，需 Rust/MSVC 环境）", "phase": "阶段六", "status": "partial"},
+    {"key": "doc_extract", "title": "PDF / DOCX / Markdown 文档导入提取", "phase": "阶段七", "status": "ready"},
+    {"key": "bm25_search", "title": "知识库 BM25 检索（jieba 分词 + 标题加权）", "phase": "阶段七", "status": "ready"},
+    {"key": "task_tree_edit", "title": "任务树编辑（步骤增删改 / 手动跳过）", "phase": "阶段七", "status": "ready"},
+    {"key": "data_restore", "title": "导出数据导入恢复（dry-run 先行）", "phase": "阶段七", "status": "ready"},
+    {"key": "workflows", "title": "工作流（步骤 DAG / 拓扑执行 / 运行可视化）", "phase": "阶段七", "status": "ready"},
 ]
 
 

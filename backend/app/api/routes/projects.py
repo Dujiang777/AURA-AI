@@ -1,16 +1,19 @@
-"""项目与知识库 API：项目 CRUD、文档导入 / 切片 / 检索。
+"""项目与知识库 API：项目 CRUD、文档导入（TXT / MD / PDF / DOCX）/ 切片 / BM25 检索。
 
 安全边界：文档内容按不可信数据处理，只作为检索文本与引用片段；不执行、不拼进系统提示词。
 """
 
 from __future__ import annotations
 
+import base64
+import binascii
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import func, select
 
+from ...projects.extract import ExtractError, extract_text
 from ...projects.service import (
     chunk_dict,
     delete_document,
@@ -47,9 +50,12 @@ class ProjectPatch(BaseModel):
 class DocumentImport(BaseModel):
     model_config = {"extra": "ignore"}
 
-    title: str = Field(min_length=1, max_length=200)
-    content: str = Field(min_length=1, max_length=400_000)
+    title: str = Field(default="", max_length=200)
+    content: str = Field(default="", max_length=400_000)
     mime: str = Field(default="text/plain", max_length=100)
+    # 二进制导入：filename + content_b64（PDF / DOCX 由后端提取文本）
+    filename: str = Field(default="", max_length=260)
+    content_b64: str = Field(default="", max_length=12_000_000)
 
 
 # --------------------------------------------------------------------------- 序列化
@@ -198,14 +204,35 @@ async def list_documents(project_id: str) -> dict:
 @router.post("/{project_id}/documents", status_code=201)
 async def create_document(project_id: str, payload: DocumentImport) -> dict:
     await _load_project(project_id)
+
+    title = payload.title.strip()
+    content = payload.content
+    mime = payload.mime or "text/plain"
+    if payload.content_b64.strip():
+        try:
+            raw = base64.b64decode(payload.content_b64, validate=True)
+        except (binascii.Error, ValueError) as exc:
+            raise HTTPException(status_code=400, detail="文件内容不是合法的 Base64") from exc
+        try:
+            extracted = extract_text(payload.filename, raw)
+        except ExtractError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        title = title or extracted["title"]
+        content = extracted["content"]
+        mime = extracted["mime"]
+    if not title:
+        raise HTTPException(status_code=400, detail="文档标题不能为空")
+    if not content.strip():
+        raise HTTPException(status_code=400, detail="文档内容为空")
+
     async with get_sessionmaker()() as session:
         try:
             doc = await import_document(
                 session,
-                title=payload.title,
-                content=payload.content,
+                title=title,
+                content=content,
                 project_id=project_id,
-                mime=payload.mime,
+                mime=mime,
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc

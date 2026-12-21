@@ -52,11 +52,50 @@ class TaskCreate(BaseModel):
     max_rounds: int | None = Field(default=None, ge=1, le=3)
     token_budget: int | None = Field(default=None, ge=200, le=200_000)
     timeout_seconds: int | None = Field(default=None, ge=5, le=1800)
+    # 会话级工作区（阶段七）：指定后文件 / 终端工具在该目录内执行
+    workspace_dir: str | None = Field(default=None, max_length=400)
 
 
 class TaskDecision(BaseModel):
     decision: Literal["approve", "reject", "rework"]
     note: str = Field(default="", max_length=2000)
+
+
+class TaskPatch(BaseModel):
+    model_config = {"extra": "ignore"}
+
+    goal: str | None = Field(default=None, min_length=1, max_length=4000)
+
+
+class StepPatch(BaseModel):
+    model_config = {"extra": "ignore"}
+
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    detail: str | None = Field(default=None, max_length=4000)
+    risk: Literal["low", "medium", "high"] | None = None
+    depends_on: list[str] | None = None
+    tools: list[str] | None = None
+    status: Literal["pending", "skipped"] | None = None
+
+
+class StepCreate(BaseModel):
+    model_config = {"extra": "ignore"}
+
+    id: str = Field(default="", max_length=32)
+    title: str = Field(min_length=1, max_length=200)
+    detail: str = Field(default="", max_length=4000)
+    risk: Literal["low", "medium", "high"] = "low"
+    depends_on: list[str] = Field(default_factory=list)
+    tools: list[str] = Field(default_factory=list)
+
+
+# 任务树可编辑的状态：运行中（含排队 / 暂停 / 审批中）一律拒绝，避免与执行器竞态
+EDITABLE_STATUSES: frozenset[str] = frozenset({"awaiting_approval", "completed", "failed", "cancelled", "rejected"})
+
+
+def _ensure_editable(task: Task) -> None:
+    if task.status not in EDITABLE_STATUSES:
+        raise HTTPException(status_code=409, detail=f"当前状态（{task.status}）不允许编辑任务树，请等待任务结束或进入待审批")
 
 
 async def _load_task(task_id: str) -> Task:
@@ -136,8 +175,9 @@ async def get_task_tree(task_id: str) -> dict:
                 "risk": str(s.get("risk") or es.get("risk") or "low"),
                 "depends_on": [str(d) for d in (s.get("depends_on") or [])],
                 "tools": [str(t) for t in (s.get("tools") or [])],
-                "status": str(es.get("status") or "pending"),
+                "status": str(es.get("status") or s.get("manual_status") or "pending"),
                 "note": str(es.get("note") or ""),
+                "manual_status": str(s.get("manual_status") or ""),
                 "tool_calls": calls_by_step.get(sid, []),
             }
         )
@@ -176,6 +216,129 @@ async def get_task_tree(task_id: str) -> dict:
     }
 
 
+# --------------------------------------------------------------------------- 任务树编辑（阶段七）
+#
+# 可编辑范围：目标名、方案步骤的增 / 删 / 改（标题、详情、风险、依赖、工具、跳过标记）。
+# 运行中的任务（ACTIVE_STATUSES）一律 409，避免与执行器并发写 plan；编辑写入 task.plan 并留事件审计。
+
+
+def _steps_of(task: Task) -> list[dict[str, Any]]:
+    plan = task.plan or {}
+    return [dict(s) for s in (plan.get("steps") or [])]
+
+
+def _save_steps(task: Task, steps: list[dict[str, Any]]) -> None:
+    plan = dict(task.plan or {})
+    plan["steps"] = steps
+    task.plan = plan
+    task.updated_at = now_ms()
+
+
+@router.patch("/{task_id}")
+async def patch_task(task_id: str, payload: TaskPatch) -> dict:
+    """重命名任务目标（仅非运行态）。"""
+    async with get_sessionmaker()() as session:
+        task = await session.get(Task, task_id)
+        if task is None:
+            raise HTTPException(status_code=404, detail="任务不存在")
+        _ensure_editable(task)
+        if payload.goal is not None:
+            task.goal = payload.goal.strip()
+            task.updated_at = now_ms()
+        await session.commit()
+        await session.refresh(task)
+        data = task_dict(task)
+    await emit_event(task_id, "task.renamed", {"goal": data["goal"]})
+    return {"task": data}
+
+
+@router.post("/{task_id}/steps", status_code=201)
+async def add_task_step(task_id: str, payload: StepCreate) -> dict:
+    async with get_sessionmaker()() as session:
+        task = await session.get(Task, task_id)
+        if task is None:
+            raise HTTPException(status_code=404, detail="任务不存在")
+        _ensure_editable(task)
+        steps = _steps_of(task)
+        step_id = payload.id.strip() or f"s{len(steps) + 1}"
+        if any(str(s.get("id")) == step_id for s in steps):
+            raise HTTPException(status_code=409, detail=f"步骤 id 已存在：{step_id}")
+        ids = {str(s.get("id")) for s in steps}
+        missing = [d for d in payload.depends_on if d not in ids]
+        if missing:
+            raise HTTPException(status_code=400, detail=f"依赖的步骤不存在：{missing}")
+        step = {
+            "id": step_id,
+            "title": payload.title.strip(),
+            "detail": payload.detail.strip(),
+            "risk": payload.risk,
+            "depends_on": list(payload.depends_on),
+            "tools": list(payload.tools),
+        }
+        steps.append(step)
+        _save_steps(task, steps)
+        await session.commit()
+    await emit_event(task_id, "task.step_added", {"step_id": step_id})
+    return {"step": step, "steps": len(steps)}
+
+
+@router.patch("/{task_id}/steps/{step_id}")
+async def patch_task_step(task_id: str, step_id: str, payload: StepPatch) -> dict:
+    async with get_sessionmaker()() as session:
+        task = await session.get(Task, task_id)
+        if task is None:
+            raise HTTPException(status_code=404, detail="任务不存在")
+        _ensure_editable(task)
+        steps = _steps_of(task)
+        idx = next((i for i, s in enumerate(steps) if str(s.get("id")) == step_id), -1)
+        if idx < 0:
+            raise HTTPException(status_code=404, detail="步骤不存在")
+        ids = {str(s.get("id")) for s in steps}
+        if payload.depends_on is not None:
+            missing = [d for d in payload.depends_on if d not in ids or d == step_id]
+            if missing:
+                raise HTTPException(status_code=400, detail=f"依赖的步骤不存在或指向自身：{missing}")
+        step = dict(steps[idx])
+        if payload.title is not None:
+            step["title"] = payload.title.strip()
+        if payload.detail is not None:
+            step["detail"] = payload.detail.strip()
+        if payload.risk is not None:
+            step["risk"] = payload.risk
+        if payload.depends_on is not None:
+            step["depends_on"] = list(payload.depends_on)
+        if payload.tools is not None:
+            step["tools"] = list(payload.tools)
+        if payload.status is not None:
+            step["manual_status"] = payload.status  # 执行器读取：skipped 步骤跳过执行
+        steps[idx] = step
+        _save_steps(task, steps)
+        await session.commit()
+    await emit_event(task_id, "task.step_patched", {"step_id": step_id})
+    return {"step": step}
+
+
+@router.delete("/{task_id}/steps/{step_id}")
+async def delete_task_step(task_id: str, step_id: str) -> dict:
+    async with get_sessionmaker()() as session:
+        task = await session.get(Task, task_id)
+        if task is None:
+            raise HTTPException(status_code=404, detail="任务不存在")
+        _ensure_editable(task)
+        steps = _steps_of(task)
+        if not any(str(s.get("id")) == step_id for s in steps):
+            raise HTTPException(status_code=404, detail="步骤不存在")
+        steps = [s for s in steps if str(s.get("id")) != step_id]
+        # 级联：其他步骤的依赖里移除被删步骤
+        for s in steps:
+            deps = [d for d in (s.get("depends_on") or []) if d != step_id]
+            s["depends_on"] = deps
+        _save_steps(task, steps)
+        await session.commit()
+    await emit_event(task_id, "task.step_deleted", {"step_id": step_id})
+    return {"deleted": True, "step_id": step_id, "steps": len(steps)}
+
+
 # --------------------------------------------------------------------------- 发起任务
 
 
@@ -195,6 +358,15 @@ async def create_task(payload: TaskCreate) -> dict:
             "timeout_seconds": payload.timeout_seconds,
         }
     )
+
+    workspace_choice = ""
+    if payload.workspace_dir is not None and payload.workspace_dir.strip():
+        from ...security.paths import PathSecurityError, validate_workspace_choice
+
+        try:
+            workspace_choice = validate_workspace_choice(payload.workspace_dir)
+        except PathSecurityError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     async with get_sessionmaker()() as session:
         if payload.conversation_id:
@@ -257,6 +429,8 @@ async def create_task(payload: TaskCreate) -> dict:
             )
 
         conv.updated_at = now_ms()
+        if workspace_choice:
+            conv.workspace_dir = workspace_choice
         task = Task(
             id=new_id(),
             conversation_id=conv.id,

@@ -50,6 +50,7 @@ def _conv_dict(c: Conversation) -> dict:
         "model_provider_id": c.model_provider_id,
         "model_name": c.model_name,
         "pinned": bool(c.pinned),
+        "workspace_dir": c.workspace_dir or "",
         "created_at": c.created_at,
         "updated_at": c.updated_at,
     }
@@ -196,6 +197,8 @@ class ConversationUpdate(BaseModel):
     pinned: bool | None = None
     provider_id: str | None = None
     model: str | None = Field(default=None, max_length=120)
+    # 会话级工作区：绝对路径；传空字符串恢复全局默认工作区
+    workspace_dir: str | None = Field(default=None, max_length=400)
 
 
 class MessageCreate(BaseModel):
@@ -430,6 +433,18 @@ async def update_conversation(conversation_id: str, payload: ConversationUpdate)
 
         if payload.pinned is not None:
             conv.pinned = bool(payload.pinned)
+
+        if payload.workspace_dir is not None:
+            raw = payload.workspace_dir.strip()
+            if not raw:
+                conv.workspace_dir = None
+            else:
+                from ...security.paths import PathSecurityError, validate_workspace_choice
+
+                try:
+                    conv.workspace_dir = validate_workspace_choice(raw)
+                except PathSecurityError as exc:
+                    raise HTTPException(status_code=400, detail=str(exc)) from exc
 
         if payload.provider_id is not None or payload.model is not None:
             pid = payload.provider_id if payload.provider_id is not None else conv.model_provider_id
