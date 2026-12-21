@@ -280,6 +280,7 @@ def test_tool_catalog_marks_planned_capabilities() -> None:
 
     data = describe_registry()
     names = {t["name"] for t in data["tools"]}
-    assert {"list_dir", "read_file", "write_file", "delete_file", "run_command"} <= names
+    assert {"list_dir", "read_file", "write_file", "delete_file", "run_command", "http_fetch"} <= names
     planned = {p["key"] for p in data["permissions"] if p.get("status") == "planned"}
-    assert {"browser", "network", "mcp"} <= planned
+    assert {"browser", "mcp"} <= planned
+    assert "network" not in planned

@@ -438,8 +438,10 @@ export default function ToolsView({ onBack }: { onBack: () => void }) {
             <FileText size={14} className="mt-0.5 shrink-0" style={{ color: 'var(--muted)' }} />
             <div className="text-[11.5px] leading-relaxed text-muted">
               <span className="text-ink">当前已落地：</span>
-              文件读写（路径沙箱 / 写前备份 / 删除需审批）、白名单终端命令（无 shell）。
-              浏览器、网络请求、MCP 仍为规划中，网关会明确拒绝而不是假装可用。
+              文件读写（路径沙箱 / 写前备份 / 删除需审批）、白名单终端命令（无 shell）、受限网络读取（
+              <span className="mono text-[10.5px]">http_fetch</span>
+              ：仅公网 80/443 只读，拒绝内网 / 回环 / 保留地址，逐跳校验跳转，返回内容标记为不可信外部数据）。
+              浏览器操作、MCP 仍为规划中，网关会明确拒绝而不是假装可用。
               <span className="text-ink"> 方案批准后</span>
               的步骤会经执行器翻译为工具调用；高风险步骤再次进入本页审批。
             </div>

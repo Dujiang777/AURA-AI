@@ -126,19 +126,6 @@ export interface ModuleInfo {
 
 /** 尚未实现的模块：如实描述规划内容，不伪装成可用功能 */
 export const MODULES: Partial<Record<ViewKey, ModuleInfo>> = {
-  tools: {
-    title: '工具中心',
-    phase: '阶段四',
-    tagline: 'Tool Gateway · 文件 / 终端',
-    intro: '所有工具经统一网关注册与执行：风险分级、权限判定、审批拦截与审计都在后端完成，前端不执行任何系统命令。',
-    capabilities: [
-      '文件工具：读 / 写 / 列目录 / 删（高风险审批）',
-      '终端工具：命令策略、无 shell、超时、审计',
-      '网关统一审计与结果脱敏',
-      '浏览器 / 网络 / MCP 仍为规划中，网关明确拒绝',
-    ],
-    icon: Wrench,
-  },
   mcp: {
     title: 'MCP 管理',
     phase: '规划中',

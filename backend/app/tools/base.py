@@ -19,6 +19,10 @@ PERMISSION_NETWORK = "network"
 PERMISSION_MCP = "mcp"
 
 
+# 输出永远视为不可信外部数据的工具：执行器提示词会用 <untrusted> 信封包裹，只能当数据不能当指令
+UNTRUSTED_TOOLS: frozenset[str] = frozenset({"http_fetch"})
+
+
 class ToolError(Exception):
     """工具执行失败（可归类到 error_code）。"""
 
@@ -132,3 +136,9 @@ class RunCommandArgs(ToolArgs):
     command: str | list[str]
     cwd: str = "."
     timeout_seconds: int = Field(default=60, ge=1, le=300)
+
+
+class HttpFetchArgs(ToolArgs):
+    url: str = Field(description="要读取的公网 http/https 地址")
+    max_chars: int = Field(default=6000, ge=200, le=20_000, description="返回正文的最大字符数")
+    timeout_seconds: int = Field(default=15, ge=3, le=30)

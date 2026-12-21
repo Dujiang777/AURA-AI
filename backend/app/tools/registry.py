@@ -16,6 +16,7 @@ from .base import (
     tool_meta,
 )
 from .file_tools import DeleteFileTool, ListDirTool, MakeDirTool, ReadFileTool, WriteFileTool
+from .net_tools import HttpFetchTool
 from .shell_tools import RunCommandTool
 
 _BUILTIN: tuple[Tool, ...] = (
@@ -25,6 +26,7 @@ _BUILTIN: tuple[Tool, ...] = (
     MakeDirTool(),
     DeleteFileTool(),
     RunCommandTool(),
+    HttpFetchTool(),
 )
 
 _BY_NAME: dict[str, Tool] = {t.name: t for t in _BUILTIN}
@@ -34,6 +36,7 @@ PERMISSION_TOOLS: dict[str, tuple[str, ...]] = {
     PERMISSION_READ: ("list_dir", "read_file"),
     PERMISSION_WRITE: ("write_file", "make_dir", "delete_file"),
     PERMISSION_TERMINAL: ("run_command",),
+    PERMISSION_NETWORK: ("http_fetch",),
 }
 
 # 尚未实现的能力：如实标注，不伪装成可用
@@ -42,19 +45,13 @@ PLANNED_CAPABILITIES: tuple[dict[str, str], ...] = (
         "permission": PERMISSION_BROWSER,
         "title": "浏览器操作",
         "status": "planned",
-        "note": "阶段四规划项：截图 / 导航 / 表单填写。当前不可调用。",
-    },
-    {
-        "permission": PERMISSION_NETWORK,
-        "title": "网络请求",
-        "status": "planned",
-        "note": "阶段四规划项：受限 HTTP 读取。当前不可调用。",
+        "note": "导航 / 截图 / 表单填写尚未实现；纯文本网页读取请改用 network（http_fetch）。当前不可调用。",
     },
     {
         "permission": PERMISSION_MCP,
         "title": "MCP 外部工具",
         "status": "planned",
-        "note": "阶段五规划项：MCP 服务器接入。当前不可调用。",
+        "note": "MCP 服务器接入尚未实现。当前不可调用。",
     },
 )
 
@@ -93,6 +90,13 @@ def describe_registry() -> dict[str, Any]:
                 "title": "终端命令",
                 "tools": list(PERMISSION_TOOLS[PERMISSION_TERMINAL]),
                 "status": "ready",
+            },
+            {
+                "key": PERMISSION_NETWORK,
+                "title": "读取网络",
+                "tools": list(PERMISSION_TOOLS[PERMISSION_NETWORK]),
+                "status": "ready",
+                "note": "仅公网 http/https 只读；拒绝内网 / 回环 / 保留地址，内容标记为不可信外部数据。",
             },
             *[
                 {

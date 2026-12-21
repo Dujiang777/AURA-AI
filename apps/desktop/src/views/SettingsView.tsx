@@ -102,7 +102,7 @@ export default function SettingsView({ status, onBack, onGoModels }: Props) {
             <SettingRow icon={ShieldCheck} label="高风险审批" value="删除文件、危险命令等一律挂起审批单，15 分钟过期、一次性消费" />
             <SettingRow icon={ShieldCheck} label="结果脱敏" value="输出截断并抹除密钥样式字符串，全部写入 tool_calls 审计" />
             <SettingRow icon={ShieldCheck} label="环境变量" value="子进程只透传白名单变量，清空 PYTHONPATH / NODE_OPTIONS / 令牌" />
-            <SettingRow icon={ShieldCheck} label="诚实标注" value="浏览器 / 网络 / MCP 未实现即拒绝，不伪装成可用能力" />
+            <SettingRow icon={ShieldCheck} label="诚实标注" value="浏览器操作 / MCP 未实现即拒绝，不伪装成可用能力；受限网络读取仅公网只读" />
           </div>
         </div>
 
@@ -121,7 +121,7 @@ export default function SettingsView({ status, onBack, onGoModels }: Props) {
         <div className="mt-7 border-t border-line pt-6">
           <div className="mono mb-3 text-[9.5px] tracking-[0.22em] text-faint">COMING NEXT</div>
           <ul className="grid gap-2.5 sm:grid-cols-2">
-            {['浏览器工具与受限网络读取（规划中）', 'MCP 外部工具接入（规划中）', '工作流状态图可视化与检查点回放（规划中）', 'NSIS / MSI 安装包编译（需 Rust/MSVC 环境，构建脚本已就绪）'].map((t) => (
+            {['浏览器操作：导航 / 截图 / 表单填写（规划中）', 'MCP 外部工具接入（规划中）', '工作流状态图可视化与检查点回放（规划中）', 'NSIS / MSI 安装包编译（需 Rust/MSVC 环境，构建脚本已就绪）'].map((t) => (
               <li key={t} className="rounded-xl border border-line bg-panel px-3.5 py-3 text-[12.5px] text-muted">
                 {t}
               </li>
