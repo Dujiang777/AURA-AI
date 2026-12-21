@@ -349,3 +349,11 @@
 - 本机 DeepSeek 配置：默认 `deepseek-flash`、备用 `deepseek-v4-pro`；目录清理 4 个失效/旧模型。真实连通性测试：`deepseek-flash` `ok`（1.6s）、`deepseek-v4-pro` `ok`（1.2s）。
 - 智谱 AI 供应商（Key 存凭据库，未落盘）：默认 `glm-5.4`，备用 `glm-5 / glm-5.2`。真实测试：`glm-5.4` `ok`（1.9s）、`glm-5` `ok`（2.4s）、`glm-5.2` `ok`（2.2s）、`glm-4.5-air` `ok`（0.9s）；`glm-4.7-flash` 429 限流，已从目录移除。
 - 回归：后端 `pytest` **190 passed, 3 skipped**；`tsc --noEmit` 通过；重启后端确认 `/api/v1/providers/vendors` 返回新预置。
+
+
+## 7. 补充：受限网络读取工具 `http_fetch`（2026-12-21）
+
+- 新增 `tests/test_net_tools.py`（34 项）：不安全 URL 22 组（非 http(s) 协议、内嵌凭据、非标准端口、回环 / 私网 / 169.254.169.254 / CGNAT / 未指定 / IPv4 映射 IPv6、`.local` / `.internal`、空白字符、空串）；DNS 解析到内网与十进制 / 十六进制 IP 写法拦截；302 重定向到 `http://127.0.0.1/secret` 在发出第二跳前即被 `blocked_url` 拦截；安全相对跳转可跟随；HTML 转纯文本（去 script/style/注释、标题与正文正确）；`max_chars` 与 400KB 双重截断；二进制内容 `unsupported_content_type`；HTTP 404 → `http_error`；网关执行 `http_fetch` 审计（`risk=medium`、`needs_approval=False`、`untrusted=True`）；注册表 `network=ready`、`browser/mcp=planned`；`wrap_untrusted` 内容内 `</untrusted>` / `<untrusted>` 被转义无法逃逸、密钥样式字符串被脱敏；执行器提示词对 `http_fetch` 历史套信封并带安全约束。
+- 既有断言同步：`test_tools.py`、`test_tool_gateway_flow.py` 的 `planned` 集合由 `{browser, network, mcp}` 更新为 `{browser, mcp}`，并断言 `http_fetch` 已注册。
+- 回归：后端 `pytest` **224 passed, 3 skipped**；前端 `tsc --noEmit` 通过。
+- 真实浏览器自检 `.selftest/ui-network.cjs` **12/12**：工具中心展示 `http_fetch` 卡片与「读取网络」可用、文案仍标注浏览器操作 / MCP 规划中；真实抓取 `https://example.com/` 返回 `untrusted=true`、`title=Example Domain`、`bytes_read=577`、`risk=medium`、`needs_approval=false`；`127.0.0.1:8765`、`169.254.169.254`、`file://` 全部 `blocked_url`；调用审计页出现 `http_fetch` 与 `blocked_url` 记录；无 console 错误。截图：`docs/screenshots/phase7/08-tools-network-catalog.png`、`09-tools-network-calls.png`。
