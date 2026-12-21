@@ -39,7 +39,8 @@ const PYTHON = process.platform === 'win32'
 
 const MODEL_KEY = process.env.DEEPSEEK_API_KEY || '';
 const MODEL_BASE = process.env.LLM_BASE_URL || 'https://api.deepseek.com/v1';
-const MODEL_NAME = process.env.LLM_MODEL || 'deepseek-chat';
+const MODEL_NAME = process.env.LLM_MODEL || 'deepseek-flash';
+const ALT_MODEL = process.env.LLM_ALT_MODEL || 'deepseek-v4-pro';
 
 const results = [];
 function check(name, ok, detail = '') {
@@ -403,15 +404,15 @@ async function main() {
     // ------------------------------------------------------------------ 9) 切换模型
     await page.getByRole('button', { name: '切换模型' }).click();
     await page.locator('.dropdown-panel').waitFor({ timeout: 3000 });
-    await page.locator('.dropdown-item', { hasText: 'deepseek-reasoner' }).click();
+    await page.locator('.dropdown-item', { hasText: ALT_MODEL }).click();
     await page.waitForTimeout(500);
     let conv = (await convDetail(convId)).conversation;
-    check('会话内切换模型生效并持久化', conv.model_name === 'deepseek-reasoner', conv.model_name);
+    check('会话内切换模型生效并持久化', conv.model_name === ALT_MODEL, conv.model_name);
     await page.getByRole('button', { name: '切换模型' }).click();
-    await page.locator('.dropdown-item', { hasText: 'deepseek-chat' }).first().click();
+    await page.locator('.dropdown-item', { hasText: MODEL_NAME }).first().click();
     await page.waitForTimeout(500);
     conv = (await convDetail(convId)).conversation;
-    check('可切回默认模型', conv.model_name === 'deepseek-chat');
+    check('可切回默认模型', conv.model_name === MODEL_NAME);
 
     // ------------------------------------------------------------------ 10) 会话内搜索
     await page.getByRole('button', { name: '在对话中搜索' }).click();

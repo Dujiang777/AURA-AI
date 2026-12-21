@@ -17,6 +17,7 @@ export const VENDOR_LABELS: Record<string, string> = {
   zhipu: '智谱 AI',
   qwen: '通义千问',
   moonshot: '月之暗面',
+  xiaomi: '小米 MiMo',
   ollama: 'Ollama 本地',
   openai_compatible: 'OpenAI 兼容',
   custom: '自定义',

@@ -229,6 +229,12 @@ class AnthropicAdapter(_BaseAdapter):
 class GeminiAdapter(_BaseAdapter):
     """Google Gemini generateContent 流式协议（`models/{model}:streamGenerateContent?alt=sse`）。"""
 
+    @staticmethod
+    def _accepts_temperature(model: str) -> bool:
+        """Gemini 4 / Helium 已移除 temperature 参数，传入可能被上游按未知字段拒绝。"""
+        name = (model or "").strip().lower()
+        return not (name.startswith("gemini-4") or name.startswith("gemini-helium"))
+
     async def stream(
         self,
         turns: list[ChatTurn],
@@ -249,7 +255,7 @@ class GeminiAdapter(_BaseAdapter):
         if system_parts:
             payload["systemInstruction"] = {"parts": [{"text": "\n\n".join(system_parts)}]}
         generation: dict[str, Any] = {}
-        if temperature is not None:
+        if temperature is not None and self._accepts_temperature(model):
             generation["temperature"] = temperature
         if max_tokens:
             generation["maxOutputTokens"] = max_tokens

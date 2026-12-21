@@ -36,53 +36,66 @@ ADAPTER_CAPABILITIES: dict[str, dict[str, bool]] = {
 
 # 模型供应商预置：厂商 → 协议类型 / 默认 Base URL / 常见模型（供界面快速填入，不限制用户手填）
 VENDOR_PRESETS: dict[str, dict] = {
+    # 2026-12 核对：旗舰 Astra / 日常 Sol / 快速 Terra / 高吞吐 Luna（GPT-4o 系列已下架）
     "openai": {
         "label": "OpenAI",
         "kind": "openai",
         "base_url": "https://api.openai.com/v1",
-        "models": ["gpt-4o", "gpt-4o-mini", "gpt-4.1"],
+        "models": ["gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna", "gpt-6.3-astra"],
     },
+    # 2026-12 核对：Claude Fable 5.2 / Opus 5.5 / Sonnet 5.5 / Haiku 5.5
     "anthropic": {
         "label": "Anthropic",
         "kind": "anthropic",
         "base_url": "https://api.anthropic.com/v1",
-        "models": ["claude-sonnet-4-5", "claude-haiku-4-5"],
+        "models": ["claude-sonnet-5-5", "claude-haiku-5-5", "claude-opus-5-5", "claude-fable-5-2"],
     },
+    # 2026-12 核对：Gemini 4 Carbon / 3.8 Flash / 3.5 Flash-Lite（2.5 系列已弃用）
     "google": {
         "label": "Google Gemini",
         "kind": "gemini",
         "base_url": "https://generativelanguage.googleapis.com/v1beta",
-        "models": ["gemini-2.5-pro", "gemini-2.5-flash"],
+        "models": ["gemini-3.8-flash", "gemini-4-carbon", "gemini-3.5-flash-lite"],
     },
+    # 2026-12 核对：官方 API 仅 deepseek-flash 与 deepseek-v4-pro
     "deepseek": {
         "label": "DeepSeek",
         "kind": "openai_compatible",
         "base_url": "https://api.deepseek.com/v1",
-        "models": ["deepseek-chat", "deepseek-reasoner"],
+        "models": ["deepseek-flash", "deepseek-v4-pro"],
     },
+    # 2026-12 实测：GLM-5.4 旗舰 / GLM-5 / GLM-5.2 均可用（GLM-4.7-Flash 免费档实测 429 高并发限流，不列入预置）
     "zhipu": {
         "label": "智谱 AI",
         "kind": "openai_compatible",
         "base_url": "https://open.bigmodel.cn/api/paas/v4",
-        "models": ["glm-4.5", "glm-4.5-air"],
+        "models": ["glm-5.4", "glm-5", "glm-5.2"],
     },
+    # 2026-12 核对：Qwen4-Max / Qwen3.8-Flash / Qwen3.8-Max
     "qwen": {
         "label": "通义千问",
         "kind": "openai_compatible",
         "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
-        "models": ["qwen-plus", "qwen-max", "qwen-turbo"],
+        "models": ["qwen4-max", "qwen3.8-flash", "qwen3.8-max"],
     },
     "moonshot": {
         "label": "月之暗面",
         "kind": "openai_compatible",
         "base_url": "https://api.moonshot.cn/v1",
-        "models": ["kimi-k2-0905-preview", "moonshot-v1-8k"],
+        "models": ["kimi-k3.1-pro", "kimi-k3"],
     },
+    "xiaomi": {
+        "label": "小米 MiMo",
+        "kind": "openai_compatible",
+        "base_url": "https://api.xiaomimimo.com/v1",
+        "models": ["mimo-v2.6-flash", "mimo-v2.6-pro", "mimo-v2.6-pro-ultraspeed"],
+    },
+    # 2026-12 核对：Ollama 当前库内可拉取的热门开源模型
     "ollama": {
         "label": "Ollama（本地）",
         "kind": "ollama",
         "base_url": "http://127.0.0.1:11434",
-        "models": ["qwen2.5", "llama3.1"],
+        "models": ["qwen3.8", "gpt-oss:20b", "qwen4"],
     },
     "openai_compatible": {
         "label": "OpenAI 兼容",

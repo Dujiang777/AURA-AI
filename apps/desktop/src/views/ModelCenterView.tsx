@@ -907,7 +907,7 @@ export default function ModelCenterView({ providers, loading, error, credentials
                     className="field mono"
                     value={form.default_model}
                     onChange={(e) => patchForm({ default_model: e.target.value })}
-                    placeholder={form.kind === 'ollama' ? '例如 qwen2.5' : form.kind === 'anthropic' ? '例如 claude-sonnet-4-5' : form.kind === 'gemini' ? '例如 gemini-2.5-pro' : '例如 deepseek-chat'}
+                    placeholder={form.kind === 'ollama' ? '例如 qwen3.8' : form.kind === 'anthropic' ? '例如 claude-sonnet-5-5' : form.kind === 'gemini' ? '例如 gemini-3.8-flash' : '例如 deepseek-flash'}
                     spellCheck={false}
                   />
                 </label>
@@ -917,7 +917,7 @@ export default function ModelCenterView({ providers, loading, error, credentials
                     className="field mono"
                     value={form.fallback}
                     onChange={(e) => patchForm({ fallback: e.target.value })}
-                    placeholder="例如 deepseek-reasoner"
+                    placeholder="例如 deepseek-v4-pro"
                     spellCheck={false}
                   />
                 </label>

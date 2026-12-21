@@ -75,6 +75,28 @@ async def test_anthropic_stream(fake_llm):
     assert req["body"]["max_tokens"] == 1024
 
 
+async def test_gemini4_omits_temperature(fake_llm):
+    """Gemini 4 / Helium 已移除 temperature 参数，请求体不得携带。"""
+    fake_llm.push(["ok"], usage=(1, 1))
+    t = target(kind="gemini", base_url="https://generativelanguage.googleapis.com/v1beta", model="gemini-4-carbon")
+    chunks = [c async for c in adapters.stream_chat(t, [ChatTurn("user", "hi")], temperature=0.0, max_tokens=64, client=fake_llm.client())]
+    assert "".join(c.text for c in chunks if c.type == "delta") == "ok"
+    gen = fake_llm.requests[0]["body"]["generationConfig"]
+    assert "temperature" not in gen and gen["maxOutputTokens"] == 64
+
+    fake_llm.push(["ok"], usage=(1, 1))
+    t2 = target(kind="gemini", base_url="https://generativelanguage.googleapis.com/v1beta", model="gemini-helium")
+    _ = [c async for c in adapters.stream_chat(t2, [ChatTurn("user", "hi")], temperature=0.3, client=fake_llm.client())]
+    assert "temperature" not in fake_llm.requests[1]["body"].get("generationConfig", {})
+
+
+async def test_gemini3_keeps_temperature(fake_llm):
+    fake_llm.push(["ok"], usage=(1, 1))
+    t = target(kind="gemini", base_url="https://generativelanguage.googleapis.com/v1beta", model="gemini-3.8-flash")
+    _ = [c async for c in adapters.stream_chat(t, [ChatTurn("user", "hi")], temperature=0.2, client=fake_llm.client())]
+    assert fake_llm.requests[0]["body"]["generationConfig"]["temperature"] == 0.2
+
+
 async def test_ollama_stream(fake_llm):
     fake_llm.push(["本", "地"], usage=(7, 4))
     t = target(kind="ollama", base_url="http://127.0.0.1:11434", model="qwen2.5")

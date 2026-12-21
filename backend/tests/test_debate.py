@@ -162,7 +162,7 @@ def test_vendors_catalog_remote_models_and_gemini_adapter(client, auth_headers, 
     res = client.get(f"{PROVIDERS}/vendors", headers=auth_headers)
     assert res.status_code == 200
     vendors = {v["key"]: v for v in res.json()["vendors"]}
-    for key in ("openai", "anthropic", "google", "deepseek", "zhipu", "qwen", "moonshot", "ollama", "openai_compatible", "custom"):
+    for key in ("openai", "anthropic", "google", "deepseek", "zhipu", "qwen", "moonshot", "xiaomi", "ollama", "openai_compatible", "custom"):
         assert key in vendors
     assert vendors["google"]["kind"] == "gemini" and vendors["google"]["needs_key"] is True
     assert vendors["ollama"]["needs_key"] is False
