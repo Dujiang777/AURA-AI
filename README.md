@@ -162,7 +162,7 @@ cd apps/desktop && npm run dev
 ```bash
 # 后端单元 / 接口 / 安全测试（使用独立临时数据目录与内存凭据库，不触网、不触碰真实 Key）
 cd backend && ./.venv/Scripts/python.exe -m pytest -q
-# 最近一次：188 passed, 3 skipped（v0.7.0，含 PDF/DOCX 提取 / BM25 检索 / 任务树编辑 / 数据恢复 / 工作流 / 附件与工作区 / Kimi 适配测试）
+# 最近一次：190 passed, 3 skipped（v0.7.0，含 PDF/DOCX 提取 / BM25 检索 / 任务树编辑 / 数据恢复 / 工作流 / 附件与工作区 / Kimi 适配 / 各供应商模型目录核对测试）
 
 # 前端类型检查 + 生产构建
 cd apps/desktop && npm run build

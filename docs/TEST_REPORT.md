@@ -340,3 +340,12 @@
 - 新增 `test_non_moonshot_keeps_requested_temperature`：其他服务商保持调用方传入的温度不变。
 - `test_test_connection_ok` 断言连通性测试请求 `max_tokens == 256`（推理模型需为 `reasoning_content` 留预算）。
 - 实测：Kimi 供应商 6 个远端模型逐个测试——`kimi-k2-0905-preview` 404（下架），`kimi-k2.6 / k2.7-code / k2.7-code-highspeed / k3 / k3.1-pro` 全部 `ok`；默认模型 `kimi-k3.1-pro` 复测 3/3 通过。数据目录明文扫描未发现 API Key。
+
+
+## 6. 补充：全供应商模型目录核对与智谱 AI 接入（2026-12-21）
+
+- 核对并更新 `VENDOR_PRESETS`：OpenAI（`gpt-6.2-sol / gpt-6.1-terra / gpt-6-luna / gpt-6.3-astra`）、Anthropic（`claude-sonnet-5-5 / claude-haiku-5-5 / claude-opus-5-5 / claude-fable-5-2`）、Google（`gemini-3.8-flash / gemini-4-carbon / gemini-3.5-flash-lite`）、DeepSeek（`deepseek-flash / deepseek-v4-pro`）、智谱（`glm-5.4 / glm-5 / glm-5.2`）、通义（`qwen4-max / qwen3.8-flash / qwen3.8-max`）、Ollama（`qwen3.8 / gpt-oss:20b / qwen4`）。
+- 适配器：`GeminiAdapter` 对 Gemini 4 / Helium 系列省略 `generationConfig.temperature`（Gemini 4 已移除该参数）；新增 `test_gemini4_omits_temperature` 与 `test_gemini3_keeps_temperature`。
+- 本机 DeepSeek 配置：默认 `deepseek-flash`、备用 `deepseek-v4-pro`；目录清理 4 个失效/旧模型。真实连通性测试：`deepseek-flash` `ok`（1.6s）、`deepseek-v4-pro` `ok`（1.2s）。
+- 智谱 AI 供应商（Key 存凭据库，未落盘）：默认 `glm-5.4`，备用 `glm-5 / glm-5.2`。真实测试：`glm-5.4` `ok`（1.9s）、`glm-5` `ok`（2.4s）、`glm-5.2` `ok`（2.2s）、`glm-4.5-air` `ok`（0.9s）；`glm-4.7-flash` 429 限流，已从目录移除。
+- 回归：后端 `pytest` **190 passed, 3 skipped**；`tsc --noEmit` 通过；重启后端确认 `/api/v1/providers/vendors` 返回新预置。

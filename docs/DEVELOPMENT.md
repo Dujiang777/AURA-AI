@@ -62,7 +62,7 @@ cd apps/desktop && npm run dev
 | `AURA_MAX_FILE_SIZE_MB` | `20` | 文件工具上限（阶段四使用） |
 | `AURA_LOG_LEVEL` | `INFO` | 后端日志级别 |
 
-自检脚本另外使用（只读）环境变量：`DEEPSEEK_API_KEY`（必需）、`LLM_BASE_URL`（默认 `https://api.deepseek.com/v1`）、`LLM_MODEL`（默认 `deepseek-chat`）、`AURA_SELFTEST_URL`（默认 `http://127.0.0.1:1420`）、`CHROME_PATH`。
+自检脚本另外使用（只读）环境变量：`DEEPSEEK_API_KEY`（必需）、`LLM_BASE_URL`（默认 `https://api.deepseek.com/v1`）、`LLM_MODEL`（默认 `deepseek-flash`）、`LLM_ALT_MODEL`（默认 `deepseek-v4-pro`，用于切换模型断言）、`AURA_SELFTEST_URL`（默认 `http://127.0.0.1:1420`）、`CHROME_PATH`。
 
 ## 4. 测试
 

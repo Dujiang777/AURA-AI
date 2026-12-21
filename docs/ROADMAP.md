@@ -531,3 +531,27 @@
   1. **Moonshot 端点 temperature 归一为 1**：Kimi K2.6+ / K3 系列只接受 `temperature=1`，其他值上游返回 400 `invalid temperature`。按 Base URL 识别 Moonshot 端点（不猜第三方兼容服务），保留 `_normalize_temperature` 可测。
   2. **连通性测试 `max_tokens` 16 → 256**：Kimi K2.6+ / K3 为推理模型，会先流式输出 `reasoning_content` 再给 `content`；16 token 预算被推理吃光，误报「空回复」。流式解析器继续只把 `content` 增量作为可见回复，思考内容不进对话、不落库。
 - 验证：`pytest` **188 passed, 3 skipped**；对 6 个远端模型逐个真实调用测试（5 个可用），默认模型 `kimi-k3.1-pro` 连续 3 次连通性测试均 `ok`（1.3–1.8s，回复 `ok`）。
+
+
+### 补充（同日）· 小米 MiMo 供应商接入与模型目录清理
+
+- `VENDOR_PRESETS` 新增 `xiaomi`（标签「小米 MiMo」，`https://api.xiaomimimo.com/v1`，模型 `mimo-v2.6-flash / mimo-v2.6-pro / mimo-v2.6-pro-ultraspeed`）；前端 `VENDOR_LABELS` 同步 `xiaomi → 小米 MiMo`。
+- 已配置「小米 MiMo」供应商：Key 存入系统凭据库，默认 `mimo-v2.6-flash`，备用 `mimo-v2.6-pro / mimo-v2.6-pro-ultraspeed`，三个模型逐一实测 `ok`；远端目录里的 ASR / TTS 语音模型已从聊天模型目录剔除。
+- 月之暗面预设模型更新为当前在售的 `kimi-k3.1-pro / kimi-k3`；供应商目录清掉已下线模型（`kimi-k2-0905-preview / kimi-k2.6 / kimi-k2.7-code*`）。`kimi-k3.1-pro-highspeed` 在官方文档在售但本 API Key 的 `/v1/models` 未返回且测试 404，已从目录移除，等官方开放后再加。
+
+
+### 补充（同日）· 全供应商模型目录核对 + 智谱 AI 接入
+
+- `VENDOR_PRESETS` 逐一核对更新（2026-12-21）：
+  - **OpenAI**：`gpt-6.2-sol`（默认）/ `gpt-6.1-terra` / `gpt-6-luna` / `gpt-6.3-astra`（GPT-4o 系列已下架）。
+  - **Anthropic**：`claude-sonnet-5-5`（默认）/ `claude-haiku-5-5` / `claude-opus-5-5` / `claude-fable-5-2`。
+  - **Google Gemini**：`gemini-3.8-flash`（默认）/ `gemini-4-carbon` / `gemini-3.5-flash-lite`（2.5 系列已弃用）。Gemini 4 / Helium 移除了 `temperature` 参数，`GeminiAdapter` 按模型名省略该字段，避免上游按未知字段拒绝。
+  - **DeepSeek**：官方当前仅 `deepseek-flash` / `deepseek-v4-pro`（旧 `deepseek-chat` / `deepseek-reasoner` 不再列入预置）。
+  - **智谱 AI**：`glm-5.4`（默认）/ `glm-5` / `glm-5.2`（均实测连通 `ok`；`glm-4.7-flash` 免费档实测 429 限流，未列入预置）。
+  - **通义千问**：`qwen4-max`（默认）/ `qwen3.8-flash` / `qwen3.8-max`。
+  - **Ollama 本地**：`qwen3.8` / `gpt-oss:20b` / `qwen4`。
+  - 前端模型名占位符同步为当前示例（`deepseek-flash` / `claude-sonnet-5-5` / `gemini-3.8-flash` / `qwen3.8` / `deepseek-v4-pro`）。
+- 本机 DeepSeek 配置修复：默认模型 `deepseek-v4.1flash` → **`deepseek-flash`**，备用 `deepseek-v4-pro`；清理目录中失效 / 旧模型（`deepseek-v4.1flash / deepseek-v4pro / deepseek-chat / deepseek-reasoner`），保留 `deepseek-flash / deepseek-v4-pro`。实测两个模型连通性均 `ok`（约 1.2–1.6s）。
+- 新增并配置「智谱 AI」供应商（`vendor=zhipu`，`https://open.bigmodel.cn/api/paas/v4`）：Key 经临时环境变量写入系统凭据库，不落盘、不打印；默认 **`glm-5.4`**，备用 `glm-5 / glm-5.2`；实测 `glm-5.4 / glm-5 / glm-5.2 / glm-4.5-air` 均 `ok`，`glm-4.7-flash` 返回 429 已从目录移除。
+- `scripts/selftest.mjs` 默认模型改为 `deepseek-flash`，新增 `LLM_ALT_MODEL`（默认 `deepseek-v4-pro`）用于切换模型断言。
+- 回归：`pytest` **190 passed, 3 skipped**（新增 Gemini 4 省略 temperature、Gemini 3 保留 temperature 两项测试）；`tsc --noEmit` 通过；重启后端后 `/providers/vendors` 返回全部新预置。

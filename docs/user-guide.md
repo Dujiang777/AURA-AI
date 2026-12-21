@@ -84,10 +84,15 @@ npm run dev
 
 1. 点击右上角「新增模型服务」（空态下也可以直接点四个快速模板）。
 2. 选择**快速模板**（会预填服务类型、名称、Base URL、模型）：
-   - **DeepSeek**（OpenAI 兼容）：`https://api.deepseek.com/v1`，默认模型 `deepseek-chat`，备用模型 `deepseek-reasoner`
-   - **OpenAI**（官方）：Base URL 留空走 `https://api.openai.com/v1`，默认模型需自己填（例如 `gpt-4o` 或你账号可用的模型名）
-   - **Anthropic**（官方）：Base URL 留空走 `https://api.anthropic.com/v1`，默认模型例如 `claude-sonnet-4-5`
-   - **Ollama 本地**（无需 Key）：留空走 `http://127.0.0.1:11434`，默认模型填本机已拉取的模型名（例如 `qwen2.5`）
+   - **DeepSeek**（OpenAI 兼容）：`https://api.deepseek.com/v1`，默认模型 `deepseek-flash`，备用模型 `deepseek-v4-pro`
+   - **OpenAI**（官方）：Base URL 留空走 `https://api.openai.com/v1`，预置 `gpt-6.2-sol`（默认）/ `gpt-6.1-terra` / `gpt-6-luna` / `gpt-6.3-astra`
+   - **Anthropic**（官方）：Base URL 留空走 `https://api.anthropic.com/v1`，预置 `claude-sonnet-5-5`（默认）/ `claude-haiku-5-5` / `claude-opus-5-5` / `claude-fable-5-2`
+   - **Google Gemini**（官方）：Base URL 留空走 `https://generativelanguage.googleapis.com/v1beta`，预置 `gemini-3.8-flash`（默认）/ `gemini-4-carbon` / `gemini-3.5-flash-lite`
+   - **智谱 AI**：`https://open.bigmodel.cn/api/paas/v4`，预置 `glm-5.4`（默认）/ `glm-5` / `glm-5.2`（GLM-4.7-Flash 免费档实测易 429 限流，未列入预置）
+   - **通义千问**：`https://dashscope.aliyuncs.com/compatible-mode/v1`，预置 `qwen4-max`（默认）/ `qwen3.8-flash` / `qwen3.8-max`
+   - **月之暗面 / Kimi**：`https://api.moonshot.cn/v1`，预置 `kimi-k3.1-pro`（默认）/ `kimi-k3`
+   - **小米 MiMo**：`https://api.xiaomimimo.com/v1`，预置 `mimo-v2.6-flash`（默认）/ `mimo-v2.6-pro` / `mimo-v2.6-pro-ultraspeed`
+   - **Ollama 本地**（无需 Key）：留空走 `http://127.0.0.1:11434`，预置 `qwen3.8`（默认）/ `gpt-oss:20b` / `qwen4`，也可改成你本机已拉取的任意模型名
 3. 核对或修改字段：服务名称、服务类型（已有服务的类型不可修改）、Base URL（OpenAI 兼容必填；只接受 `http://` 或 `https://`，不允许内嵌账号密码，不接受 3xx 重定向）、默认模型、备用模型（逗号分隔）、API Key（密码框，仅保存到系统凭据库，界面不回显）。
 4. 可以先点**「测试连接」**：不会保存任何内容，用当前表单里的值向模型发一句「请只回复：ok」，成功显示「连接成功 · 耗时 · 模型 · 回复」，失败显示原因与错误码。
 5. 点**「保存并启用」**。保存后服务卡片会出现：服务名、类型标签、默认徽标、Base URL、默认与备用模型、Key 状态。
@@ -386,10 +391,10 @@ npm run dev
 | `provider_error` / `provider_unavailable` | 上游 5xx 或服务暂不可用：稍后重试 |
 
 **模型回复很慢或质量不好？**
-回复由你所选的上游模型生成，速度与质量取决于服务商和所选模型（例如 `deepseek-reasoner` 思考型模型首包更慢）。可在对话输入区的模型下拉里随时换模型；应用只负责转发与流式展示。多智能体任务使用默认服务，换默认服务请到模型中心「设为默认」。
+回复由你所选的上游模型生成，速度与质量取决于服务商和所选模型（例如 `deepseek-v4-pro` 等思考型模型首包更慢）。可在对话输入区的模型下拉里随时换模型；应用只负责转发与流式展示。多智能体任务使用默认服务，换默认服务请到模型中心「设为默认」。
 
 **Ollama 怎么用？**
-本机安装并启动 Ollama、拉取模型后，在模型中心「新增模型服务」→ 模板「Ollama 本地」→ 默认模型填模型名（例如 `qwen2.5`）→ 测试连接 → 保存。Ollama 通常不需要 API Key，设为默认后也可用于多智能体任务。
+本机安装并启动 Ollama、拉取模型后，在模型中心「新增模型服务」→ 模板「Ollama 本地」→ 默认模型填模型名（例如 `qwen3.8` 或 `gpt-oss:20b`）→ 测试连接 → 保存。Ollama 通常不需要 API Key，设为默认后也可用于多智能体任务。
 
 **没有 API Key 能用吗？**
 可以用本地 Ollama（无需 Key）。云端服务（OpenAI / Anthropic / DeepSeek 等）至少需要一个可用 Key 才能对话 / 发起任务；Key 只保存在系统凭据库。
@@ -491,4 +496,10 @@ npm run dev
 
 - 「模型中心」已可添加 Kimi 供应商（`https://api.moonshot.cn/v1`）。Kimi K2.6+ / K3 系列是推理模型：会先产生思考内容再输出正文，本应用只把正文显示在对话里。
 - 新版 Kimi 模型要求 `temperature=1`，应用已对 Moonshot 端点自动适配，无需手动改参数；「测试连接」会为推理过程预留 token 预算，不再误报空回复。
-- 若某个旧模型名测试返回 404（例如 `kimi-k2-0905-preview`），在模型中心点「获取模型」刷新目录，选当前可用的模型即可。
+- 若某个旧模型名测试返回 404（例如 `kimi-k2-0905-preview`、`kimi-k3.1-pro-highspeed`），在模型中心点「获取模型」刷新目录，选当前可用的模型即可。
+
+
+### 6F.7 小米 MiMo 接入说明
+
+- 「模型中心」供应商预置新增「小米 MiMo」（`https://api.xiaomimimo.com/v1`，OpenAI 兼容）；配置 API Key 后点「获取模型」可拉取目录，语音类模型（ASR / TTS）不进聊天模型下拉。
+- 当前可用：`mimo-v2.6-flash`（默认，均衡）/ `mimo-v2.6-pro` / `mimo-v2.6-pro-ultraspeed`；各服务商的默认模型与备用模型可在模型中心随时切换。
