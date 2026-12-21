@@ -244,7 +244,20 @@ export function decideToolApproval(
   approvalId: string,
   decision: 'approve' | 'reject',
   note = '',
-): Promise<{ approval: import('./types').ToolApprovalRecord; resumed_execution?: boolean }> {
+): Promise<{
+  approval: import('./types').ToolApprovalRecord;
+  resumed_execution?: boolean;
+  execution?: {
+    ok: boolean;
+    tool?: string;
+    risk?: string;
+    data?: Record<string, unknown> | null;
+    error?: string;
+    error_code?: string;
+    duration_ms?: number;
+    output_preview?: string;
+  };
+}> {
   return apiPost(`/api/v1/tools/approvals/${approvalId}/decide`, { decision, note });
 }
 
@@ -486,4 +499,35 @@ export function addTaskStep(
 
 export function deleteTaskStep(taskId: string, stepId: string): Promise<{ deleted: boolean }> {
   return apiDelete(`/api/v1/tasks/${taskId}/steps/${stepId}`);
+}
+
+// --------------------------------------------------------------------------- MCP 管理
+
+export function fetchMcpServers(): Promise<{
+  servers: import('./types').McpServer[];
+  total: number;
+  enabled: number;
+  total_tools: number;
+}> {
+  return apiGet('/api/v1/mcp/servers');
+}
+
+export function createMcpServer(body: import('./types').McpServerPayload): Promise<{ server: import('./types').McpServer }> {
+  return apiPost('/api/v1/mcp/servers', body);
+}
+
+export function patchMcpServer(
+  id: string,
+  body: Partial<import('./types').McpServerPayload>,
+): Promise<{ server: import('./types').McpServer }> {
+  return apiPatch(`/api/v1/mcp/servers/${id}`, body);
+}
+
+export function deleteMcpServer(id: string): Promise<{ deleted: boolean }> {
+  return apiDelete(`/api/v1/mcp/servers/${id}`);
+}
+
+export function testMcpServer(id: string): Promise<import('./types').McpTestResult> {
+  // 真实探测要启动子进程 / 访问 HTTP 端点，留足 45s
+  return apiPost(`/api/v1/mcp/servers/${id}/test`, {}, 45000);
 }

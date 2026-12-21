@@ -340,13 +340,18 @@ async def _persist_agent_message(
 async def complete(
     target: ChatTarget, turns: list[ChatTurn], *, max_tokens: int, timeout: float | None = None, temperature: float = 0.4
 ) -> Completion:
-    """非流式消费一次模型调用：累计文本与用量；上游未返回用量时按字符数估算。"""
+    """非流式消费一次模型调用：累计文本与用量；上游未返回用量时按字符数估算。
 
-    async def run() -> Completion:
+    推理模型（例如 DeepSeek 的 flash）会先把 max_tokens 全部用在 reasoning_content 上，
+    导致 content 为空（finish_reason=length）。这里遇到空回复时自动放大预算重试一次，
+    并累计两次调用的 Token 用量，避免把空内容当作模型真实答复。
+    """
+
+    async def once(limit: int) -> Completion:
         parts: list[str] = []
         prompt_tokens = 0
         completion_tokens = 0
-        async for chunk in stream_chat(target, turns, temperature=temperature, max_tokens=max_tokens):
+        async for chunk in stream_chat(target, turns, temperature=temperature, max_tokens=limit):
             if chunk.type == "delta" and chunk.text:
                 parts.append(chunk.text)
             elif chunk.type == "usage":
@@ -358,6 +363,17 @@ async def complete(
         if completion_tokens <= 0:
             completion_tokens = max(1, len(text) // 2)
         return Completion(text=text, prompt_tokens=prompt_tokens, completion_tokens=completion_tokens)
+
+    async def run() -> Completion:
+        first = await once(max_tokens)
+        if first.text:
+            return first
+        second = await once(max(max_tokens * 3, 1600))
+        return Completion(
+            text=second.text,
+            prompt_tokens=first.prompt_tokens + second.prompt_tokens,
+            completion_tokens=first.completion_tokens + second.completion_tokens,
+        )
 
     if timeout is None:
         return await run()

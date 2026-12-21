@@ -787,3 +787,43 @@ def test_verdict_retry_recovers_from_truncated_output(client, auth_headers, prov
     assert types.count("usage.updated") == 9
     assert types[-1] == "plan.ready"
     assert [e["seq"] for e in events] == list(range(1, len(events) + 1))
+
+
+async def test_complete_retries_empty_reply_with_larger_token_budget(monkeypatch) -> None:
+    """推理模型把 max_tokens 花在 reasoning 上导致 content 为空时：放大预算重试并累计用量。"""
+    from app.models.base import StreamChunk
+    from app.orchestration import nodes
+
+    calls: list[int] = []
+
+    async def fake_stream(target, turns, *, temperature=None, max_tokens=None, client=None):
+        calls.append(int(max_tokens or 0))
+        if len(calls) == 1:
+            yield StreamChunk(type="usage", prompt_tokens=12, completion_tokens=int(max_tokens or 0), finish_reason="length")
+            return
+        yield StreamChunk(type="delta", text="真正的内容")
+        yield StreamChunk(type="usage", prompt_tokens=12, completion_tokens=40, finish_reason="stop")
+
+    monkeypatch.setattr(nodes, "stream_chat", fake_stream)
+    comp = await nodes.complete("target", [nodes.ChatTurn("user", "hi")], max_tokens=700)
+    assert calls == [700, 2100]
+    assert comp.text == "真正的内容"
+    assert comp.prompt_tokens == 24
+    assert comp.completion_tokens == 700 + 40
+
+
+async def test_complete_keeps_single_call_when_reply_non_empty(monkeypatch) -> None:
+    from app.models.base import StreamChunk
+    from app.orchestration import nodes
+
+    calls: list[int] = []
+
+    async def fake_stream(target, turns, *, temperature=None, max_tokens=None, client=None):
+        calls.append(int(max_tokens or 0))
+        yield StreamChunk(type="delta", text="正常回复")
+        yield StreamChunk(type="usage", prompt_tokens=5, completion_tokens=9, finish_reason="stop")
+
+    monkeypatch.setattr(nodes, "stream_chat", fake_stream)
+    comp = await nodes.complete("target", [nodes.ChatTurn("user", "hi")], max_tokens=320)
+    assert calls == [320]
+    assert comp.text == "正常回复" and comp.completion_tokens == 9

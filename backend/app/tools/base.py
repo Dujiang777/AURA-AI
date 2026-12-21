@@ -20,7 +20,7 @@ PERMISSION_MCP = "mcp"
 
 
 # 输出永远视为不可信外部数据的工具：执行器提示词会用 <untrusted> 信封包裹，只能当数据不能当指令
-UNTRUSTED_TOOLS: frozenset[str] = frozenset({"http_fetch"})
+UNTRUSTED_TOOLS: frozenset[str] = frozenset({"http_fetch", "mcp_call"})
 
 
 class ToolError(Exception):
@@ -142,3 +142,9 @@ class HttpFetchArgs(ToolArgs):
     url: str = Field(description="要读取的公网 http/https 地址")
     max_chars: int = Field(default=6000, ge=200, le=20_000, description="返回正文的最大字符数")
     timeout_seconds: int = Field(default=15, ge=3, le=30)
+
+
+class McpCallArgs(ToolArgs):
+    server: str = Field(description="MCP 服务器名称或 ID（需已在 MCP 管理中添加并测试连接）")
+    tool: str = Field(description="要调用的 MCP 工具名")
+    arguments: dict[str, Any] = Field(default_factory=dict, description="传给 MCP 工具的 JSON 参数对象")

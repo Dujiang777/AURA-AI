@@ -36,6 +36,7 @@ FEATURE_MATRIX: list[dict[str, str]] = [
     {"key": "task_tree_edit", "title": "任务树编辑（步骤增删改 / 手动跳过）", "phase": "阶段七", "status": "ready"},
     {"key": "data_restore", "title": "导出数据导入恢复（dry-run 先行）", "phase": "阶段七", "status": "ready"},
     {"key": "workflows", "title": "工作流（步骤 DAG / 拓扑执行 / 运行可视化）", "phase": "阶段七", "status": "ready"},
+    {"key": "mcp", "title": "MCP 管理（stdio / Streamable HTTP · 工具发现 · 高风险审批调用）", "phase": "增量", "status": "ready"},
 ]
 
 

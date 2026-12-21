@@ -22,7 +22,7 @@ from ...security.commands import describe_policy
 from ...storage.db import get_sessionmaker
 from ...storage.models import Approval, Task, ToolCall, now_ms
 from ...tools.base import ToolContext
-from ...tools.gateway import GatewayError, execute as gateway_execute
+from ...tools.gateway import GatewayError, execute as gateway_execute, execute_after_approval
 from ...tools.registry import describe_registry
 from ...core.config import get_settings
 
@@ -160,7 +160,33 @@ async def decide(approval_id: str, payload: ApprovalDecision) -> dict[str, Any]:
                 "tool.rejected",
                 {"approval_id": approval_id, "message": "用户拒绝了高风险工具调用"},
             )
+    elif payload.decision == "approve" and data.get("tool_call_id"):
+        # 非任务场景（工具中心手动执行 / MCP 试运行）：批准后立即执行挂起的工具调用
+        data["execution"] = await _execute_manual_approved(str(data["tool_call_id"]))
     return {"approval": data}
+
+
+async def _execute_manual_approved(tool_call_id: str) -> dict[str, Any]:
+    """审批通过后执行挂起的手动工具调用（仍走完整网关与一次性消费校验）。"""
+    settings = get_settings()
+    settings.ensure_dirs()
+    ctx = ToolContext(workspace_root=settings.workspace_root, step_id="manual_approved")
+    try:
+        result = await execute_after_approval(tool_call_id, ctx)
+    except GatewayError as exc:
+        return {"ok": False, "error": exc.message, "error_code": exc.code}
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "error": f"执行失败：{type(exc).__name__}", "error_code": "internal_error"}
+    return {
+        "ok": result.ok,
+        "tool": result.tool_name,
+        "risk": result.risk.value,
+        "data": result.data,
+        "error": result.error,
+        "error_code": result.error_code,
+        "duration_ms": result.duration_ms,
+        "output_preview": result.output_preview,
+    }
 
 
 @router.post("/execute")

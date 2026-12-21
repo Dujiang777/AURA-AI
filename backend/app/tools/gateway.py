@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import time
 from typing import Any
@@ -82,7 +83,20 @@ def _clip_args(args: dict[str, Any]) -> dict[str, Any]:
         elif isinstance(value, (int, float, bool)) or value is None:
             out[key] = value
         else:
-            out[key] = sanitize_output(str(value), 500)
+            # 嵌套对象（如 mcp_call 的 arguments）保留 JSON 结构：审批通过后要原样重放给工具，
+            # 不能像以前那样字符串化，否则参数校验必然失败。超长则退化为截断字符串。
+            try:
+                encoded = json.dumps(value, ensure_ascii=False)
+            except (TypeError, ValueError):
+                out[key] = sanitize_output(str(value), 500)
+                continue
+            if len(encoded) <= 4000:
+                try:
+                    out[key] = json.loads(encoded)
+                except ValueError:
+                    out[key] = sanitize_output(encoded, 500)
+            else:
+                out[key] = sanitize_output(encoded, 500)
     return out
 
 
@@ -188,6 +202,32 @@ async def execute(
             )
             raise GatewayError("command_denied", result.error, result)
         effective_risk = _risk_of(verdict.risk, effective_risk)
+
+    # 对 mcp_call：先预检服务器存在 / 已启用 / 工具在已探测目录中（不联网），避免无效审批
+    if tool.name == "mcp_call":
+        from ..mcp.client import McpError as McpCallError
+        from ..mcp.service import precheck_call
+
+        try:
+            await precheck_call(parsed.server, parsed.tool)  # type: ignore[attr-defined]
+        except McpCallError as exc:
+            result = ToolResult(
+                ok=False,
+                tool_name=tool.name,
+                risk=RiskLevel.HIGH,
+                error=exc.message,
+                error_code=exc.code,
+            )
+            await _write_audit(
+                tool_name=tool.name,
+                args=raw_args,
+                result=result,
+                task_id=ctx.task_id,
+                step_id=ctx.step_id,
+                agent_id=ctx.agent_id,
+                status="denied" if exc.code == "mcp_disabled" else "failed",
+            )
+            raise GatewayError(exc.code, result.error, result) from exc
 
     needs_approval = effective_risk is RiskLevel.HIGH
 
@@ -343,6 +383,8 @@ def _target_summary(tool_name: str, args: dict[str, Any]) -> str:
     if tool_name == "run_command":
         cmd = args.get("command")
         return cmd if isinstance(cmd, str) else " ".join(str(c) for c in (cmd or []))
+    if tool_name == "mcp_call":
+        return f"{args.get('server') or '?'} · {args.get('tool') or '?'}"
     return tool_name
 
 

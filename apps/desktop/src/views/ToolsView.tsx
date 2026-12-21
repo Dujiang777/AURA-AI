@@ -441,7 +441,7 @@ export default function ToolsView({ onBack }: { onBack: () => void }) {
               文件读写（路径沙箱 / 写前备份 / 删除需审批）、白名单终端命令（无 shell）、受限网络读取（
               <span className="mono text-[10.5px]">http_fetch</span>
               ：仅公网 80/443 只读，拒绝内网 / 回环 / 保留地址，逐跳校验跳转，返回内容标记为不可信外部数据）。
-              浏览器操作、MCP 仍为规划中，网关会明确拒绝而不是假装可用。
+              MCP 外部工具已接入（在「MCP 管理」添加并测试连接后，经 mcp_call 调用：高风险、每次审批、结果标记为不可信外部数据）；浏览器操作仍为规划中，网关会明确拒绝而不是假装可用。
               <span className="text-ink"> 方案批准后</span>
               的步骤会经执行器翻译为工具调用；高风险步骤再次进入本页审批。
             </div>

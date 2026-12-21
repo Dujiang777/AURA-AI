@@ -124,19 +124,8 @@ export interface ModuleInfo {
   icon: LucideIcon;
 }
 
-/** 尚未实现的模块：如实描述规划内容，不伪装成可用功能 */
-export const MODULES: Partial<Record<ViewKey, ModuleInfo>> = {
-  mcp: {
-    title: 'MCP 管理',
-    phase: '规划中',
-    tagline: 'MCP Server · 工具与资源',
-    intro:
-      '接入 Model Context Protocol 服务仍在规划中，不属于已交付的阶段一～六范围。当前 Tool Gateway 对 mcp 权限一律拒绝，不伪装成可用能力；' +
-      '落地后再提供：配置连接方式、启停、工具与资源列表，并逐项设置工具权限。',
-    capabilities: ['添加 / 删除 MCP Server', 'stdio 与 HTTP 连接配置', '工具与资源列表查看', '连接错误隔离与权限设置'],
-    icon: Plug,
-  },
-};
+/** 尚未实现的模块：如实描述规划内容，不伪装成可用功能（当前已无整页规划模块） */
+export const MODULES: Partial<Record<ViewKey, ModuleInfo>> = {};
 
 export const PRESET_AGENTS: { key: string; name: string; role: string }[] = [
   { key: 'supervisor', name: 'Supervisor · 总指挥', role: '分析需求、决定复杂度、组队、裁决是否继续讨论' },

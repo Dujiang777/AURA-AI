@@ -504,3 +504,26 @@ class WorkflowRunStep(Base):
     finished_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
     __table_args__ = (Index("ix_workflow_run_steps_run_key", "run_id", "step_key", unique=True),)
+
+
+# --------------------------------------------------------------------------- MCP 服务器（增量）
+
+
+class McpServer(TimestampMixin, Base):
+    __tablename__ = "mcp_servers"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    name: Mapped[str] = mapped_column(String(120), default="", nullable=False)
+    transport: Mapped[str] = mapped_column(String(10), default="stdio", nullable=False)  # stdio | http
+    command: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    args: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    # 仅保存环境变量名；变量值写入系统凭据库（mcp:{id}:{KEY}），与 API Key 同一安全边界
+    env_keys: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    url: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    # 最近一次连接探测缓存：工具 / 资源目录（不包含任何调用结果）
+    tools: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, nullable=False)
+    resources: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, nullable=False)
+    last_status: Mapped[str] = mapped_column(String(16), default="", nullable=False)  # '' | 'ok' | 'error'
+    last_error: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    last_checked_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)

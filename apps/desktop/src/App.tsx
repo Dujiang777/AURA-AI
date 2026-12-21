@@ -12,6 +12,7 @@ import ChatView from './views/ChatView';
 import DebateView from './views/DebateView';
 import HistoryView from './views/HistoryView';
 import KnowledgeView from './views/KnowledgeView';
+import McpView from './views/McpView';
 import ModelCenterView from './views/ModelCenterView';
 import PlannedView from './views/PlannedView';
 import ProjectsView from './views/ProjectsView';
@@ -391,6 +392,8 @@ export default function App() {
     );
   } else if (view === 'tools') {
     content = <ToolsView onBack={() => setView('recent')} />;
+  } else if (view === 'mcp') {
+    content = <McpView onBack={() => setView('recent')} onOpenTools={() => setView('tools')} />;
   } else if (view === 'workspace') {
     content = <WorkspaceView onBack={() => setView('recent')} />;
   } else if (view === 'projects') {

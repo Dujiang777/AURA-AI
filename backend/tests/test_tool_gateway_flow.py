@@ -74,10 +74,10 @@ def test_tool_catalog_and_approvals_api(client, auth_headers):
     assert res.status_code == 200
     body = res.json()
     names = {t["name"] for t in body["tools"]}
-    assert "read_file" in names and "run_command" in names and "http_fetch" in names
+    assert "read_file" in names and "run_command" in names and "http_fetch" in names and "mcp_call" in names
     planned = {p["key"] for p in body["permissions"] if p.get("status") == "planned"}
-    assert {"browser", "mcp"} <= planned
-    assert "network" not in planned
+    assert planned == {"browser"}
+    assert "network" not in planned and "mcp" not in planned
     assert body["approval_ttl_minutes"] == 15
 
     res2 = client.get(f"{TOOLS}/approvals", headers=auth_headers)

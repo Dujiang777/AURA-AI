@@ -1010,3 +1010,55 @@ export interface WorkflowRunInfo {
   updated_at: number;
   steps?: WorkflowRunStepInfo[];
 }
+
+// --------------------------------------------------------------------------- MCP 管理（增量）
+
+export interface McpTool {
+  name: string;
+  description: string;
+  input_schema: Record<string, unknown>;
+}
+
+export interface McpResource {
+  uri: string;
+  name: string;
+  description: string;
+  mime_type: string;
+}
+
+export interface McpServer {
+  id: string;
+  name: string;
+  transport: 'stdio' | 'http';
+  command: string;
+  args: string[];
+  env_keys: string[];
+  url: string;
+  enabled: boolean;
+  tools: McpTool[];
+  resources: McpResource[];
+  tool_count: number;
+  last_status: '' | 'ok' | 'error';
+  last_error: string;
+  last_checked_at: number | null;
+  summary: string;
+  created_at: number;
+  updated_at: number;
+}
+
+export interface McpServerPayload {
+  name: string;
+  transport: 'stdio' | 'http';
+  command?: string;
+  args?: string[];
+  env?: Record<string, string>;
+  url?: string;
+  enabled?: boolean;
+}
+
+export interface McpTestResult {
+  ok: boolean;
+  error: string;
+  protocol_version: string;
+  server: McpServer;
+}

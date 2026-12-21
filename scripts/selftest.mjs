@@ -253,7 +253,8 @@ async function main() {
     // ------------------------------------------------------------------ 4) 模型中心：配置 DeepSeek
     await text('尚未配置模型服务').click();
     await page.getByRole('heading', { name: '模型中心' }).waitFor({ timeout: 8000 });
-    check('模型中心空态与快速模板', (await text('还没有配置任何模型服务').isVisible()) && (await page.getByRole('button', { name: /DeepSeek/ }).isVisible()));
+    await page.getByRole('button', { name: /DeepSeek/ }).first().waitFor({ timeout: 6000 });
+    check('模型中心空态与快速模板', (await text('还没有配置任何模型服务').isVisible()) && (await page.getByRole('button', { name: /DeepSeek/ }).first().isVisible()));
     await shot('03-models-empty.png');
 
     await page.getByRole('button', { name: /DeepSeek/ }).first().click();
@@ -501,7 +502,7 @@ async function main() {
     await page.getByRole('button', { name: '新增模型服务' }).click();
     const dialog2 = page.getByRole('dialog', { name: '新增模型服务' });
     await dialog2.getByRole('button', { name: /Ollama/ }).first().click();
-    await dialog2.getByPlaceholder('例如 qwen2.5').fill('qwen2.5:7b');
+    await dialog2.getByPlaceholder('例如 qwen3.8').fill('qwen3.8');
     await dialog2.getByRole('button', { name: '保存并启用' }).click();
     await dialog2.waitFor({ state: 'detached', timeout: 8000 });
     await page.locator('article', { hasText: 'Ollama' }).first().waitFor({ timeout: 5000 });

@@ -34,6 +34,7 @@ from ...storage.models import (
     DebateSession,
     Document,
     DocumentChunk,
+    McpServer,
     Memory,
     Message,
     Task,
@@ -54,6 +55,7 @@ CLEAR_DOMAINS = {
     "debates": "多模型讨论（全部子表）",
     "documents": "知识库文档与切片",
     "memories": "记忆",
+    "mcp_servers": "MCP 服务器配置",
 }
 
 _EXPORT_TABLES: list[tuple[str, Any]] = [
@@ -74,6 +76,7 @@ _EXPORT_TABLES: list[tuple[str, Any]] = [
     ("debate_revisions", DebateRevision),
     ("debate_conclusions", DebateConclusion),
     ("debate_events", DebateEvent),
+    ("mcp_servers", McpServer),
 ]
 
 
@@ -306,6 +309,8 @@ async def clear_data(payload: ClearRequest) -> dict:
             stats["document_chunks"] = int((await session.execute(select(func.count()).select_from(DocumentChunk))).scalar_one())
         if "memories" in payload.domains:
             stats["memories"] = int((await session.execute(select(func.count()).select_from(Memory))).scalar_one())
+        if "mcp_servers" in payload.domains:
+            stats["mcp_servers"] = int((await session.execute(select(func.count()).select_from(McpServer))).scalar_one())
 
         if not payload.confirm:
             return {"confirmed": False, "dry_run": stats, "domains": payload.domains}
@@ -316,7 +321,7 @@ async def clear_data(payload: ClearRequest) -> dict:
             DebateEvent, DebateConclusion, DebateRevision, DebateOpinion,
             DebateMessage, DebateRound, DebateParticipant, DebateSession,
             ToolCall, Approval, TaskEvent, Task,
-            Message, Conversation, Memory,
+            Message, Conversation, Memory, McpServer,
         ]
         # 按用户选择的域裁剪
         domain_tables: dict[str, set[str]] = {
@@ -332,10 +337,21 @@ async def clear_data(payload: ClearRequest) -> dict:
             },
             "documents": {"DocumentChunk", "Document"},
             "memories": {"Memory"},
+            "mcp_servers": {"McpServer"},
         }
         allowed: set[str] = set()
         for d in payload.domains:
             allowed |= domain_tables[d]
+        if "mcp_servers" in payload.domains:
+            # 先清理系统凭据库中这些服务器的环境变量，再删除数据库行（不留孤儿密钥）
+            from ...mcp.service import drop_env_secrets
+
+            rows = (await session.execute(select(McpServer))).scalars().all()
+            for row in rows:
+                try:
+                    drop_env_secrets(row.id, list(row.env_keys or []))
+                except Exception:  # noqa: BLE001 - 凭据库异常不阻断数据清除（数据库行仍删除）
+                    pass
         for model in order:
             if model.__name__ in allowed:
                 await session.execute(delete(model))

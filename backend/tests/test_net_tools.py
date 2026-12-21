@@ -202,7 +202,7 @@ def test_gateway_executes_http_fetch_and_audits(app_env, tmp_path, monkeypatch) 
     assert "hello web" in result.output_preview
 
 
-def test_registry_network_ready_browser_and_mcp_still_planned() -> None:
+def test_registry_network_ready_browser_only_planned() -> None:
     from app.tools.registry import describe_registry
 
     data = describe_registry()
@@ -210,8 +210,9 @@ def test_registry_network_ready_browser_and_mcp_still_planned() -> None:
     assert "http_fetch" in names
     perms = {p["key"]: p for p in data["permissions"]}
     assert perms["network"]["status"] == "ready" and perms["network"]["tools"] == ["http_fetch"]
+    assert perms["mcp"]["status"] == "ready" and perms["mcp"]["tools"] == ["mcp_call"]
     planned = {k for k, p in perms.items() if p["status"] == "planned"}
-    assert planned == {"browser", "mcp"}
+    assert planned == {"browser"}
 
 
 def test_wrap_untrusted_cannot_be_escaped() -> None:
