@@ -181,7 +181,7 @@ async def test_test_connection_ok(fake_llm):
     assert result["latency_ms"] >= 0
     assert result["prompt_tokens"] == 4
     assert result["completion_tokens"] == 1
-    assert fake_llm.requests[0]["body"]["max_tokens"] == 16
+    assert fake_llm.requests[0]["body"]["max_tokens"] == 256
 
 
 async def test_test_connection_empty_response(fake_llm):
@@ -197,3 +197,26 @@ def test_build_http_client_no_redirects():
     import asyncio
 
     asyncio.run(client.aclose())
+
+
+# --------------------------------------------------------------------------- Moonshot / Kimi 温度兼容
+
+
+async def test_moonshot_temperature_forced_to_one(fake_llm):
+    """Kimi K2.6+ 只接受 temperature=1：Moonshot 端点的非 1 温度须归一成 1。"""
+    fake_llm.push(["ok"], usage=(1, 1))
+    t = target(base_url="https://api.moonshot.cn/v1", model="kimi-k3.1-pro")
+    chunks = [c async for c in adapters.stream_chat(t, [ChatTurn("user", "hi")], temperature=0.0, client=fake_llm.client())]
+    assert "".join(c.text for c in chunks if c.type == "delta") == "ok"
+    assert fake_llm.requests[0]["body"]["temperature"] == 1.0
+
+    fake_llm.push(["ok"], usage=(1, 1))
+    chunks = [c async for c in adapters.stream_chat(t, [ChatTurn("user", "hi")], temperature=0.35, client=fake_llm.client())]
+    assert fake_llm.requests[1]["body"]["temperature"] == 1.0
+
+
+async def test_non_moonshot_keeps_requested_temperature(fake_llm):
+    fake_llm.push(["ok"], usage=(1, 1))
+    t = target(base_url="https://llm.test/v1", model="deepseek-chat")
+    _ = [c async for c in adapters.stream_chat(t, [ChatTurn("user", "hi")], temperature=0.2, client=fake_llm.client())]
+    assert fake_llm.requests[0]["body"]["temperature"] == 0.2

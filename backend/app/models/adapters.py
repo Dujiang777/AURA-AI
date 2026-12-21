@@ -53,6 +53,17 @@ class OpenAICompatAdapter(_BaseAdapter):
         super().__init__(base_url=base_url, api_key=api_key)
         self.kind = kind
 
+    def _normalize_temperature(self, model: str, temperature: float | None) -> float | None:
+        """Moonshot / Kimi 的 K2.6+ 模型只接受 temperature=1（其他值上游直接 400）。
+
+        按 Base URL 识别服务商，只对 Moonshot 端点覆写，不按模型名猜测第三方兼容服务。
+        """
+        if temperature is None:
+            return None
+        if "moonshot" in self.base_url.lower():
+            return 1.0
+        return temperature
+
     async def stream(
         self,
         turns: list[ChatTurn],
@@ -69,6 +80,7 @@ class OpenAICompatAdapter(_BaseAdapter):
         }
         if self.kind in {"openai", "openai_compatible"}:
             payload["stream_options"] = {"include_usage": True}
+        temperature = self._normalize_temperature(model, temperature)
         if temperature is not None:
             payload["temperature"] = temperature
         if max_tokens:
@@ -417,7 +429,9 @@ async def test_connection(target: ChatTarget, *, client: httpx.AsyncClient | Non
             target,
             [ChatTurn("user", "请只回复：ok")],
             temperature=0.0,
-            max_tokens=16,
+            # 推理型模型（Kimi K2.6+ / K3 等）会先输出 reasoning_content 再给 content，
+            # 16 token 会被推理过程全部吃掉导致误报「空回复」；留足预算。
+            max_tokens=256,
             client=client,
         ):
             if chunk.type == "delta":
