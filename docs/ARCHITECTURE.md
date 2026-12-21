@@ -293,7 +293,8 @@ class Tool(Protocol):
 - 命令策略：无 shell 元字符、默认拒绝未知命令、白名单只读 / 受控写入 / 危险高风险；环境变量白名单透传。
 - 工具级审批：15 分钟过期、一次性消费、TOCTOU 重校验；批准后 `resume_after_tool_approval` 从断点继续执行器。
 - 方案执行器：任务 `approved` 后按 `depends_on` 拓扑序推进 `plan.steps`；模型输出工具提案 JSON，网关决定是否执行；进度写 `task.result.execution`。
-- 浏览器 / 网络 / MCP 在 `describe_registry()` 标 `planned`，调用即 `unknown_tool`，不伪装可用。
+- 增量：`http_fetch`（受限网络读取，medium）与 `mcp_call`（MCP 外部工具，high）已注册；浏览器操作在 `describe_registry()` 仍标 `planned`，调用即 `unknown_tool`，不伪装可用。
+- MCP 管理（`app/mcp/client.py`、`app/mcp/service.py`、`app/api/routes/mcp.py`、`app/tools/mcp_tools.py`）：自实现 MCP JSON-RPC 2.0 客户端（stdio 子进程 / Streamable HTTP），握手后可发现工具与资源目录；`mcp_call` 经网关高风险审批后建立短连接调用并清理进程；环境变量值存系统凭据库，DB 只存变量名（`mcp_servers`，迁移 0005）。
 
 阶段三已落地的部分：任务级审批门（`approvals` 表的创建 / 决策 / 过期 / 409 守卫）、`approvals` 序列化、审批门前端、事件协议。安全细节见 `docs/SECURITY.md`。
 

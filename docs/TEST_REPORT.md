@@ -357,3 +357,17 @@
 - 既有断言同步：`test_tools.py`、`test_tool_gateway_flow.py` 的 `planned` 集合由 `{browser, network, mcp}` 更新为 `{browser, mcp}`，并断言 `http_fetch` 已注册。
 - 回归：后端 `pytest` **224 passed, 3 skipped**；前端 `tsc --noEmit` 通过。
 - 真实浏览器自检 `.selftest/ui-network.cjs` **12/12**：工具中心展示 `http_fetch` 卡片与「读取网络」可用、文案仍标注浏览器操作 / MCP 规划中；真实抓取 `https://example.com/` 返回 `untrusted=true`、`title=Example Domain`、`bytes_read=577`、`risk=medium`、`needs_approval=false`；`127.0.0.1:8765`、`169.254.169.254`、`file://` 全部 `blocked_url`；调用审计页出现 `http_fetch` 与 `blocked_url` 记录；无 console 错误。截图：`docs/screenshots/phase7/08-tools-network-catalog.png`、`09-tools-network-calls.png`。
+
+
+## 8. 补充：MCP 管理（2026-12-21）
+
+- 新增 `backend/tests/test_mcp.py`（10 项）与 `backend/tests/fake_mcp_server.py`（真实 JSON-RPC 行协议最小 MCP 服务器，支持 initialize / tools/list / resources/list / tools/call，含通知与 isError 场景）：
+  - 客户端：stdio 真实子进程握手 → tools / resources 发现 → echo / add / fail 调用；不存在命令 `spawn_failed`、进程提前退出 `connection_closed`；HTTP 传输 JSON 与 SSE 两种响应、`Mcp-Session-Id` 透传、404 错误。
+  - API：CRUD、重名校验 409、7 类非法配置 400、非法 transport 422、未鉴权 401；环境变量写入内存凭据库且数据库 / WAL / 接口 / 导出均无明文；PATCH 更新环境变量时删除旧键；删除服务器同步清理凭据；stdio 与 HTTP 探测成功 + 失败状态记录；连接配置变更清空缓存。
+  - 网关：`mcp_call` 高风险创建审批单（目标含「服务器 · 工具」）；批准后立即执行并返回 `approval.execution`（`echo` 结果 + `untrusted=true`）；拒绝不执行；工具 `isError` 执行失败；预检失败（服务器不存在 / 工具不存在 / 未测试 / 已停用）返回 400 且不创建审批单；嵌套 `arguments` 经审批重放保持 JSON 结构。
+  - 信封 / 注册表 / 导出：`mcp_call` 在 `UNTRUSTED_TOOLS`，执行器历史包裹 `<untrusted source="mcp_call">` 且内嵌标签无法逃逸；`_allowed_tools({"tools":["mcp"]}) == ["mcp_call"]`；权限表 `mcp=ready` 且 `planned == {"browser"}`；导出 `mcp_servers` 仅含 `env_keys` 不含密钥。
+- 新增 `backend/tests/test_tasks.py` 2 项：`complete()` 空回复放大预算重试（700 → 2100 并累计用量）、非空回复不重试。
+- 既有断言同步：`test_tools.py`、`test_tool_gateway_flow.py`、`test_net_tools.py` 的 `planned` 集合更新为 `{browser}`；`test_db.py` 期望表加入 `mcp_servers`、ready 集合加入 `mcp`。
+- 回归：后端 `pytest` **236 passed, 3 skipped**；前端 `tsc --noEmit` 通过。
+- 真实浏览器自检 `.selftest/ui-mcp.cjs` **17/17**：真实子进程握手 + 工具 / 资源展示、试运行触发审批、工具中心批准后审计出现 `mcp_call done`、权限卡 MCP 可用 / 浏览器仍规划中、删除清理无残留、无控制台错误。截图：`docs/screenshots/mcp/01-mcp-empty.png` – `08-mcp-after-delete.png`。
+- 主自检 `scripts/selftest.mjs` **77/77**（`LLM_MODEL=deepseek-flash LLM_ALT_MODEL=deepseek-v4-pro`；同步 Ollama 模型占位符、模型中心空态等待 vendors 按钮后再断言；推理模型空回复重试修复后讨论室 2 轮 × 3 席正常落库）。

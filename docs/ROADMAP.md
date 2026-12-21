@@ -565,3 +565,18 @@
 - **前端**：工具中心底部「当前已落地」文案改为文件 / 终端 / 受限网络三件套（浏览器操作、MCP 仍如实标规划中）；设置页「诚实标注」与 COMING NEXT 同步；`nav.ts` 删除已过时的 `tools` 规划卡片（工具中心早已是真实视图，仅 `mcp` 留在 `MODULES`）。
 - **验证**：`pytest` **224 passed, 3 skipped**（新增 `tests/test_net_tools.py` 34 项：22 组不安全 URL、DNS 内网拦截、302 到 127.0.0.1 拦截且不发第二跳、HTML 转纯文本、400KB / 字符截断、二进制与 404、网关审计、信封转义、提示词包裹）；`tsc --noEmit` 通过；真实浏览器自检 `.selftest/ui-network.cjs` **12/12**（截图 `docs/screenshots/phase7/08-tools-network-catalog.png`、`09-tools-network-calls.png`）；实测抓取 `https://example.com/` 成功（title `Example Domain`、577 bytes、约 0.8s），`http://127.0.0.1:8765/healthz`、`http://169.254.169.254/latest/meta-data/`、`file:///C:/Windows/win.ini`、`https://example.com:8080/` 全部返回 `blocked_url` 并写入 `tool_calls` 审计。
 - **仍未实现（如实标注）**：浏览器操作（导航 / 截图 / 表单，需要真实浏览器引擎）、MCP 外部工具、向量语义检索；`network` 为 medium 风险不逐次弹审批只写审计，DNS 解析后校验再连接的理论重绑定窗口记录在 `docs/SECURITY.md §6B`。
+
+
+### 补充（2026-12-21）· MCP 管理（阶段七增量）
+
+- **新增后端模块** `backend/app/mcp/`：
+  - `client.py`：自实现 MCP 协议客户端（JSON-RPC 2.0，不引入第三方 SDK）。`initialize` 握手 + `notifications/initialized` → `tools/list` / `resources/list` / `tools/call`；stdio 传输为 asyncio 子进程按行 JSON（`CREATE_NO_WINDOW`、stdout 4MB 行上限、跳过非 JSON 行与服务器通知、服务器反向请求回 `-32601`、stderr 尾部仅用于诊断、关闭即回收进程）；HTTP 传输为 POST JSON-RPC（同时解析 `application/json` 与 `text/event-stream`，透传并保存 `Mcp-Session-Id`，`trust_env=False` 不走代理，不跟随重定向）；单请求超时 20s，探测 15s。
+  - `service.py`：配置校验（名称 / 命令 / 参数 / 环境变量名 / URL，拒绝内嵌凭据与非 http(s)）；环境变量值写系统凭据库（`mcp:{server_id}:{KEY}`），DB 只存 `env_keys`；`test_server` 真实探测并缓存工具 / 资源目录与 `last_status`；`precheck_call` 在网关创建审批单前检查服务器存在 / 已启用 / 工具在缓存目录；`execute_mcp_call` 输出截断 20000 字并标 `untrusted`。
+  - `tools/mcp_tools.py`：新增 `mcp_call`（权限 `mcp`、风险 `high`、参数 `server` / `tool` / `arguments`），`UNTRUSTED_TOOLS` 加入 `mcp_call`；网关对 `mcp_call` 做预检并把嵌套 `arguments` 以 JSON 结构保留进审批挂起参数（修复 `_clip_args` 曾把嵌套对象字符串化导致批准后重放失败的问题）；审批单目标显示「服务器 · 工具」。
+  - `api/routes/mcp.py`：`GET/POST /api/v1/mcp/servers`、`PATCH/DELETE /servers/{id}`、`POST /servers/{id}/test`（返回 `ok` / `error` / `server` 结构化结果）；连接配置变更清空目录缓存；删除服务器同步清理凭据库环境变量。
+  - 数据管理：导出 / 导入纳入 `mcp_servers`（不含密钥）；清除域新增 `mcp_servers` 并先清理凭据库条目；`FEATURE_MATRIX` 新增 `mcp=ready`（`test_db` 同步）。
+  - 非任务场景审批闭环：`POST /tools/approvals/{id}/decide` 批准且无 `task_id` 时（工具中心手动执行 / MCP 试运行），立即执行挂起的工具调用并在响应返回 `approval.execution`，不再出现「批准了但没执行」。
+- **新增前端** `apps/desktop/src/views/McpView.tsx`（替换规划占位页）：服务器列表 / 添加编辑表单（stdio 命令、每行一个参数、每行一个 `KEY=VALUE` 环境变量；http 端点）、测试连接、启停、删除（确认框）、工具列表（参数结构 JSON Schema 展开、试运行 JSON 参数 → 走 `mcp_call`，显示审批提示并可跳转工具中心）、资源列表、概览统计与安全边界说明。`nav.ts` 移除最后一个规划占位模块（`MODULES = {}`）；`App.tsx` 接入真实路由；工具中心 / 设置页文案同步（浏览器操作仍规划中）。
+- **推理模型空回复修复（连带发现）**：`deepseek-flash` 为推理模型，`max_tokens=720` 时会把预算全部花在 `reasoning_content` 上导致 `content` 为空（`finish_reason=length`）；`app/orchestration/nodes.py::complete` 对空回复自动放大预算（`max(3×, 1600)`）重试一次并累计两次 Token 用量，避免讨论室席位出现「（本轮未返回内容）」。
+- **验证**：`pytest` **236 passed, 3 skipped**（新增 `tests/test_mcp.py` 10 项 + 空回复重试 2 项；既有注册表断言同步为 `planned == {"browser"}`）；`tsc --noEmit` 通过；真实浏览器自检 `.selftest/ui-mcp.cjs` **17/17**（stdio 真实子进程握手、工具 / 资源展示、试运行触发高风险审批、工具中心批准后执行并写入审计、删除清理）；主自检 `scripts/selftest.mjs` **77/77**（同步 Ollama 占位符并修复空态竞态等待）；截图 `docs/screenshots/mcp/01`–`08`。
+- **仍未实现（如实标注）**：浏览器操作（导航 / 截图 / 表单）、向量语义检索、工作流状态图与检查点回放、NSIS / MSI 实际编译（需 Rust + MSVC）。
