@@ -1,7 +1,9 @@
 import { SectionTabs } from '../components/SectionTabs';
+import { ModuleArt } from '../components/ModuleArt';
 import ModuleHeader from '../components/ModuleHeader';
 import { useState } from 'react';
 import {
+  Activity,
   ArrowLeft,
   Database,
   Gauge,
@@ -10,6 +12,7 @@ import {
   Lock,
   MonitorSmartphone,
   Rocket,
+  RefreshCw,
   ServerCog,
   ShieldCheck,
   Timer,
@@ -20,11 +23,14 @@ import type { SystemStatus } from '../lib/types';
 
 interface Props {
   status: SystemStatus | null;
+  latencyMs: number | null;
+  loading: boolean;
+  onRefresh: () => void;
   onBack: () => void;
   onGoModels?: () => void;
 }
 
-export default function SettingsView({ status, onBack, onGoModels }: Props) {
+export default function SettingsView({ status, loading, latencyMs, onRefresh, onBack, onGoModels }: Props) {
   const [tab, setTab] = useState<'local' | 'limits' | 'tools' | 'info'>('local');
   const [wizardOpen, setWizardOpen] = useState(false);
   return (
@@ -45,6 +51,32 @@ export default function SettingsView({ status, onBack, onGoModels }: Props) {
             重新运行启动向导
           </button>
         </ModuleHeader>
+        <section className="module-scene service-map">
+          <div className="scene-label">
+            <i data-online={!!status} />
+            {status ? '本地服务在线' : loading ? '正在检测本地服务' : '本地服务离线'}
+            {status && <span className="scene-chip">v{status.app.version}</span>}
+            <button type="button" disabled={loading} onClick={onRefresh}>
+              <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
+              重新检测
+            </button>
+          </div>
+          <div className="scene-foot">
+            <span>
+              <Activity size={14} />
+              上次检测耗时 {latencyMs === null ? '—' : latencyMs + ' ms'}
+            </span>
+            <span>
+              <Database size={14} />
+              数据库{!status ? '未知' : status.database.ok ? '正常' : '校验失败'}
+            </span>
+            <span>
+              <KeyRound size={14} />
+              凭据库{!status?.credentials ? '未知' : status.credentials.available ? '可用' : '不可用'}
+            </span>
+          </div>
+          <ModuleArt scene="service" />
+        </section>
         <SectionTabs
           label="系统设置分类"
           options={

@@ -29,6 +29,7 @@ import WorkspaceView from './views/WorkspaceView';
 const DebateView = lazy(() => import('./views/DebateView'));
 const HistoryView = lazy(() => import('./views/HistoryView'));
 const KnowledgeView = lazy(() => import('./views/KnowledgeView'));
+const TowerView = lazy(() => import('./views/TowerView'));
 const McpView = lazy(() => import('./views/McpView'));
 const ProjectsView = lazy(() => import('./views/ProjectsView'));
 const ToolsView = lazy(() => import('./views/ToolsView'));
@@ -406,9 +407,8 @@ export default function App() {
       ? `任务 · ${taskView.task.goal}`
       : undefined;
 
-  let content: ReactNode;
-  if (view === 'recent') {
-    content = activeChatId ? (
+  // Keep the chat stream mounted when the user opens the tower to inspect it.
+  const trackedChat = activeChatId && (view === 'recent' || view === 'tower') ? (
       <ChatView
         key={activeChatId}
         conversationId={activeChatId}
@@ -421,7 +421,12 @@ export default function App() {
         onTitleChange={(t) => setChatTitle(t)}
         onTaskView={setTaskView}
       />
-    ) : (
+  ) : null;
+  let content: ReactNode;
+  if (view === 'tower') {
+    content = <TowerView onNavigate={navigate} openConversation={openConversation} />;
+  } else if (view === 'recent') {
+    content = activeChatId ? null : (
       <RecentView
         taskEntry={taskEntry}
         status={status}
@@ -473,7 +478,7 @@ export default function App() {
     content = <AgentsView target={agentTarget} onBack={() => setView('recent')} />;
   } else if (view === 'settings') {
     content = (
-      <SettingsView status={status} onBack={() => setView('recent')} onGoModels={() => setView('models')} />
+      <SettingsView status={status} loading={loading} latencyMs={latencyMs} onRefresh={() => void load(true)} onBack={() => setView('recent')} onGoModels={() => setView('models')} />
     );
   } else if (view === 'tools') {
     content = <ToolsView onBack={() => setView('recent')} />;
@@ -551,7 +556,8 @@ export default function App() {
           onTogglePanel={() => setPanelOpen((o) => !o)}
           onRefresh={() => void load(true)}
         />
-        <main key={view} className={`min-h-0 flex-1 ${inChat ? 'overflow-hidden' : 'overflow-y-auto'}`}>
+        <main key={trackedChat ? 'monitored-chat' : view} className={`min-h-0 flex-1 ${inChat ? 'overflow-hidden' : 'overflow-y-auto'}`}>
+          {trackedChat && <div style={{display:inChat?'contents':'none'}}>{trackedChat}</div>}
           <Suspense
             fallback={
               <div role="status" className="module-loading">

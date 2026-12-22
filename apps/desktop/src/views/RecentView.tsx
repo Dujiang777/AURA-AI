@@ -1,3 +1,4 @@
+import { ProviderMark } from '../components/ModuleArt';
 import { useMemo, useRef, useState } from 'react';
 import {
   ArrowUp,
@@ -214,7 +215,9 @@ export default function RecentView({
                   : '尚未配置模型服务，前往模型中心添加'
               }
             >
-              <Cpu size={15} />
+              {hasProvider && defaultProvider ? (
+                <span className="h-4 w-4 shrink-0"><ProviderMark vendor={defaultProvider.vendor || defaultProvider.kind} /></span>
+              ) : <Cpu size={15} />}
               <span className="truncate">
                 {hasProvider ? defaultProvider?.default_model || defaultProvider?.name : '配置模型'}
               </span>

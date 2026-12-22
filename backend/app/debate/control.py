@@ -31,10 +31,15 @@ class DebateControl:
 
     def __init__(self, session_id: str) -> None:
         self.session_id = session_id
+        self.pause_requested = asyncio.Event()
+        self._checkpoint_lock = asyncio.Lock()
         self._running = asyncio.Event()
+        self.pause_requested.clear()
         self._running.set()
         self.cancelled = False
         self.finish_requested = False
+        self.actor_calls: dict[str, asyncio.Task] = {}
+        self.terminated: set[str] = set()
         self._prev_status = ""
 
     @property
@@ -43,17 +48,21 @@ class DebateControl:
 
     def pause(self) -> None:
         self._running.clear()
+        self.pause_requested.set()
 
     def resume(self) -> None:
+        self.pause_requested.clear()
         self._running.set()
 
     def cancel(self) -> None:
         self.cancelled = True
+        self.pause_requested.clear()
         self._running.set()
 
     def request_finish(self) -> None:
         """提前结束：不再发起新的阶段调用，直接进入评审；若处于暂停则同时恢复。"""
         self.finish_requested = True
+        self.pause_requested.clear()
         self._running.set()
 
     def ensure_not_cancelled(self) -> None:
@@ -61,6 +70,13 @@ class DebateControl:
             raise DebateCancelled()
 
     async def checkpoint(self, *, round_no: int | None = None) -> None:
+        if self._running.is_set():
+            self.ensure_not_cancelled()
+            return
+        async with self._checkpoint_lock:
+            await self._wait_until_resumed()
+
+    async def _wait_until_resumed(self) -> None:
         """每次模型调用前调用：已取消抛 DebateCancelled；暂停则落库 paused 并等待继续/取消。"""
         self.ensure_not_cancelled()
         if self._running.is_set():

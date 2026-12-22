@@ -14,6 +14,7 @@ import {
   Sun,
   Moon,
   ChevronRight,
+  Check,
   Camera,
   LoaderCircle,
 } from 'lucide-react';
@@ -116,9 +117,23 @@ function Preferences({ appearance, onAppearance }: AppearanceProps) {
               ['system', '跟随系统', Monitor],
             ] as const
           ).map(([v, name, Icon]) => (
-            <button className={appearance === v ? 'chosen' : ''} key={v} onClick={() => onAppearance(v)}>
-              <Icon size={19} />
-              {tr(name)}
+            <button
+              type="button"
+              data-scheme={v}
+              aria-pressed={appearance === v}
+              className={appearance === v ? 'chosen' : ''}
+              key={v}
+              onClick={() => onAppearance(v)}
+            >
+              <span className="scheme-window" aria-hidden="true">
+                <span />
+                <span />
+              </span>
+              <span className="scheme-caption">
+                <Icon size={14} />
+                {tr(name)}
+                {appearance === v && <Check size={14} />}
+              </span>
             </button>
           ))}
         </div>

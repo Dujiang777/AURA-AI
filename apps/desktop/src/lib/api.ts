@@ -539,3 +539,17 @@ export function testMcpServer(id: string): Promise<import('./types').McpTestResu
   // 真实探测要启动子进程 / 访问 HTTP 端点，留足 45s
   return apiPost(`/api/v1/mcp/servers/${id}/test`, {}, 45000);
 }
+
+export async function streamTower<T>(cursor:number, onEvent:(event:T)=>void,signal:AbortSignal) {
+  const response=await openSSE('/api/v1/tower/stream?after='+cursor,{method:'GET'},signal);
+  return pumpSSE(response,onEvent);
+}
+
+export async function probeHost() {
+  if(!isTauri()) return '浏览器预览';
+  try {
+    const {invoke}=await import('@tauri-apps/api/core');
+    const info=await invoke<RuntimeInfo & {port:number}>('get_runtime_info');
+    return info.port>0?'IPC 已响应':'未响应';
+  } catch {return 'IPC 异常'}
+}

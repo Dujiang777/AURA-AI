@@ -1,3 +1,4 @@
+import { ModuleArt, ProviderMark } from '../components/ModuleArt';
 import ModuleHeader from '../components/ModuleHeader';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -581,6 +582,7 @@ export default function DebateView({
 
   // 发起讨论表单
   const [selected, setSelected] = useState<string[]>([]);
+  const topicField = useRef<HTMLTextAreaElement>(null);
   const [goal, setGoal] = useState('');
   const [rounds, setRounds] = useState<number>(limits?.default_rounds ?? 1);
   const [tokenBudget, setTokenBudget] = useState<number>(limits?.token_budget ?? 32000);
@@ -1018,6 +1020,7 @@ export default function DebateView({
             <label className="block">
               <span className="mb-2 block">讨论议题</span>
               <textarea
+                ref={topicField}
                 className="quick-input"
                 style={{ minHeight: 136, border: '1px solid var(--line-strong)', borderRadius: 9, padding: '12px 14px', background: 'var(--bg-elev)',fontSize:14 }}
                 value={goal}
@@ -1028,8 +1031,23 @@ export default function DebateView({
                 placeholder="描述希望模型一起讨论的问题、目标和限制条件…"
                 maxLength={4000}
               />
-              <span className="mt-1 block text-right text-[10.5px] text-faint">{goal.length} / 4000</span>
             </label>
+            <div className="topic-ideas">
+              {!goal && ([
+                [Layers, '比较方案', '对比本地部署和云端部署两种方案，从隐私、性能和维护成本三个方面说明取舍。'],
+                [ShieldCheck, '评估风险', '请从安全、用户体验和工程实现三个角度，评估离线同步功能上线前的主要风险。'],
+                [ListTree, '拆解计划', '为一款本地优先的知识库设计两周迭代计划，列出依赖关系和每一步的验收标准。'],
+              ] as const).map(([Icon, title, example]) => (
+                <button type="button" key={title} title={example} onClick={() => {
+                  setGoal(example);
+                  setFormError(null);
+                  topicField.current?.focus();
+                }}>
+                  <Icon size={13}/>{title}
+                </button>
+              ))}
+              <span>{goal.length} / 4000</span>
+            </div>
 
             <div className="mt-3">
               <div className="mb-2 flex items-center justify-between">
@@ -1061,6 +1079,7 @@ export default function DebateView({
                         }}
                         title={`${p.providerName} · ${vendorLabel(p.vendor)} · ${p.model}`}
                       >
+                        <span className="h-5 w-5 shrink-0"><ProviderMark vendor={p.vendor} /></span>
                         <span
                           className="mono grid h-5 w-5 shrink-0 place-items-center rounded-md text-[9.5px]"
                           style={{ background: on ? 'var(--accent)' : 'var(--panel)', color: on ? '#fff' : 'var(--faint)' }}
@@ -1167,6 +1186,11 @@ export default function DebateView({
           {/* 发送范围 + 护栏 */}
           <aside className="fade-up flex flex-col gap-4">
             <div className="rounded-[22px] border border-line bg-panel p-4">
+              <section className="module-scene debate-map">
+                <strong>{selected.length} 个模型</strong>
+                <span>{rounds} 轮讨论</span>
+                <ModuleArt scene="debate"/>
+              </section>
               <h3 className="debate-caption mb-3">发送范围</h3>
               <div className="text-[12px] leading-relaxed text-muted">
                 已选供应商
@@ -1559,6 +1583,7 @@ export default function DebateView({
                       <span className="mono rounded-md px-1.5 py-0.5 text-[10px]" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
                         P{p.position + 1}
                       </span>
+                      <span className="h-4 w-4 shrink-0"><ProviderMark vendor={p.vendor} /></span>
                       <span className="truncate text-[12.5px] font-medium text-ink">{p.display_name}</span>
                       <span className="ml-auto shrink-0 rounded-full px-2 py-0.5 text-[10px]" style={{ background: tone.bg, color: tone.fg }}>
                         {tone.label}
@@ -1766,6 +1791,7 @@ export default function DebateView({
                   <span className="mono grid h-6 w-6 shrink-0 place-items-center rounded-lg text-[10px]" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
                     P{p.position + 1}
                   </span>
+                  <span className="h-5 w-5 shrink-0"><ProviderMark vendor={p.vendor} /></span>
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[12.5px] font-medium text-ink">{p.display_name}</div>
                     <div className="mono truncate text-[9.5px] text-faint">

@@ -20,6 +20,8 @@ from .core.config import get_settings
 from .core.security import ensure_auth_token, extract_token, token_matches
 from .debate.engine import recover_interrupted_debates, shutdown_debates
 from .orchestration.runner import recover_interrupted_tasks, shutdown_runners
+from .tower import bus
+from .workflows.service import shutdown_workflow_runs
 from .storage.db import dispose_engine, get_sessionmaker, init_database, migrate
 
 logger = logging.getLogger("aura")
@@ -34,6 +36,7 @@ async def lifespan(_app: FastAPI):
     await init_database(settings)
     async with get_sessionmaker()() as session:
         created = await seed_builtin_agents(session)
+    await bus.start()
     interrupted = await recover_interrupted_tasks()
     interrupted_debates = await recover_interrupted_debates()
     logger.info(
@@ -50,6 +53,8 @@ async def lifespan(_app: FastAPI):
     finally:
         await shutdown_runners()
         await shutdown_debates()
+        await shutdown_workflow_runs()
+        await bus.stop()
         await dispose_engine()
 
 

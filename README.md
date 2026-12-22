@@ -4,7 +4,7 @@
 
 在一个窗口里与模型对话、检索项目资料、组织多个智能体评审方案。需要操作本机文件或运行命令时，你可以先检查执行计划，再决定是否批准。
 
-[快速开始](#快速开始) · [用户手册](docs/user-guide.md) · [账户与权限](docs/ACCOUNTS.md) · [GitHub](https://github.com/Dujiang777/AURA-AI) · [Gitee](https://gitee.com/du-jiangjiang/aura-ai)
+[快速开始](#快速开始) · [AI 控制塔](docs/CONTROL_TOWER.md) · [用户手册](docs/user-guide.md) · [账户与权限](docs/ACCOUNTS.md) · [GitHub](https://github.com/Dujiang777/AURA-AI) · [Gitee](https://gitee.com/du-jiangjiang/aura-ai)
 
 ![AURA AI 工作台操作实录，展示任务模式、智能体切换、工作流依赖图与深色主题](docs/screenshots/workbench/tour.gif)
 
@@ -22,6 +22,20 @@
 | [![总指挥的职责、模型绑定与工具权限](docs/screenshots/workbench/agents.png)](docs/screenshots/workbench/agents.png) | [![用户影响与技术风险两个分支汇入发布评审的示例](docs/screenshots/workbench/workflow.png)](docs/screenshots/workbench/workflow.png) |
 
 工作流按依赖顺序执行模型步骤。需要读写文件、运行命令或使用外部工具时，请使用「任务」模式。截图中的「产品发布评审」是自定义工作流示例。
+
+## AI 控制塔
+
+从侧栏打开「AI 控制塔」，就能在保留当前对话的同时查看任务、模型和工具调用。运行中的 Agent 排在前面，点开卡片可以追溯一次请求的阶段、耗时和用量。需要处理审批时，控制塔会带你回到原审批入口。
+
+![两个本地模型同时输出时的 AURA AI 控制塔](docs/screenshots/workbench/tower.png)
+
+图中两个参与者使用本机 CPU 推理，分别通过 Ollama 和 OpenAI 兼容接口连接。服务没有返回账单，也没有配置单价，所以费用显示为「未知」。Token 旁的星号表示部分调用缺少用量记录。
+
+- **管理运行**　暂停、恢复、取消或重试任务。多模型讨论中可以单独终止一个参与者。
+- **控制用量**　按模型、服务商、Agent、项目和任务查看用量，在「用量与预算」设置每日、每月、单模型或单任务上限。
+- **排查故障**　从「实时事件」搜索调用记录，或在「系统健康」查看本地服务和 MCP 的检测结果。
+
+查看[授权范围、计费口径和本地验收步骤](docs/CONTROL_TOWER.md)。模型品牌图标来自 [Lobe Icons](https://github.com/lobehub/lobe-icons)，随应用本地加载，详见[许可说明](apps/desktop/public/providers/NOTICE.txt)。
 
 ## 工作台功能
 

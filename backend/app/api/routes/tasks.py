@@ -434,6 +434,7 @@ async def create_task(payload: TaskCreate) -> dict:
         task = Task(
             id=new_id(),
             conversation_id=conv.id,
+            project_id=conv.project_id,
             goal=goal,
             complexity="unknown",
             status="queued",

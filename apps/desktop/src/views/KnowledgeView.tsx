@@ -2,12 +2,14 @@
  * 知识库与数据（阶段五）：全局知识检索、用户长期偏好（显式保存）、备份 / 导出 / 清除。
  * 用户偏好只能手动保存，不自动吸收聊天内容；清除操作先 dry-run 计数再确认。
  */
+import { ModuleArt, CopyPath } from '../components/ModuleArt';
 import { SectionTabs } from '../components/SectionTabs';
 import ModuleHeader from '../components/ModuleHeader';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
-  BookOpen,
+  BookOpen, MessageSquare, ListChecks, Files, MessagesSquare,
+  Languages, PenLine, Workflow, ArrowUpLeft,
   Check,
   Database,
   Download,
@@ -65,6 +67,7 @@ export default function KnowledgeView({ onBack }: { onBack: () => void }) {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
 
+  const memoryField = useRef<HTMLInputElement>(null);
   const [memContent, setMemContent] = useState('');
   const [memKind, setMemKind] = useState<'fact' | 'preference' | 'decision' | 'context'>('preference');
 
@@ -291,25 +294,28 @@ export default function KnowledgeView({ onBack }: { onBack: () => void }) {
           {loading ? (
             <div className="text-[12px] text-muted">加载中…</div>
           ) : overview ? (
-            <div className="stat-line data-metrics">
-              {[
-                ['对话 / 消息', `${overview.counts.conversations ?? 0} / ${overview.counts.messages ?? 0}`],
-                ['任务 / 事件', `${overview.counts.tasks ?? 0} / ${overview.counts.task_events ?? 0}`],
-                ['文档 / 切片', `${overview.counts.documents ?? 0} / ${overview.counts.document_chunks ?? 0}`],
-                ['讨论 / 记忆', `${overview.counts.debate_sessions ?? 0} / ${overview.counts.memories ?? 0}`],
-              ].map(([label, value]) => (
-                <div key={label} className="rounded-2xl border border-line bg-panel px-4 py-3">
-                  <div className="mono text-[9px] tracking-[0.14em] text-faint">{label}</div>
-                  <div className="mt-1 text-[18px] font-semibold text-ink">{value}</div>
-                </div>
-              ))}
-              <div className="rounded-2xl border border-line bg-panel px-4 py-3 sm:col-span-2 lg:col-span-4">
-                <div className="flex flex-wrap items-center gap-3">
-                  <Database size={14} style={{ color: 'var(--accent)' }} />
-                  <span className="mono text-[9px] tracking-[0.14em] text-faint">数据库</span>
-                  <span className="text-[12px] text-ink">{fmtBytes(overview.db_bytes)}</span>
-                  <span className="truncate text-[10.5px] text-faint">{overview.data_dir}</span>
-                </div>
+            <div className="knowledge-summary">
+              <section className="module-scene library-map">
+                <div className="scene-label"><Database size={15}/>本地数据库</div>
+                <strong>{fmtBytes(overview.db_bytes)}</strong>
+                <div className="scene-foot">已有 {overview.backups.length} 份备份</div>
+                <ModuleArt scene="library"/>
+              </section>
+              <dl className="library-totals">
+                {([
+                  [MessageSquare,'对话',overview.counts.conversations,'消息',overview.counts.messages],
+                  [ListChecks,'任务',overview.counts.tasks,'事件',overview.counts.task_events],
+                  [Files,'文档',overview.counts.documents,'切片',overview.counts.document_chunks],
+                  [MessagesSquare,'讨论',overview.counts.debate_sessions,'记忆',overview.counts.memories],
+                ] as const).map(([Icon,label,value,detail,count])=>(
+                  <div key={label}>
+                    <dt><Icon size={15}/>{label}</dt>
+                    <dd><strong>{value??0}</strong><span>{count??0} {detail}</span></dd>
+                  </div>
+                ))}
+              </dl>
+              <div className="library-location">
+                <CopyPath path={overview.data_dir}/>
                 {overview.backups.length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-2">
                     {overview.backups.slice(0, 6).map((b) => (
@@ -344,10 +350,11 @@ export default function KnowledgeView({ onBack }: { onBack: () => void }) {
             <input
               className="min-w-[220px] flex-1 rounded-xl border border-line bg-transparent px-2.5 py-1.5 text-[12px] text-ink"
               placeholder="保存一条长期偏好（语言 / 风格 / 工作习惯）…"
+              ref={memoryField}
               value={memContent}
               onChange={(e) => setMemContent(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') void onSaveMemory();
+                if (e.key === 'Enter' && !e.nativeEvent.isComposing) void onSaveMemory();
               }}
             />
             <button type="button" className="accent-btn" disabled={!memContent.trim()} onClick={() => void onSaveMemory()}>
@@ -355,9 +362,23 @@ export default function KnowledgeView({ onBack }: { onBack: () => void }) {
             </button>
           </div>
           <div className="mt-3 flex flex-col gap-2">
-            {memories.length === 0 && (
-              <div className="rounded-xl border border-line bg-panel px-3.5 py-3 text-[11.5px] text-muted">
-                暂无偏好。可以记录常用语言、写作风格或工作习惯。</div>
+            {!memories.length && !memContent && (
+              <div className="memory-ideas">
+                {([
+                  [Languages,'常用语言','默认使用简体中文回答。'],
+                  [PenLine,'写作风格','先给出结论，再列出关键依据。'],
+                  [Workflow,'工作习惯','修改文件前，先列出变更计划。'],
+                ] as const).map(([Icon,title,example])=>(
+                  <button key={title} type="button" title="填入示例" onClick={()=>{
+                    setMemKind('preference');
+                    setMemContent(example);
+                    memoryField.current?.focus();
+                  }}>
+                    <strong><Icon size={15}/>{title}<ArrowUpLeft size={14}/></strong>
+                    {example}
+                  </button>
+                ))}
+              </div>
             )}
             {memories.map((m) => (
               <div key={m.id} className="flex items-start gap-2 rounded-xl border border-line bg-panel px-3 py-2">

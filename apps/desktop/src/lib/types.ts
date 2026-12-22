@@ -227,6 +227,7 @@ export type ChatEvent = ChatStartEvent | ChatDeltaEvent | ChatDoneEvent | ChatEr
 
 export interface ModelOption {
   providerId: string;
+  vendor?: string;
   providerName: string;
   model: string;
   isDefaultProvider: boolean;
@@ -241,7 +242,7 @@ export function buildModelOptions(providers: Provider[]): ModelOption[] {
     const catalog = (p.models ?? []).filter((m) => m.enabled !== false).map((m) => m.model_id);
     const models = [p.default_model, ...p.fallback_models, ...catalog].filter(Boolean);
     for (const model of Array.from(new Set(models))) {
-      out.push({ providerId: p.id, providerName: p.name, model, isDefaultProvider: p.is_default, enabled: p.enabled });
+      out.push({ providerId: p.id, providerName: p.name, vendor: p.vendor || p.kind, model, isDefaultProvider: p.is_default, enabled: p.enabled });
     }
   }
   return out;

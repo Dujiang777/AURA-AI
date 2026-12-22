@@ -53,8 +53,9 @@ async def _write_audit(
     step_id: str,
     agent_id: str,
     status: str,
+    call_id: str | None = None,
 ) -> str:
-    call_id = new_id()
+    call_id = call_id or new_id()
     async with get_sessionmaker()() as session:
         row = ToolCall(
             id=call_id,
@@ -70,7 +71,7 @@ async def _write_audit(
             error=result.error if result else "",
             duration_ms=result.duration_ms if result else 0,
         )
-        session.add(row)
+        await session.merge(row)
         await session.commit()
     return call_id
 
@@ -288,6 +289,12 @@ async def execute(
     # 执行
     started = time.monotonic()
     ctx.ensure_active()
+    audit_id = new_id()
+    async with get_sessionmaker()() as session:
+        session.add(ToolCall(id=audit_id, task_id=ctx.task_id or None, step_id=ctx.step_id or "",
+                             agent_id=ctx.agent_id or None, tool_name=tool.name, args={}, status="running",
+                             risk_level=effective_risk.value, approval_id=ctx.approval_id or None))
+        await session.commit()
     try:
         data = await asyncio.wait_for(tool.execute(parsed, ctx), timeout=DEFAULT_TIMEOUT)
         duration_ms = int((time.monotonic() - started) * 1000)
@@ -349,7 +356,7 @@ async def execute(
             task_id=ctx.task_id,
             step_id=ctx.step_id,
             agent_id=ctx.agent_id,
-            status="cancelled",
+            status="cancelled", call_id=audit_id,
         )
         raise
     except Exception as exc:  # noqa: BLE001
@@ -372,7 +379,7 @@ async def execute(
         task_id=ctx.task_id,
         step_id=ctx.step_id,
         agent_id=ctx.agent_id,
-        status=status,
+        status=status, call_id=audit_id,
     )
     return result
 

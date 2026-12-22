@@ -188,12 +188,12 @@ def _executor_prompt(step: dict[str, Any], allowed: list[str], history: list[dic
     )
 
 
-async def _model_tool_calls(target, step: dict[str, Any], allowed: list[str], history: list[dict[str, Any]], goal: str) -> dict[str, Any]:
+async def _model_tool_calls(task_id, target, step: dict[str, Any], allowed: list[str], history: list[dict[str, Any]], goal: str) -> dict[str, Any]:
     turns = [
         ChatTurn("system", "你只输出 JSON，不输出其他文字。JSON 字段：calls, done, note。"),
         ChatTurn("user", _executor_prompt(step, allowed, history, goal)),
     ]
-    comp = await complete(target, turns, max_tokens=2400, temperature=0.2)
+    comp = await complete(target, turns, max_tokens=2400, temperature=0.2, trace=("task",task_id,"executor","executing"))
     data = extract_json_object(comp.text)
     if not isinstance(data, dict):
         return {"calls": [], "done": True, "note": "执行器未返回合法 JSON，已跳过自动工具调用"}
@@ -232,8 +232,8 @@ async def _save_execution_state(task_id: str, state: dict[str, Any], *, status: 
         task.result = result
         if status == "completed":
             task.status = "completed"
-        elif status == "failed":
-            task.status = "failed"
+        elif status in {"failed","cancelled"}:
+            task.status = status
             task.error = error or task.error
         elif status == "awaiting_tool_approval":
             task.status = "awaiting_tool_approval"
@@ -320,7 +320,7 @@ async def run_plan_execution(
 
             # 断点恢复：若该步骤正在等审批，先执行已批准的挂起调用
             if st.get("status") == "awaiting_approval" and pending_call_id:
-                ctx = ToolContext(workspace_root=await _workspace_for(task_id), task_id=task_id, step_id=sid, control=control)
+                ctx = ToolContext(workspace_root=await _workspace_for(task_id), task_id=task_id, step_id=sid, agent_id='executor', control=control)
                 try:
                     result = await execute_after_approval(pending_call_id, ctx)
                 except GatewayError as exc:
@@ -354,6 +354,7 @@ async def run_plan_execution(
                 continue
 
             st["status"] = "running"
+            await _save_execution_state(task_id, {"steps": list(step_states.values())})
             await emit_event(
                 task_id,
                 "step.started",
@@ -365,7 +366,7 @@ async def run_plan_execution(
             for round_no in range(MAX_TOOL_ROUNDS_PER_STEP):
                 if control is not None:
                     await control.checkpoint()
-                proposal = await _model_tool_calls(target, step, allowed, history, goal)
+                proposal = await _model_tool_calls(task_id, target, step, allowed, history, goal)
                 calls = proposal.get("calls") or []
                 if proposal.get("done") and not calls:
                     st["note"] = proposal.get("note") or "执行器判断本步骤无需额外工具调用"
@@ -381,7 +382,9 @@ async def run_plan_execution(
                     if tool_name not in allowed:
                         history.append({"tool": tool_name, "ok": False, "error": "不在允许列表，已拒绝"})
                         continue
-                    ctx = ToolContext(workspace_root=await _workspace_for(task_id), task_id=task_id, step_id=sid, control=control)
+                    if control is not None:
+                        await control.checkpoint()
+                    ctx = ToolContext(workspace_root=await _workspace_for(task_id), task_id=task_id, step_id=sid, agent_id='executor', control=control)
                     try:
                         result = await gateway_execute(tool_name, call.get("args") or {}, ctx, requested_by="executor")
                     except GatewayError as exc:
@@ -492,11 +495,11 @@ async def run_plan_execution(
             "step_id": suspended.step_id,
         }
     except TaskCancelled:
-        await _save_execution_state(task_id, {"finished_at": now_ms(), "steps": list(step_states.values())}, status="failed", error="用户取消")
+        await _save_execution_state(task_id, {"finished_at": now_ms(), "steps": list(step_states.values())}, status="cancelled", error="用户取消")
         await emit_event(task_id, "execution.failed", {"code": "cancelled", "message": "执行已取消", "status": "cancelled"})
         return {"status": "cancelled"}
     except asyncio.CancelledError:
-        await _save_execution_state(task_id, {"finished_at": now_ms()}, status="failed", error="执行被中断")
+        await _save_execution_state(task_id, {"finished_at": now_ms()}, status="cancelled", error="执行被中断")
         raise
     except Exception as exc:  # noqa: BLE001
         logger.exception("方案执行失败 task=%s", task_id)
@@ -550,7 +553,7 @@ async def _run(task_id: str, control: TaskControl, *, resume_from: dict[str, Any
     try:
         await run_plan_execution(task_id, control=control, resume_from=resume_from)
     except asyncio.CancelledError:
-        await _save_execution_state(task_id, {"finished_at": now_ms()}, status="failed", error="执行被中断")
+        await _save_execution_state(task_id, {"finished_at": now_ms()}, status="cancelled", error="执行被中断")
         raise
     finally:
         unregister_control(task_id)

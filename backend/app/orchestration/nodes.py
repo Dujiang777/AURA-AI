@@ -338,7 +338,8 @@ async def _persist_agent_message(
 
 
 async def complete(
-    target: ChatTarget, turns: list[ChatTurn], *, max_tokens: int, timeout: float | None = None, temperature: float = 0.4
+    target: ChatTarget, turns: list[ChatTurn], *, max_tokens: int, timeout: float | None = None, temperature: float = 0.4,
+    trace: tuple | None = None,
 ) -> Completion:
     """非流式消费一次模型调用：累计文本与用量；上游未返回用量时按字符数估算。
 
@@ -351,7 +352,7 @@ async def complete(
         parts: list[str] = []
         prompt_tokens = 0
         completion_tokens = 0
-        async for chunk in stream_chat(target, turns, temperature=temperature, max_tokens=limit):
+        async for chunk in stream_chat(target, turns, temperature=temperature, max_tokens=limit, **({"trace": trace} if trace else {})):
             if chunk.type == "delta" and chunk.text:
                 parts.append(chunk.text)
             elif chunk.type == "usage":
@@ -368,6 +369,10 @@ async def complete(
         first = await once(max_tokens)
         if first.text:
             return first
+        from ..tower import bus
+        if trace and bus.signal is not None:
+            await bus.publish("model.retry","empty_response", task=trace[1], agent=trace[2],
+                              provider=target.provider_id, model=target.model)
         second = await once(max(max_tokens * 3, 1600))
         return Completion(
             text=second.text,
@@ -387,6 +392,7 @@ async def _guarded_complete(
     system: str,
     user: str,
     max_tokens: int,
+    agent_key: str = "supervisor",
     extra_turns: list[ChatTurn] | None = None,
 ) -> Completion:
     """护栏内的模型调用：暂停点检查、Token 预算检查、剩余时间检查与超时换算。"""
@@ -401,7 +407,11 @@ async def _guarded_complete(
         raise TaskStopped("timeout", "已达到讨论时长上限，讨论提前结束")
     turns = [ChatTurn("system", system), ChatTurn("user", user), *(extra_turns or [])]
     try:
-        return await complete(target, turns, max_tokens=max_tokens, timeout=min(remaining, 120.0))
+        stage = "analyzing" if system == SUPERVISOR_ANALYZE_SYSTEM else (
+            "reviewing" if system == SUPERVISOR_VERDICT_SYSTEM or agent_key == "reviewer" else "discussing"
+        )
+        return await complete(target, turns, max_tokens=max_tokens, timeout=min(remaining, 120.0),
+                              trace=("task",state["task_id"],agent_key,stage))
     except asyncio.TimeoutError as exc:
         raise TaskStopped("timeout", "模型调用超时，已达到讨论时长上限") from exc
 
@@ -528,7 +538,7 @@ def _make_round_node(round_no: int):
             user_prompt = _round_prompt(round_no, state, contributions, seat_key, name)
             try:
                 comp = await _guarded_complete(
-                    _with_usage(state, usage), target=target, system=system_prompt, user=user_prompt, max_tokens=MAX_AGENT_TURN_TOKENS
+                    _with_usage(state, usage), target=target, agent_key=seat_key, system=system_prompt, user=user_prompt, max_tokens=MAX_AGENT_TURN_TOKENS
                 )
             except TaskStopped as stop:
                 await _record_usage(task_id, _with_usage(state, usage))

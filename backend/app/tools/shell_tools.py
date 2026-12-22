@@ -77,6 +77,9 @@ async def run_command(args: RunCommandArgs, ctx: ToolContext) -> dict[str, Any]:
 
     try:
         stdout_b, stderr_b = await asyncio.wait_for(proc.communicate(), timeout=timeout)
+    except asyncio.CancelledError:
+        await _terminate_process_tree(proc)
+        raise
     except asyncio.TimeoutError:
         await _terminate_process_tree(proc)
         raise ToolError("timeout", f"命令超时（>{timeout}s）已终止") from None

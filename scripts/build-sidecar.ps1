@@ -14,7 +14,7 @@ if (-not (Test-Path $Py)) { throw "未找到后端虚拟环境：$Py" }
 New-Item -ItemType Directory -Force -Path $BinDir | Out-Null
 
 # 目标三元组：Tauri externalBin 要求文件名带目标三元组后缀
-$Triple = (& rustc --print host-tuple 2>$null)
+$Triple = if (Get-Command rustc -ErrorAction SilentlyContinue) { & rustc --print host-tuple 2>$null }
 if (-not $Triple) { $Triple = "x86_64-pc-windows-msvc" }
 $Name = "aura-backend-$Triple"
 

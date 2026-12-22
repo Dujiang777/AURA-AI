@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import { apiGet } from '../lib/api';
 import { addTaskStep, deleteTaskStep, fetchTaskTree, patchTask, patchTaskStep } from '../lib/api';
-import type { TaskInfo, TaskTree, TaskTreeNode } from '../lib/types';
+import { TASK_STATUS_LABELS, type TaskInfo, type TaskTree, type TaskTreeNode } from '../lib/types';
 
 function fmtClock(ts: number) {
   if (!ts) return '—';
@@ -318,7 +318,12 @@ const EMPTY_NEW_STEP: StepDraft & { id: string } = {
 export default function HistoryView({ onBack, onNewTask }: { onBack: () => void; onNewTask: () => void }) {
   const [tasks, setTasks] = useState<TaskInfo[]>([]);
   const [listFilter,setListFilter]=useState('');
-  const filteredList=tasks.filter(item=>item.goal.toLowerCase().includes(listFilter.trim().toLowerCase()));
+  const [statusFilter, setStatusFilter] = useState('');
+  const taskStatuses = Array.from(new Set(tasks.map(item => item.status)));
+  const filteredList = tasks.filter(item =>
+    (!statusFilter || item.status === statusFilter) &&
+    item.goal.toLowerCase().includes(listFilter.trim().toLowerCase())
+  );
   const [activeId, setActiveId] = useState('');
   const [tree, setTree] = useState<TaskTree | null>(null);
   const [loading, setLoading] = useState(true);
@@ -476,6 +481,9 @@ export default function HistoryView({ onBack, onNewTask }: { onBack: () => void;
       <div className="fade-up glass rounded-[28px] p-7">
         <ModuleHeader icon={ListTree} title="任务历史" badge={<>{tasks.length} 个任务</>}
           description="追踪任务进度，查看步骤依赖、执行结果与工具调用。">
+          {tasks.length>0 && <button type="button" className="primary-btn" onClick={onNewTask}>
+            <Plus size={14} /> 新建任务
+          </button>}
           <button type="button" className="ghost-btn" onClick={() => void load()}>
             <RefreshCw size={13} /> 刷新
           </button>
@@ -508,6 +516,15 @@ export default function HistoryView({ onBack, onNewTask }: { onBack: () => void;
                 </div>
               )}
               {tasks.length>0&&<FilterBox label="搜索任务" value={listFilter} onChange={setListFilter}/>}
+              {tasks.length > 0 && (statusFilter || taskStatuses.length > 1) && (
+                <select className="field task-filter" aria-label="按任务状态筛选"
+                  value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+                  <option value="">全部状态</option>
+                  {Array.from(new Set([...taskStatuses, statusFilter])).filter(Boolean).map(value =>
+                    <option key={value} value={value}>{TASK_STATUS_LABELS[value] ?? value}</option>
+                  )}
+                </select>
+              )}
               {tasks.length>0&&filteredList.length===0&&<p className="no-results">没有匹配的任务</p>}
               {filteredList.map((t) => (
                 <button
@@ -520,8 +537,8 @@ export default function HistoryView({ onBack, onNewTask }: { onBack: () => void;
                     <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: statusTone(t.status) }} />
                     <span className="line-clamp-2 text-[12px] text-ink">{t.goal}</span>
                   </div>
-                  <div className="mono mt-1 flex items-center gap-2 text-[9px] text-faint">
-                    <span>{t.status}</span>
+                  <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-faint">
+                    <span style={{color:statusTone(t.status)}}>{TASK_STATUS_LABELS[t.status] ?? t.status}</span>
                     <span>{fmtClock(t.created_at)}</span>
                   </div>
                 </button>
@@ -531,7 +548,7 @@ export default function HistoryView({ onBack, onNewTask }: { onBack: () => void;
 
           <section className="min-w-0">
             {!tree ? (
-              <EmptyModule illustration="plane" title={loading || treeLoading ? '正在加载任务…' : tasks.length ? '选择一项任务' : '暂无任务记录'}
+              <EmptyModule illustration="history" title={loading || treeLoading ? '正在加载任务…' : tasks.length ? '选择一项任务' : '暂无任务记录'}
                 description={tasks.length ? '选中任务后，可查看执行步骤和每一步的结果。' : '发起任务后，可以在这里查看执行进度、步骤和结果。'}>
                 {!loading && !tasks.length && <button type="button" className="primary-btn" onClick={onNewTask}>
                   <Plus size={14} /> 新建任务
@@ -576,7 +593,7 @@ export default function HistoryView({ onBack, onNewTask }: { onBack: () => void;
                         </button>
                       )}
                       <span className="mono rounded-full px-2 py-0.5 text-[9px]" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
-                        {tree.status}
+                        {TASK_STATUS_LABELS[tree.status] ?? tree.status}
                       </span>
                       {tree.execution_status && (
                         <span className="mono rounded-full px-2 py-0.5 text-[9px]" style={{ background: 'var(--panel-strong)', color: 'var(--muted)' }}>

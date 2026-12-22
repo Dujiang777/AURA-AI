@@ -1,0 +1,4 @@
+Brand SVGs from Lobe Icons (@lobehub/icons-static-svg 1.107.0).
+https://github.com/lobehub/lobe-icons
+MIT license in LICENSE.txt. Trademarks belong to their respective owners.
+OpenAI-compatible and custom endpoints use a generic Lucide server symbol.

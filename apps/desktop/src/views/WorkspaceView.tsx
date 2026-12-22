@@ -2,7 +2,8 @@
  * 工作空间（阶段六补交付）：授权目录树、写入前备份、文件工具审计。
  * 全部只读展示；写操作仍走 Tool Gateway（工具中心 / 方案执行），本页不直接改文件。
  */
-import { SectionTabs } from '../components/SectionTabs';
+import { ModuleArt, CopyPath } from '../components/ModuleArt';
+import { FilterBox, SectionTabs } from '../components/SectionTabs';
 import ModuleHeader, { EmptyModule } from '../components/ModuleHeader';
 import { useCallback, useEffect, useState } from 'react';
 import {
@@ -12,6 +13,8 @@ import {
   FolderOpen,
   HardDrive,
   Layers,
+  LayoutGrid,
+  Rows3,
   RefreshCw,
   ShieldCheck,
   TriangleAlert,
@@ -45,6 +48,11 @@ export default function WorkspaceView({ onBack }: { onBack: () => void }) {
   const [section, setSection] = useState<'files' | 'backups' | 'audit'>('files');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  const [grid, setGrid] = useState(false);
+  const [query, setQuery] = useState('');
+  const filter = query.trim().toLowerCase();
+  const entries = data?.entries.filter((e) => e.path.toLowerCase().includes(filter)) ?? [];
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -92,32 +100,24 @@ export default function WorkspaceView({ onBack }: { onBack: () => void }) {
 
         {data && (
           <>
-            {/* 根目录 */}
-            <div className="stat-line file-stats">
-              <div className="rounded-xl border border-line bg-panel px-3.5 py-3">
-                <div className="flex items-center gap-2 text-[11px] text-faint">
-                  <HardDrive size={12} /> 授权根目录
-                </div>
-                <div className="mono mt-1.5 break-all text-[11.5px] text-ink">{data.root}</div>
+            <section className="module-scene storage-map">
+              <div className="scene-label">
+                <HardDrive size={16} /> 授权根目录
+                <span className="scene-chip">{data.writable ? '可写' : '只读'}</span>
               </div>
-              <div className="rounded-xl border border-line bg-panel px-3.5 py-3">
-                <div className="flex items-center gap-2 text-[11px] text-faint">
-                  <FolderOpen size={12} /> 目录条目
-                </div>
-                <div className="mt-1.5 text-[13px] text-ink">
-                  {data.entry_count} 项{data.truncated ? '（已截断，仅显示前 200）' : ''} ·{' '}
-                  {data.writable ? '可写' : '只读'}
-                </div>
+              <CopyPath path={data.root} />
+              <div className="scene-foot">
+                <span>
+                  <FolderOpen size={14} />
+                  {data.entry_count} 项{data.truncated ? '（仅显示前 200）' : ''}
+                </span>
+                <span>
+                  <ShieldCheck size={14} />
+                  跳过符号链接 · 深度 ≤ 2 · 网关强制校验
+                </span>
               </div>
-              <div className="rounded-xl border border-line bg-panel px-3.5 py-3">
-                <div className="flex items-center gap-2 text-[11px] text-faint">
-                  <ShieldCheck size={12} /> 安全边界
-                </div>
-                <div className="mt-1.5 text-[11.5px] leading-relaxed text-ink">
-                  符号链接跳过 · 深度 ≤ 2 · 网关强制校验
-                </div>
-              </div>
-            </div>
+              <ModuleArt scene="files" />
+            </section>
 
             <SectionTabs
               label="文件视图"
@@ -139,25 +139,57 @@ export default function WorkspaceView({ onBack }: { onBack: () => void }) {
                   description="方案执行器写入的文件将显示在这里。"
                 />
               ) : (
-                <div className="rounded-xl border border-line bg-panel">
-                  {data.entries.map((e) => (
-                    <div
-                      key={e.path}
-                      className="flex items-center gap-2 border-b border-line px-3.5 py-2 text-[12px] last:border-b-0"
-                      style={{ paddingLeft: 12 + (e.depth - 1) * 18 }}
-                    >
-                      {e.type === 'dir' ? (
-                        <FolderOpen size={13} className="shrink-0 text-faint" />
-                      ) : (
-                        <FileText size={13} className="shrink-0 text-faint" />
-                      )}
-                      <span className="truncate text-ink">{e.name}</span>
-                      <span className="mono ml-auto shrink-0 text-[10px] text-faint">
-                        {e.type === 'file' ? fmtBytes(e.size_bytes) : '目录'}
-                      </span>
+                <>
+                  <div className="directory-toolbar">
+                    <FilterBox label="搜索文件名或路径" value={query} onChange={setQuery} />
+                    <span>{entries.length} 项</span>
+                    <div role="group" aria-label="显示方式">
+                      <button
+                        type="button"
+                        aria-label="列表视图"
+                        title="列表视图"
+                        aria-pressed={!grid}
+                        onClick={() => setGrid(false)}
+                      >
+                        <Rows3 size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="网格视图"
+                        title="网格视图"
+                        aria-pressed={grid}
+                        onClick={() => setGrid(true)}
+                      >
+                        <LayoutGrid size={15} />
+                      </button>
                     </div>
-                  ))}
-                </div>
+                  </div>
+                  {entries.length ? (
+                    <ul className={grid ? 'directory-grid' : 'directory-list'}>
+                      {entries.map((e) => {
+                        const Icon = e.type === 'dir' ? FolderOpen : FileText;
+                        return (
+                          <li
+                            key={e.path}
+                            title={e.path}
+                            style={
+                              grid || filter ? undefined : { paddingLeft: 14 + Math.max(0, e.depth - 1) * 20 }
+                            }
+                          >
+                            <Icon size={grid ? 28 : 16} data-kind={e.type} />
+                            <div>
+                              <b>{e.name}</b>
+                              {(filter || grid) && e.name !== e.path && <small>{e.path}</small>}
+                            </div>
+                            <span>{e.type === 'file' ? fmtBytes(e.size_bytes) : '目录'}</span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : (
+                    <p className="py-8 text-center text-[13px] text-muted">未找到匹配的文件</p>
+                  )}
+                </>
               )}
             </div>
 

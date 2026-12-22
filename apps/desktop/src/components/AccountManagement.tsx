@@ -7,6 +7,8 @@ const rights = {
   users: '用户与角色分配',
   roles: '角色定义',
   security: '启用及禁用账户',
+  monitor: '查看全局控制塔',
+  control: '控制全局运行与预算',
   teams: '组织与团队',
   projects: '项目访问控制',
 };

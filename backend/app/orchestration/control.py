@@ -28,7 +28,10 @@ class TaskControl:
 
     def __init__(self, task_id: str) -> None:
         self.task_id = task_id
+        self.pause_requested = asyncio.Event()
+        self._checkpoint_lock = asyncio.Lock()
         self._running = asyncio.Event()
+        self.pause_requested.clear()
         self._running.set()
         self.cancelled = False
         self._prev_status = ""
@@ -39,12 +42,15 @@ class TaskControl:
 
     def pause(self) -> None:
         self._running.clear()
+        self.pause_requested.set()
 
     def resume(self) -> None:
+        self.pause_requested.clear()
         self._running.set()
 
     def cancel(self) -> None:
         self.cancelled = True
+        self.pause_requested.clear()
         self._running.set()
 
     def ensure_not_cancelled(self) -> None:
@@ -52,6 +58,13 @@ class TaskControl:
             raise TaskCancelled()
 
     async def checkpoint(self) -> None:
+        if self._running.is_set():
+            self.ensure_not_cancelled()
+            return
+        async with self._checkpoint_lock:
+            await self._wait_until_resumed()
+
+    async def _wait_until_resumed(self) -> None:
         """每个模型调用前调用：已取消则抛 TaskCancelled；暂停中则落库 paused 并等待继续 / 取消。"""
         self.ensure_not_cancelled()
         if self._running.is_set():

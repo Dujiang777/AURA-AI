@@ -7,6 +7,7 @@ import {
   Layers,
   MessagesSquare,
   Plug,
+  Radar,
   Settings,
   Swords,
   Workflow,
@@ -15,6 +16,7 @@ import {
 } from 'lucide-react';
 
 export type ViewKey =
+  | 'tower'
   | 'recent'
   | 'workspace'
   | 'projects'
@@ -44,6 +46,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: '工作台',
     items: [
       { key: 'recent', label: '最近对话', icon: MessagesSquare },
+      { key: 'tower', label: 'AI 控制塔', icon: Radar },
       { key: 'workspace', label: '工作空间', icon: Layers },
       { key: 'projects', label: '项目管理', icon: FolderKanban },
       { key: 'history', label: '任务历史', icon: History },

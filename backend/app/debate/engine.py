@@ -657,7 +657,7 @@ class DebateRun:
             pt = 0
             ct = 0
             loop = asyncio.get_running_loop()
-            async for chunk in stream_chat(target, turns, temperature=0.35, max_tokens=call_max):
+            async for chunk in stream_chat(target, turns, temperature=0.35, max_tokens=call_max, trace=("debate", self.session_id, actor.id, stage)):
                 if chunk.type == "delta" and chunk.text:
                     parts.append(chunk.text)
                     if not delta_state["marked"]:
@@ -686,12 +686,20 @@ class DebateRun:
                 ct = max(1, len(text) // 2)
             return text, pt, ct
 
+        request_task = asyncio.create_task(run())
+        self.control.actor_calls[actor.id] = request_task
         try:
-            text, pt, ct = await asyncio.wait_for(run(), timeout=call_timeout)
+            text, pt, ct = await asyncio.wait_for(request_task, timeout=call_timeout)
+        except asyncio.CancelledError as exc:
+            if actor.id in self.control.terminated and not self.control.cancelled:
+                raise ModelError("participant_removed","参与者已终止") from exc
+            raise
         except asyncio.TimeoutError as exc:
             if self.deadline_ms - now_ms() <= 800:
                 raise DebateStopped("timeout", "已达到讨论时长上限，讨论提前结束") from exc
             raise ModelError("timeout", "模型响应超时") from exc
+        finally:
+            self.control.actor_calls.pop(actor.id, None)
 
         duration_ms = int((time.perf_counter() - started) * 1000)
         await self._record_usage(actor, pt, ct, duration_ms)

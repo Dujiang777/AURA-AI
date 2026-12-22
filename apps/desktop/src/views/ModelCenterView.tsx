@@ -17,7 +17,6 @@ import {
   RefreshCw,
   ShieldCheck,
   Star,
-  Server,
   Trash2,
   TriangleAlert,
   X,
@@ -36,6 +35,7 @@ import {
   type ProviderTestResult,
   type VendorPreset,
 } from '../lib/types';
+import { ProviderMark } from '../components/ModuleArt';
 import { vendorLabel } from '../lib/debate';
 
 interface Props {
@@ -114,6 +114,7 @@ export default function ModelCenterView({ providers, loading, error, credentials
   const [actionError, setActionError] = useState<string | null>(null);
 
   // 供应商预置（来自后端 /providers/vendors，前端不硬编码模型名与端点）
+  const [showPresets, setShowPresets] = useState(false);
   const [vendorQuery,setVendorQuery]=useState('');
   const [vendors, setVendors] = useState<VendorPreset[]>([]);
   // 模型目录展开状态与管理输入
@@ -144,11 +145,15 @@ export default function ModelCenterView({ providers, loading, error, credentials
       .join(' ').toLowerCase().includes(serviceQuery.trim().toLowerCase()),
   );
 
+  const matchingVendors = vendors.filter((v) =>
+    v.key !== 'custom' && [v.label, v.key, ...v.models].join(' ').toLowerCase().includes(vendorQuery.trim().toLowerCase())
+  );
   const presetOf = (vendor: string) => vendors.find((v) => v.key === vendor);
 
   // ------------------------------------------------------------------ 表单
 
   const openCreate = (patch?: Partial<FormState>) => {
+    setShowPresets(false);
     setForm({ ...EMPTY_FORM, ...(patch ?? {}) });
     setFormError(null);
     setFormTest(null);
@@ -404,10 +409,10 @@ export default function ModelCenterView({ providers, loading, error, credentials
         </ModuleHeader>
 
         <div className="mt-5 flex flex-wrap items-center gap-2 rounded-2xl border border-line px-4 py-3">
-          <ShieldCheck size={14} style={{ color: 'var(--ok)' }} />
+          <ShieldCheck size={15} style={{ color: credentials?.available ? 'var(--ok)' : 'var(--muted)' }} />
           <span className="text-[12px] text-muted">
-            凭据存放：<span className="mono text-[11.5px] text-ink">{credentials?.backend || '系统凭据库'}</span>
-            {credentials?.available ? ' · 可用' : ' · 不可用'} · API Key 不明文入库、不进日志、不下发到页面
+            凭据库 <span className="mono text-[11.5px] text-ink">{credentials?.backend || '系统凭据库'}</span>
+            {!credentials ? ' · 检测中' : credentials.available ? ' · 可用' : ' · 不可用'}　API Key 不明文入库、不进日志、不下发到页面
           </span>
           {enabledCount > 0 && (
             <button type="button" className="ghost-btn ml-auto h-8" onClick={onOpenChat}>
@@ -436,14 +441,17 @@ export default function ModelCenterView({ providers, loading, error, credentials
 
       {/* 列表 */}
       <div className="mt-6">
-        <div className="table-tools">
+        {providers.length > 0 && <div className="table-tools">
           <h2 className="text-[17px] font-semibold text-ink">
             模型服务 <span className="recent-count">{providers.length}</span>
           </h2>
-          {providers.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
             <FilterBox label="查找服务或模型" value={serviceQuery} onChange={setServiceQuery}/>
-          )}
-        </div>
+            <button type="button" className="ghost-btn" aria-expanded={showPresets} onClick={() => setShowPresets(!showPresets)}>
+              {showPresets ? '收起预设' : '浏览预设'}
+            </button>
+          </div>
+        </div>}
 
         {loading && providers.length === 0 && (
           <div className="glass flex items-center gap-2 rounded-2xl px-5 py-6 text-[12.5px] text-muted">
@@ -452,16 +460,15 @@ export default function ModelCenterView({ providers, loading, error, credentials
           </div>
         )}
 
-        {!loading && providers.length === 0 && (
-          <div className="fade-up vendor-picker">
+        {((!loading && providers.length === 0) || (providers.length > 0 && showPresets)) && (
+          <div className="fade-up vendor-picker mb-6">
             <div className="table-tools">
-              <div><strong>还没有配置任何模型服务</strong><p>选择供应商以预填连接参数，或添加自定义服务。</p></div>
+              <div><strong>选择模型供应商</strong><p>选择预设以填入服务地址和默认模型，或添加自定义服务。</p></div>
               <FilterBox label="查找供应商" value={vendorQuery} onChange={setVendorQuery}/>
             </div>
+            {!matchingVendors.length && vendorQuery && <p className="no-results">没有匹配的供应商或模型</p>}
             <div className="vendor-templates">
-              {vendors
-                .filter((v) => v.key !== 'custom' && [v.label, v.key, ...v.models].join(' ').toLowerCase().includes(vendorQuery.trim().toLowerCase()))
-                .map((v) => (
+              {matchingVendors.map((v) => (
                 <button
                   key={v.key}
                   type="button"
@@ -478,9 +485,13 @@ export default function ModelCenterView({ providers, loading, error, credentials
                   }
                 >
                   <span className="vendor-initial" data-vendor={v.key} aria-hidden="true">
-                     {v.key==='openai_compatible'?<Cpu size={19}/>:v.key==='ollama'?<Server size={18}/>:v.label[0]}
+                    <ProviderMark vendor={v.key}/>
                   </span>
-                  <span>{v.label}<small>{VENDOR_KIND_LABEL[v.key] || KIND_LABELS[v.kind]}</small></span>
+                  <span className="vendor-name">{v.label}<small>{VENDOR_KIND_LABEL[v.key] || KIND_LABELS[v.kind]}</small></span>
+                  <span className="vendor-preview" title={v.models.join(' · ')}>
+                    <code>{v.models[0] || '手动填写模型 ID'}</code>
+                    {v.models.length>1 && <span>+{v.models.length-1}</span>}
+                  </span>
                   <Plus className="ml-auto" size={14}/>
                 </button>
               ))}
@@ -510,6 +521,7 @@ export default function ModelCenterView({ providers, loading, error, credentials
                 className="provider-card fade-up rounded-xl border border-line bg-elev px-5 py-4"
               >
                 <div className="flex flex-wrap items-center gap-2">
+                  <ProviderMark vendor={p.vendor||p.kind}/>
                   <span className="text-[15px] font-semibold text-ink">{p.name}</span>
                   {uniqueLabels.length > 1 && <span className="text-[12px] text-muted">
                     {uniqueLabels.slice(1).join(' · ')}
@@ -806,7 +818,9 @@ export default function ModelCenterView({ providers, loading, error, credentials
                         setFormError(null);
                       }}
                     >
-                      {v.label}
+                      <span className="inline-flex items-center gap-1.5">
+                        <ProviderMark vendor={v.key}/>{v.label}
+                      </span>
                     </button>
                   ))}
                   <button

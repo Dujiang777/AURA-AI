@@ -13,7 +13,15 @@ import {
   Check,
   Clock,
   FileText,
-  FolderKanban,
+  FolderOpen,
+  FolderPlus,
+  FilePenLine,
+  FileX2,
+  Terminal,
+  Globe2,
+  Plug,
+  ShieldCheck,
+  ShieldAlert,
   RefreshCw,
   Shield,
   Wrench,
@@ -23,6 +31,16 @@ import { decideToolApproval, fetchToolApprovals, fetchToolCatalog, fetchToolCall
 import type { ToolApprovalRecord, ToolCallRecord, ToolCatalog } from '../lib/types';
 import { RISK_LABELS } from '../lib/types';
 
+const TOOL_ICONS: Record<string, typeof Wrench> = {
+  list_dir: FolderOpen,
+  read_file: FileText,
+  write_file: FilePenLine,
+  make_dir: FolderPlus,
+  delete_file: FileX2,
+  run_command: Terminal,
+  http_fetch: Globe2,
+  mcp_call: Plug,
+};
 const RISK_TONE: Record<string, string> = {
   low: 'var(--ok)',
   medium: 'var(--warn)',
@@ -156,30 +174,48 @@ export default function ToolsView({ onBack }: { onBack: () => void }) {
 
           {/* 护栏摘要 */}
           {catalog && (
-            <div className="stat-line policy-line">
-              <div className="rounded-xl border border-line bg-panel px-3 py-2.5">
-                <div className="mono text-[9px] tracking-[0.16em] text-faint">工作区沙箱</div>
-                <div className="mt-1 truncate text-[11.5px] text-ink" title={catalog.workspace_root}>
-                  <FolderKanban size={11} className="mr-1 inline" />
-                  {catalog.workspace_root}
+            <div className="tool-policy">
+              <div className="risk-overview" role="group" aria-label="按风险筛选工具">
+                {Object.entries(RISK_LABELS).map(([level, label]) => {
+                  const count = catalog.tools.filter((t) => t.risk === level).length;
+                  const active = tab === 'catalog' && risk === level;
+                  const Icon = level === 'low' ? ShieldCheck : level === 'medium' ? Shield : ShieldAlert;
+                  return (
+                    <button
+                      type="button"
+                      key={level}
+                      aria-pressed={active}
+                      style={{ '--risk': RISK_TONE[level] } as React.CSSProperties}
+                      onClick={() => {
+                        setRisk(active ? '' : level);
+                        setTab('catalog');
+                      }}
+                    >
+                      <span>
+                        <Icon size={16} />
+                        {label}
+                      </span>
+                      <strong>{count}</strong>
+                      <i aria-hidden="true">
+                        <i style={{ width: (count * 100) / (catalog.tools.length || 1) + '%' }} />
+                      </i>
+                    </button>
+                  );
+                })}
+              </div>
+              <details>
+                <summary>
+                  <Shield size={14} /> 高风险操作需审批 · {catalog.approval_ttl_minutes} 分钟过期
+                  <span>沙箱与策略</span>
+                  <ChevronRight size={14} />
+                </summary>
+                <div>
+                  工作区沙箱 <code>{catalog.workspace_root}</code>
                 </div>
-              </div>
-              <div className="rounded-xl border border-line bg-panel px-3 py-2.5">
-                <div className="mono text-[9px] tracking-[0.16em] text-faint">单文件上限</div>
-                <div className="mt-1 text-[11.5px] text-ink">
-                  {catalog.max_file_size_mb} MB · 写前自动备份
+                <div>
+                  单文件上限 {catalog.max_file_size_mb} MB · 写前自动备份 · 无 shell · 默认拒绝未知命令
                 </div>
-              </div>
-              <div className="rounded-xl border border-line bg-panel px-3 py-2.5">
-                <div className="mono text-[9px] tracking-[0.16em] text-faint">工具级审批</div>
-                <div className="mt-1 text-[11.5px] text-ink">
-                  高风险一律挂起 · {catalog.approval_ttl_minutes} 分钟过期
-                </div>
-              </div>
-              <div className="rounded-xl border border-line bg-panel px-3 py-2.5">
-                <div className="mono text-[9px] tracking-[0.16em] text-faint">终端策略</div>
-                <div className="mt-1 text-[11.5px] text-ink">无 shell · 默认拒绝未知命令</div>
-              </div>
+              </details>
             </div>
           )}
 
@@ -221,33 +257,37 @@ export default function ToolsView({ onBack }: { onBack: () => void }) {
                 <span>所需权限</span>
                 <span>风险级别</span>
               </div>
-              {visibleTools.map((t) => (
-                <details key={t.name}>
-                  <summary className="tool-row">
-                    <strong>
-                      <ChevronRight size={14} />
-                      {t.name}
-                    </strong>
-                    <span>{t.description}</span>
-                    <code>{t.permission}</code>
-                    <span>
-                      <b style={{ background: riskBg(t.risk), color: RISK_TONE[t.risk] || 'var(--muted)' }}>
-                        {RISK_LABELS[t.risk] ?? t.risk}
-                      </b>
-                    </span>
-                  </summary>
-                  <div className="tool-parameters">
-                    <span>参数</span>
-                    {t.parameters.length
-                      ? t.parameters.map((p, i) => (
-                          <code key={i} className="chip">
-                            {p}
-                          </code>
-                        ))
-                      : '无需参数'}
-                  </div>
-                </details>
-              ))}
+              {visibleTools.map((t) => {
+                const Icon = TOOL_ICONS[t.name] ?? Wrench;
+                return (
+                  <details key={t.name}>
+                    <summary className="tool-row">
+                      <strong>
+                        <ChevronRight size={14} />
+                        <Icon size={15} />
+                        {t.name}
+                      </strong>
+                      <span>{t.description}</span>
+                      <code>{t.permission}</code>
+                      <span>
+                        <b style={{ background: riskBg(t.risk), color: RISK_TONE[t.risk] || 'var(--muted)' }}>
+                          {RISK_LABELS[t.risk] ?? t.risk}
+                        </b>
+                      </span>
+                    </summary>
+                    <div className="tool-parameters">
+                      <span>参数</span>
+                      {t.parameters.length
+                        ? t.parameters.map((p, i) => (
+                            <code key={i} className="chip">
+                              {p}
+                            </code>
+                          ))
+                        : '无需参数'}
+                    </div>
+                  </details>
+                );
+              })}
               {!visibleTools.length && (
                 <p className="no-results">
                   <SearchX size={17} />

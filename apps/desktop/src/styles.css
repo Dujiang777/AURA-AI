@@ -3,6 +3,7 @@
 @import './shell.css';
 @import './launch.css';
 @import './modules.css';
+@import './surfaces.css';
 
 /* Shared surfaces, controls and typography */
 :root {

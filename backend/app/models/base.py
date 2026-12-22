@@ -127,6 +127,8 @@ class StreamChunk:
     prompt_tokens: int = 0
     completion_tokens: int = 0
     finish_reason: str = ""
+    cached_tokens: int | None = None
+    billed: tuple[float, str] | None = None
 
 
 class ModelError(Exception):

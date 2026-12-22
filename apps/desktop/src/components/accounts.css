@@ -423,8 +423,63 @@
   justify-items: center;
   gap: 9px;
   border: 1px solid var(--line);
-  padding: 16px 4px;
-  border-radius: 8px;
+  padding: 7px 7px 10px;
+  border-radius: 11px;
+  transition:
+    border-color 0.2s,
+    background 0.2s;
+}
+.acct-themes button:hover {
+  border-color: var(--accent);
+}
+.scheme-window {
+  width: 100%;
+  min-height: 68px;
+  aspect-ratio: 1.9;
+  background: #e4e8f2;
+  border-radius: 6px;
+  position: relative;
+  overflow: hidden;
+}
+.scheme-window span {
+  position: absolute;
+  inset: 16% 9% -8%;
+  border-radius: 6px;
+  box-shadow: 0 3px 14px #07163826;
+  background:
+    radial-gradient(circle at 7% 12%, #aeb3c4 1.5px, transparent 2px),
+    radial-gradient(circle at 13% 12%, #c7cad3 1.5px, transparent 2px),
+    linear-gradient(#797ad8, #797ad8) 5% 34%/20% 11% no-repeat,
+    linear-gradient(#d7dde5, #d7dde5) 6% 55%/13% 6% no-repeat,
+    linear-gradient(#d7dde5, #d7dde5) 6% 72%/15% 6% no-repeat,
+    linear-gradient(#606775, #606775) 54% 26%/31% 8% no-repeat,
+    linear-gradient(#d7dde5, #d7dde5) 77% 46%/52% 5% no-repeat,
+    linear-gradient(#d7dde5, #d7dde5) 65% 60%/43% 5% no-repeat,
+    linear-gradient(90deg, #f2f4f8 28%, white 28%);
+}
+.scheme-window span + span {
+  filter: invert(0.96) hue-rotate(180deg);
+}
+[data-scheme='light'] .scheme-window span + span,
+[data-scheme='dark'] .scheme-window span:first-child {
+  display: none;
+}
+[data-scheme='dark'] .scheme-window {
+  background: #3c404e;
+}
+[data-scheme='system'] .scheme-window {
+  background: linear-gradient(90deg, #e4e8f2 50%, #3c404e 50%);
+}
+[data-scheme='system'] .scheme-window span + span {
+  clip-path: inset(0 0 0 50%);
+}
+.scheme-caption {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  flex-wrap: wrap;
 }
 .acct-themes .chosen {
   color: var(--accent);

@@ -355,7 +355,7 @@ export default function ProjectsView({ onBack }: { onBack: () => void }) {
               </button>}
             </div>
             {creating && (
-              <div className="mb-3 rounded-2xl border border-line bg-panel p-3">
+              <div className="project-create mb-3 rounded-2xl border border-line bg-panel p-3">
                 <input
                   className="mb-2 w-full rounded-xl border border-line bg-transparent px-2.5 py-1.5 text-[12px] text-ink"
                   autoFocus
@@ -371,20 +371,43 @@ export default function ProjectsView({ onBack }: { onBack: () => void }) {
                   value={newGoal}
                   onChange={(e) => setNewGoal(e.target.value)}
                 />
+                {!projects.length && !newName && !newGoal && (
+                  <div className="project-ideas">
+                    {[
+                      ['产品调研', '整理用户访谈和竞品资料，梳理需求优先级。'],
+                      ['开发计划', '拆分开发里程碑，记录方案、依赖关系和验收标准。'],
+                      ['阅读笔记', '汇总阅读材料，整理核心观点和待查证的问题。'],
+                    ].map(([title, goal]) => (
+                      <button key={title} type="button" title={goal} onClick={()=>{
+                        setNewName(title);
+                        setNewGoal(goal);
+                      }}><Plus size={12}/>{title}</button>
+                    ))}
+                  </div>
+                )}
                 <input
                   ref={createFileRef}
                   type="file"
                   accept={TEXT_FILE_ACCEPT}
                   className="hidden"
-                  onChange={(e) => setCreateFile(e.target.files?.[0] ?? null)}
+                  onChange={(e) => {
+                    setCreateFile(e.target.files?.[0] ?? null);
+                    e.target.value = '';
+                  }}
                 />
                 <button
                   type="button"
-                  className="ghost-btn mb-2 h-8 w-full justify-center text-[11px]"
+                  className="project-attachment"
+                  title={createFile?.name}
                   onClick={() => createFileRef.current?.click()}
                 >
-                  <FilePlus2 size={12} /> {createFile ? `已选：${createFile.name}` : '附带导入一个本地文档（可选）'}
+                  <FilePlus2 size={17} />
+                  <span>{createFile ? createFile.name : '附带导入一个本地文档（可选）'}</span>
+                  <small>{createFile ? fmtBytes(createFile.size) : '支持文本、PDF 和 DOCX'}</small>
                 </button>
+                {createFile && <button className="ghost-btn" type="button" onClick={() => setCreateFile(null)}>
+                  <X size={13} />移除附件
+                </button>}
                 <div className="flex gap-2">
                   <button type="button" className="accent-btn" disabled={busy || !newName.trim()} onClick={() => void onCreate()}>
                     创建{createFile ? '并导入' : ''}
@@ -422,7 +445,7 @@ export default function ProjectsView({ onBack }: { onBack: () => void }) {
           {/* 详情 */}
           <section className="min-w-0">
             {!active ? (
-              <EmptyModule illustration="folder" title={projects.length?'选择一个项目':'建立第一个项目'}
+              <EmptyModule illustration="project" title={projects.length?'选择一个项目':'建立第一个项目'}
                 description="把目标、参考资料和项目记忆放在一起，随时检索和更新。">
                 {!creating&&<button className="primary-btn" type="button" onClick={()=>setCreating(true)}><Plus size={14}/>创建项目</button>}
               </EmptyModule>
@@ -430,8 +453,9 @@ export default function ProjectsView({ onBack }: { onBack: () => void }) {
               <div className="flex flex-col gap-5">
                 <div className="rounded-2xl border border-line bg-panel px-4 py-3.5">
                   <div className="flex flex-wrap items-center gap-2">
+                    <span className="project-glyph"><FolderKanban size={18}/></span>
                     <h2 className="text-[15px] font-semibold text-ink">{active.name}</h2>
-                    <span className="mono text-[9.5px] text-faint">{active.id}</span>
+                    <span className="project-identifier" title={active.id}>ID {active.id}</span>
                     <div className="ml-auto flex gap-2">
                       <button type="button" className="ghost-btn" disabled={busy} onClick={() => void onArchive()}>
                         {active.status === 'active' ? '归档' : '恢复'}

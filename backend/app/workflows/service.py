@@ -29,7 +29,7 @@ MAX_OUTPUT_CHARS = 20_000
 STEP_MAX_TOKENS = 2200
 STEP_TIMEOUT_S = 150.0
 
-RUN_ACTIVE = frozenset({"queued", "running", "cancelling"})
+RUN_ACTIVE = frozenset({"queued", "running", "paused", "cancelling"})
 RUN_TERMINAL = frozenset({"completed", "failed", "cancelled"})
 
 # --------------------------------------------------------------------------- 预置工作流
@@ -238,8 +238,46 @@ async def seed_builtin_workflows(session: AsyncSession) -> int:
 _runners: dict[str, asyncio.Task[Any]] = {}
 
 
+_gates: dict[str, asyncio.Event] = {}
+pause_requests: dict[str, asyncio.Event] = {}
+
+
+async def checkpoint_workflow(run_id):
+    gate = _gates.get(run_id)
+    if gate and not gate.is_set():
+        async with get_sessionmaker()() as session:
+            await session.execute(update(WorkflowRun).where(WorkflowRun.id==run_id,WorkflowRun.status=="running").values(status="paused"))
+            await session.commit()
+        await gate.wait()
+        async with get_sessionmaker()() as session:
+            await session.execute(update(WorkflowRun).where(WorkflowRun.id==run_id,WorkflowRun.status=="paused").values(status="running"))
+            await session.commit()
+
+
+def control_workflow(run_id, action):
+    gate = _gates.get(run_id)
+    if gate is None or run_id not in _runners:
+        return False
+    if action == "pause":
+        gate.clear()
+        pause_requests[run_id].set()
+    elif action == "resume":
+        gate.set()
+        pause_requests[run_id].clear()
+    elif action in {"cancel","terminate"}:
+        _runners[run_id].cancel()
+    else:
+        return False
+    return True
+
+
 def start_workflow_run(run_id: str) -> asyncio.Task[Any]:
+    pause_requests[run_id] = asyncio.Event()
+    _gates[run_id] = asyncio.Event()
+    _gates[run_id].set()
     task = asyncio.create_task(_execute_run(run_id))
+    task.add_done_callback(lambda _: _gates.pop(run_id,None))
+    task.add_done_callback(lambda _: pause_requests.pop(run_id,None))
     _runners[run_id] = task
     task.add_done_callback(lambda _: _runners.pop(run_id, None))
     return task
@@ -248,6 +286,7 @@ def start_workflow_run(run_id: str) -> asyncio.Task[Any]:
 async def shutdown_workflow_runs() -> None:
     for t in list(_runners.values()):
         t.cancel()
+    await asyncio.gather(*list(_runners.values()),return_exceptions=True)
     _runners.clear()
 
 
@@ -328,6 +367,7 @@ async def _execute_run(run_id: str) -> None:
         order = topo_order(steps_spec)
 
         for spec in order:
+            await checkpoint_workflow(run_id)
             async with get_sessionmaker()() as session:
                 run = await session.get(WorkflowRun, run_id)
                 if run is not None and run.status == "cancelling":
@@ -366,6 +406,7 @@ async def _execute_run(run_id: str) -> None:
                     target,
                     [ChatTurn("system", system), ChatTurn("user", rendered)],
                     max_tokens=STEP_MAX_TOKENS,
+                    trace=("workflow",run_id,spec.get("agent_key"),"executing"),
                     timeout=STEP_TIMEOUT_S,
                 )
                 text = (comp.text or "").strip() or "（本步骤没有返回内容）"
@@ -452,6 +493,7 @@ async def _execute_run(run_id: str) -> None:
             run = await session.get(WorkflowRun, run_id)
             if run is not None and run.status not in RUN_TERMINAL:
                 run.status = "cancelled"
+                await session.execute(update(WorkflowRunStep).where(WorkflowRunStep.run_id==run_id,WorkflowRunStep.status=="running").values(status="cancelled",finished_at=now_ms()))
                 run.error = "运行被中断"
                 run.finished_at = now_ms()
                 await session.commit()

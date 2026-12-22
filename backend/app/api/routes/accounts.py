@@ -43,7 +43,7 @@ from ...security.credentials import (
 router = APIRouter(prefix="/account", tags=["account"])
 hasher = PasswordHasher()
 ROOT = "Super Admin"
-SCOPES = {"users", "roles", "teams", "projects", "security"}
+SCOPES = {"monitor", "control", "users", "roles", "teams", "projects", "security"}
 PUBLIC = [
     "id",
     "username",

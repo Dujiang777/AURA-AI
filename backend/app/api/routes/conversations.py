@@ -271,7 +271,7 @@ async def _event_stream(
             return None
 
     try:
-        async for chunk in stream_chat(target, turns):
+        async for chunk in stream_chat(target, turns, trace=("chat",conversation_id,None,"chat")):
             if chunk.type == "delta":
                 if chunk.text:
                     parts.append(chunk.text)

@@ -1,5 +1,7 @@
+import { ProviderMark } from '../components/ModuleArt';
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
+  CodeXml, ListChecks, GitCompare, PanelsTopLeft, Route, Database,
   ArrowLeft,
   Check,
   ChevronDown,
@@ -79,16 +81,16 @@ interface ErrorCard {
 }
 
 const SUGGESTIONS = [
-  '用三句话解释事件溯源，并给一个 Python 示例',
-  '帮我把「给团队做一个每周进度看板」拆成可执行的任务清单',
-  '比较 SQLite 与 PostgreSQL 在本地桌面应用中的取舍',
-];
+  [CodeXml, '用三句话解释事件溯源，并给一个 Python 示例'],
+  [ListChecks, '帮我把「给团队做一个每周进度看板」拆成可执行的任务清单'],
+  [GitCompare, '比较 SQLite 与 PostgreSQL 在本地桌面应用中的取舍'],
+] as const;
 
 const TASK_SUGGESTIONS = [
-  '为一个本地优先的团队知识库桌面应用做完整落地方案：覆盖技术选型、数据迁移、权限与安全、成本估算与验收标准',
-  '评估把现有 Flask 服务迁移到 FastAPI 的风险与迁移步骤，并给出回滚方案',
-  '为一个个人记账应用设计数据模型、隐私边界与三个阶段的上线计划',
-];
+  [PanelsTopLeft, '为一个本地优先的团队知识库桌面应用做完整落地方案：覆盖技术选型、数据迁移、权限与安全、成本估算与验收标准'],
+  [Route, '评估把现有 Flask 服务迁移到 FastAPI 的风险与迁移步骤，并给出回滚方案'],
+  [Database, '为一个个人记账应用设计数据模型、隐私边界与三个阶段的上线计划'],
+] as const;
 
 const sleep = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
 
@@ -1073,7 +1075,7 @@ export default function ChatView({
                 )}
               </p>
               <div className="mt-5 flex flex-col gap-2">
-                {(mode === 'task' ? TASK_SUGGESTIONS : SUGGESTIONS).map((s,i) => (
+                {(mode === 'task' ? TASK_SUGGESTIONS : SUGGESTIONS).map(([Icon,s]) => (
                   <button
                     key={s}
                     type="button"
@@ -1083,7 +1085,7 @@ export default function ChatView({
                       textareaRef.current?.focus();
                     }}
                   >
-                    <span className="suggest-index">0{i + 1}</span>{s}
+                    <span className="suggest-index"><Icon size={16}/></span>{s}
                   </button>
                 ))}
               </div>
@@ -1462,7 +1464,9 @@ export default function ChatView({
                 title="切换本对话使用的模型"
                 aria-label="切换模型"
               >
-                <Cpu size={12} className="shrink-0" style={{ color: 'var(--accent)' }} />
+                {currentOption?.vendor
+                  ? <ProviderMark vendor={currentOption.vendor} />
+                  : <Cpu size={12} className="shrink-0" style={{ color: 'var(--accent)' }} />}
                 <span className="truncate">{modelLabel}</span>
                 <ChevronDown size={12} className="shrink-0" />
               </button>
@@ -1479,6 +1483,7 @@ export default function ChatView({
                           className={`dropdown-item ${active ? 'active' : ''}`}
                           onClick={() => void switchModel(o.providerId, o.model)}
                         >
+                          <ProviderMark vendor={o.vendor || ''} />
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-[12.5px] text-ink">{o.model}</span>
                             <span className="mono block truncate text-[9.5px] text-faint">

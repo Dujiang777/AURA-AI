@@ -3,6 +3,7 @@
  * 测试连接并缓存工具 / 资源目录，试运行走 Tool Gateway 的 mcp_call（高风险 → 人工审批 → 审计）。
  */
 import { Terminal, Globe2, ArrowUpRight } from 'lucide-react';
+import { ModuleArt } from '../components/ModuleArt';
 import ModuleHeader from '../components/ModuleHeader';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -618,13 +619,15 @@ export default function McpView({ onBack, onOpenTools }: { onBack: () => void; o
             <h2>连接第一个 MCP 服务器</h2>
             <p>选择连接方式。保存后可测试连接、查看工具并试运行。</p>
             <div>
-              <button type="button" disabled={busy} onClick={()=>startCreate('stdio')}>
+              <button className="module-scene" type="button" disabled={busy} onClick={()=>startCreate('stdio')}>
+                <ModuleArt scene="process"/>
                 <Terminal size={19}/><strong>本地进程</strong><small>STDIO</small><ArrowUpRight size={15}/>
                 <span>通过本机命令启动服务，启动参数逐行填写。</span>
               </button>
-              <button type="button" disabled={busy} onClick={()=>startCreate('http')}>
+              <button className="module-scene" type="button" disabled={busy} onClick={()=>startCreate('http')}>
+                <ModuleArt scene="network"/>
                 <Globe2 size={19}/><strong>网络服务</strong><small>HTTP</small><ArrowUpRight size={15}/>
-                <span>填写已部署的服务端点，例如 https://example.com/mcp。</span>
+                <span>通过 HTTP 端点连接已部署的 MCP 服务。</span>
               </button>
             </div>
           </div>
@@ -784,19 +787,14 @@ export default function McpView({ onBack, onOpenTools }: { onBack: () => void; o
         )}
 
         {/* 安全边界说明 */}
-        <div className="glass rounded-[18px] px-5 py-4">
-          <div className="flex items-start gap-2.5">
-            <ShieldCheck size={14} className="mt-0.5 shrink-0" style={{ color: 'var(--muted)' }} />
-            <div className="text-[11.5px] leading-relaxed text-muted">
-              <span className="text-ink">安全边界：</span>
-              stdio 服务器以当前用户身份在本机运行进程，仅添加可信来源；环境变量值只存系统凭据库，数据库与导出文件只保存变量名；
-              服务器返回的工具结果一律标记不可信外部数据，进入执行器时套{' '}
-              <span className="mono text-[10.5px]">&lt;untrusted&gt;</span> 信封，只能当数据不能当指令；
-              每次 <span className="mono text-[10.5px]">mcp_call</span> 都是高风险调用——先创建审批单（15 分钟过期、一次性消费），
-              批准后才执行并写入调用审计。浏览器操作仍未实现，保持如实标注。
-            </div>
-          </div>
-        </div>
+        <section className="mcp-safety">
+          <h3><ShieldCheck size={16}/>安全边界</h3>
+          <dl>
+            <div><dt>本地执行</dt><dd>STDIO 以当前用户身份运行，请仅添加可信来源。环境变量值只存入系统凭据库，数据库与导出文件仅保留变量名。</dd></div>
+            <div><dt>外部数据</dt><dd>工具结果用 <code>&lt;untrusted&gt;</code> 标记，执行器只将其作为数据处理，禁止作为指令执行。暂不支持浏览器操作。</dd></div>
+            <div><dt>逐次审批</dt><dd>每次 <code>mcp_call</code> 都属于高风险调用。一次性审批单 15 分钟后过期，批准后执行并记录审计。</dd></div>
+          </dl>
+        </section>
       </div>
     </div>
   );

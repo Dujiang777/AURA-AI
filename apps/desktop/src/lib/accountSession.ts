@@ -31,6 +31,7 @@ export function sessionToken() {
 }
 export async function saveSession(token = '', remember = false) {
   current = Promise.resolve(token);
+  window.dispatchEvent(new Event('aura-session-change'));
   let saved: Saved | undefined;
   if (token && remember) {
     const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, [

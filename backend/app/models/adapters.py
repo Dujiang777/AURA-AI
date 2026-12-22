@@ -17,6 +17,7 @@ from typing import Any, AsyncIterator
 
 import httpx
 
+from ..tower.meter import observe
 from .base import (
     ChatTarget,
     ChatTurn,
@@ -92,6 +93,7 @@ class OpenAICompatAdapter(_BaseAdapter):
 
         prompt_tokens = 0
         completion_tokens = 0
+        cached = billed = None
         finish_reason = ""
         try:
             async with client.stream(
@@ -115,6 +117,11 @@ class OpenAICompatAdapter(_BaseAdapter):
                         raise ModelError("provider_error", f"模型服务返回错误：{str(msg)[:200]}")
                     usage = chunk.get("usage")
                     if isinstance(usage, dict):
+                        details = usage.get("prompt_tokens_details") or {}
+                        cached = details.get("cached_tokens", usage.get("prompt_cache_hit_tokens", cached))
+                        amount, currency = usage.get("cost"), usage.get("currency")
+                        if isinstance(amount, (int, float)) and isinstance(currency, str) and currency.isalpha() and len(currency)==3:
+                            billed = (amount, currency.upper())
                         prompt_tokens = int(usage.get("prompt_tokens") or 0) or prompt_tokens
                         completion_tokens = int(usage.get("completion_tokens") or 0) or completion_tokens
                     for choice in chunk.get("choices") or []:
@@ -132,7 +139,8 @@ class OpenAICompatAdapter(_BaseAdapter):
             raise map_transport_error(exc) from exc
 
         if prompt_tokens or completion_tokens:
-            yield StreamChunk("usage", prompt_tokens=prompt_tokens, completion_tokens=completion_tokens)
+            yield StreamChunk("usage", prompt_tokens=prompt_tokens, completion_tokens=completion_tokens,
+                              cached_tokens=cached if isinstance(cached,int) else None, billed=billed)
         yield StreamChunk("done", finish_reason=finish_reason or "stop")
 
 
@@ -177,6 +185,7 @@ class AnthropicAdapter(_BaseAdapter):
 
         prompt_tokens = 0
         completion_tokens = 0
+        cached = billed = None
         finish_reason = ""
         try:
             async with client.stream(
@@ -197,7 +206,9 @@ class AnthropicAdapter(_BaseAdapter):
                     etype = str(obj.get("type") or event or "")
                     if etype == "message_start":
                         usage = (obj.get("message") or {}).get("usage") or {}
-                        prompt_tokens = int(usage.get("input_tokens") or 0) or prompt_tokens
+                        cached = usage.get("cache_read_input_tokens")
+                        prompt_tokens = (int(usage.get("input_tokens") or 0) + int(cached or 0)
+                                         + int(usage.get("cache_creation_input_tokens") or 0)) or prompt_tokens
                     elif etype == "content_block_delta":
                         delta = obj.get("delta") or {}
                         if delta.get("type") == "text_delta":
@@ -222,7 +233,8 @@ class AnthropicAdapter(_BaseAdapter):
             raise map_transport_error(exc) from exc
 
         if prompt_tokens or completion_tokens:
-            yield StreamChunk("usage", prompt_tokens=prompt_tokens, completion_tokens=completion_tokens)
+            yield StreamChunk("usage", prompt_tokens=prompt_tokens, completion_tokens=completion_tokens,
+                              cached_tokens=cached if isinstance(cached,int) else None, billed=billed)
         yield StreamChunk("done", finish_reason=finish_reason or "stop")
 
 
@@ -269,6 +281,7 @@ class GeminiAdapter(_BaseAdapter):
 
         prompt_tokens = 0
         completion_tokens = 0
+        cached = billed = None
         finish_reason = ""
         try:
             async with client.stream("POST", url, json=payload, headers=headers) as resp:
@@ -292,8 +305,9 @@ class GeminiAdapter(_BaseAdapter):
                         raise ModelError("provider_error", f"模型服务返回错误：{str(msg)[:200]}")
                     usage = obj.get("usageMetadata")
                     if isinstance(usage, dict):
+                        cached = usage.get("cachedContentTokenCount",cached)
                         prompt_tokens = int(usage.get("promptTokenCount") or 0) or prompt_tokens
-                        completion_tokens = int(usage.get("candidatesTokenCount") or 0) or completion_tokens
+                        completion_tokens = int(usage.get("candidatesTokenCount") or 0) + int(usage.get("thoughtsTokenCount") or 0) or completion_tokens
                     for cand in obj.get("candidates") or []:
                         if not isinstance(cand, dict):
                             continue
@@ -310,7 +324,8 @@ class GeminiAdapter(_BaseAdapter):
             raise map_transport_error(exc) from exc
 
         if prompt_tokens or completion_tokens:
-            yield StreamChunk("usage", prompt_tokens=prompt_tokens, completion_tokens=completion_tokens)
+            yield StreamChunk("usage", prompt_tokens=prompt_tokens, completion_tokens=completion_tokens,
+                              cached_tokens=cached if isinstance(cached,int) else None, billed=billed)
         yield StreamChunk("done", finish_reason=finish_reason or "stop")
 
 
@@ -345,6 +360,7 @@ class OllamaAdapter(_BaseAdapter):
 
         prompt_tokens = 0
         completion_tokens = 0
+        cached = billed = None
         finish_reason = ""
         try:
             async with client.stream(
@@ -380,7 +396,8 @@ class OllamaAdapter(_BaseAdapter):
             raise map_transport_error(exc) from exc
 
         if prompt_tokens or completion_tokens:
-            yield StreamChunk("usage", prompt_tokens=prompt_tokens, completion_tokens=completion_tokens)
+            yield StreamChunk("usage", prompt_tokens=prompt_tokens, completion_tokens=completion_tokens,
+                              cached_tokens=cached if isinstance(cached,int) else None, billed=billed)
         yield StreamChunk("done", finish_reason=finish_reason or "stop")
 
 
@@ -403,6 +420,7 @@ async def stream_chat(
     temperature: float | None = None,
     max_tokens: int | None = None,
     client: httpx.AsyncClient | None = None,
+    trace: tuple = ("probe", None, None, "probe"),
 ) -> AsyncIterator[StreamChunk]:
     """按目标配置选择适配器并流式产出统一事件；调用方负责消费与取消。"""
     if not target.base_url:
@@ -412,9 +430,10 @@ async def stream_chat(
         client = build_http_client()
     try:
         adapter = create_adapter(target.kind, base_url=target.base_url, api_key=target.api_key)
-        async for chunk in adapter.stream(
+        stream = adapter.stream(
             turns, model=target.model, temperature=temperature, max_tokens=max_tokens, client=client
-        ):
+        )
+        async for chunk in observe(stream, target, turns, trace):
             yield chunk
     finally:
         if owned:
