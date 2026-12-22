@@ -4,6 +4,12 @@
 
 在一个窗口里与模型对话、检索项目资料、组织多个智能体评审方案。需要操作本机文件或运行命令时，你可以先检查执行计划，再决定是否批准。
 
+**下载 AURA AI v0.7.0**　Windows 10 / 11 x64 · EXE · 70.9 MiB
+
+**[从 Gitee 下载](https://gitee.com/du-jiangjiang/aura-ai/releases/download/v0.7.0/AURA-AI-0.7.0-x64-setup.exe)**　·　**[从 GitHub 下载](https://github.com/Dujiang777/AURA-AI/releases/download/v0.7.0/AURA-AI-0.7.0-x64-setup.exe)**
+
+任选一个地址下载同一份安装包，双击安装，首次启动时按向导配置自己的模型。此版本未签名，可在 [Gitee 发行页](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.7.0) 或 [GitHub 发行页](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.7.0) 核对 SHA-256。
+
 [快速开始](#快速开始) · [AI 技能中心](docs/SKILLS.md) · [AI 控制塔](docs/CONTROL_TOWER.md) · [用户手册](docs/user-guide.md) · [账户与权限](docs/ACCOUNTS.md) · [GitHub](https://github.com/Dujiang777/AURA-AI) · [Gitee](https://gitee.com/du-jiangjiang/aura-ai)
 
 ![AURA AI 工作台操作实录，展示任务模式、智能体切换、工作流依赖图与深色主题](docs/screenshots/workbench/tour.gif)
@@ -60,7 +66,7 @@
 
 ## 快速开始
 
-以下命令适用于 Windows PowerShell。准备好 Git、Python 3.13 和 Node.js 22。开发模式可直接在浏览器中运行，无需安装 Rust。
+使用上方安装包的用户可以跳过这一节。以下命令用于从源码运行项目，适用于 Windows PowerShell。准备好 Git、Python 3.13 和 Node.js 22。开发模式可直接在浏览器中运行，无需安装 Rust。
 
 ### 1. 获取项目
 
