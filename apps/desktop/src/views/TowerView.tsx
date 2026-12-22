@@ -855,7 +855,7 @@ function Health({ data, state }: { data: Snapshot; state: string }) {
             ['SSE 事件流', state],
             ['执行器', data.tools.filter((t) => t.status === 'running').length + ' 个工具执行中'],
             ['电脑操作', label(h.extensions.computer_use?.status || '未接入')],
-            ['技能运行时', label(h.extensions.skill?.status || '未接入')],
+            ['技能运行时', label(h.extensions.skill?.status || (h.skill_ready ? 'ready' : '未接入'))],
             ['运行任务', data.counts.running],
             [
               '本地存储',

@@ -170,6 +170,7 @@ export type Snapshot = {
     database: boolean;
     runtime: boolean;
     sse_clients: number;
+    skill_ready: boolean;
     extensions: Record<string, { status: string; timestamp: number }>;
     mcp: {
       id: string;

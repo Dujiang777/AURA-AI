@@ -490,6 +490,7 @@ def snapshot(can_control):
                 "disk_total": disk.total,
                 "database": db.execute("SELECT 1").fetchone()[0] == 1,
                 "runtime": bus.signal is not None,
+                "skill_ready": db.execute("SELECT 1 FROM skill_installs LIMIT 1").description is not None,
                 "extensions": dict(bus.extensions),
                 "sse_clients": bus.listeners,
                 "mcp": rows(

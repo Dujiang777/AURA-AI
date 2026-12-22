@@ -430,11 +430,13 @@ async def stream_chat(
         client = build_http_client()
     try:
         adapter = create_adapter(target.kind, base_url=target.base_url, api_key=target.api_key)
-        stream = adapter.stream(
-            turns, model=target.model, temperature=temperature, max_tokens=max_tokens, client=client
-        )
-        async for chunk in observe(stream, target, turns, trace):
-            yield chunk
+        from ..skills.runtime import assist
+        async with assist(turns, trace, target) as active_turns:
+            stream = adapter.stream(
+                active_turns, model=target.model, temperature=temperature, max_tokens=max_tokens, client=client
+            )
+            async for chunk in observe(stream, target, active_turns, trace):
+                yield chunk
     finally:
         if owned:
             await client.aclose()

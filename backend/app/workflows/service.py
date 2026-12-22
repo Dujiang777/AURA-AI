@@ -124,6 +124,7 @@ def validate_steps(steps: Any) -> list[dict[str, Any]]:
                 "name": name[:120],
                 "agent_key": agent_key or "executor",
                 "prompt": prompt[:8000],
+                "skill": str(raw.get("skill") or "")[:64],
                 "depends_on": [d.strip() for d in deps_raw if d.strip()],
             }
         )
@@ -402,13 +403,21 @@ async def _execute_run(run_id: str) -> None:
             try:
                 async with get_sessionmaker()() as session:
                     target = await resolve_target(session, provider_id=None, model=None)
-                comp = await complete(
-                    target,
-                    [ChatTurn("system", system), ChatTurn("user", rendered)],
-                    max_tokens=STEP_MAX_TOKENS,
-                    trace=("workflow",run_id,spec.get("agent_key"),"executing"),
-                    timeout=STEP_TIMEOUT_S,
-                )
+                if spec.get("skill"):
+                    from fastapi import HTTPException
+                    from ..skills.runtime import workflow_step
+                    try:
+                        comp = await workflow_step(spec["skill"], run_id, spec.get("agent_key"), target, system, rendered)
+                    except HTTPException as exc:
+                        raise ModelError("skill_error", str(exc.detail)) from exc
+                else:
+                    comp = await complete(
+                        target,
+                        [ChatTurn("system", system), ChatTurn("user", rendered)],
+                        max_tokens=STEP_MAX_TOKENS,
+                        trace=("workflow",run_id,spec.get("agent_key"),"executing"),
+                        timeout=STEP_TIMEOUT_S,
+                    )
                 text = (comp.text or "").strip() or "（本步骤没有返回内容）"
                 outputs[spec["key"]] = text[:MAX_OUTPUT_CHARS]
                 tokens["prompt"] += comp.prompt_tokens

@@ -105,6 +105,33 @@ async function main() {
   await press('删除预算');
   await press('确认操作');
   await page.locator('.ct-rule').waitFor({ state: 'detached' });
+  await nav('AI 技能中心');
+  const search = page.getByPlaceholder('搜索技能、作者或关键词');
+  await search.fill('Python');
+  assert.equal(await page.locator('.sk-card').count(), 1);
+  await press('安装');
+  await press('批准并安装');
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  await press('已安装技能');
+  await press('配置');
+  await page.getByLabel('对话', { exact: true }).check();
+  await press('保存配置');
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  await press('Python 代码审查');
+  await press('在创建器中编辑');
+  await page.getByLabel('版本号').fill('2.0.0');
+  await press('提交安装审核');
+  await press('确认更新');
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  await press('已安装技能');
+  await press('测试');
+  await page.getByLabel('对比版本').selectOption('1.0.0');
+  await press('已安装技能');
+  await press('卸载');
+  await press('确认卸载');
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  await page.getByText('尚未安装技能', { exact: true }).waitFor();
+  console.log('PASS Skill Center review, configuration, version diff and uninstall');
   await nav('模型中心');
   await page.waitForFunction(
     () =>

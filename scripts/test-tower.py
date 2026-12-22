@@ -98,6 +98,20 @@ def main():
                     raise AssertionError("Missing bearer should be rejected")
             except HTTPError as exc:
                 assert exc.code == 401
+            catalog = json.load(api("skills"))["catalog"]
+            skill = next(p for p in catalog if p["name"] == "python-review")
+            review = json.load(api("skills/review", skill))
+            assert not review["issues"]
+            assert json.load(
+                api(
+                    "skills/install",
+                    {"bundle": skill, "digest": review["digest"], "confirm": True},
+                )
+            )["ok"]
+            backup = json.load(api("skills/export"))
+            assert json.load(api("skills/import", {"zip": backup["base64"]}))[
+                "bundles"
+            ] == [skill]
             start = json.load(api("tower/snapshot"))["cursor"]
             with api(f"tower/stream?after={start}") as stream:
                 assert frame(stream)["type"] == "ready"
@@ -109,6 +123,8 @@ def main():
             saved = json.load(api("tower/snapshot"))["cursor"]
             print("PASS authenticated stream and live local tool events")
         with sidecar(directory) as api:
+            assert json.load(api("skills"))["installed"][0]["bundle"] == skill
+            print("PASS skill review, install, export, re-import and persistence")
             now = json.load(api("tower/snapshot"))["cursor"]
             assert now > saved
             with api(f"tower/stream?after={start}") as stream:

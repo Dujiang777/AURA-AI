@@ -1,3 +1,4 @@
+import { apiGet } from '../lib/api';
 /**
  * 工作流（阶段七）：自定义步骤 DAG（模型步骤）→ 拓扑执行 → 运行状态与输出可视化。
  * 说明：工作流步骤只调用模型（各席位系统提示词 + 渲染后的模板），不直接执行工具；
@@ -79,6 +80,7 @@ function fmtClock(ts: number | null | undefined) {
 }
 
 interface EditableStep {
+  skill?: string;
   key: string;
   name: string;
   agent_key: string;
@@ -111,6 +113,7 @@ function stepFromForm(s: EditableStep): WorkflowStepSpec {
     key: s.key.trim(),
     name: s.name.trim(),
     agent_key: s.agent_key,
+    skill: s.skill || '',
     prompt: s.prompt,
     depends_on: s.depends_on
       .split(/[,，\s]+/)
@@ -174,6 +177,14 @@ export default function WorkflowsView({ onBack }: { onBack: () => void }) {
 
   // 新建 / 编辑表单
   const [editing, setEditing] = useState<{ mode: 'create' } | { mode: 'edit'; id: string } | null>(null);
+  const [skills, setSkills] = useState<{name:string;title:string}[]>([]);
+  useEffect(() => {
+    let live=true;
+    apiGet<{ installed: { enabled:boolean; bundle: { name:string;title:string;tools:string[] } }[] }>('/api/v1/skills')
+      .then(d => { if (live) setSkills(d.installed.filter(i=>i.enabled && !i.bundle.tools.length).map(i=>i.bundle)) })
+      .catch(()=>{ if(live) setSkills([]) });
+    return () => {live=false};
+  }, []);
   const [form, setForm] = useState<WorkflowForm>(EMPTY_FORM);
   const [promptOpen, setPromptOpen] = useState<number | null>(null);
 
@@ -468,6 +479,12 @@ export default function WorkflowsView({ onBack }: { onBack: () => void }) {
                         </option>
                       ))}
                     </select>
+                    <select aria-label="步骤技能" className="max-w-[155px] rounded-lg border border-line bg-transparent px-2 py-1 text-[11px] text-ink"
+                      value={s.skill || ''} onChange={e=>updateStep(idx,{skill:e.target.value})}>
+                      <option value="">不指定技能</option>
+                      {s.skill && !skills.some(v=>v.name===s.skill) && <option value={s.skill}>{s.skill} · 不可用</option>}
+                      {skills.map(v=><option value={v.name} key={v.name}>{v.title}</option>)}
+                    </select>
                     <input
                       className="min-w-[120px] flex-1 rounded-lg border border-line bg-transparent px-2 py-1 text-[11px] text-ink"
                       placeholder="依赖步骤 key，逗号分隔"
@@ -573,7 +590,7 @@ export default function WorkflowsView({ onBack }: { onBack: () => void }) {
                             <span className="mono text-[9px] text-faint">{String(i + 1).padStart(2, '0')}</span>
                             <span className="text-[11.5px] font-medium text-ink">{s.name}</span>
                             <span className="mono rounded-full px-1.5 py-0.5 text-[8.5px]" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
-                              {agentShortName(s.agent_key)}
+                              {agentShortName(s.agent_key)}{s.skill && ' · '+(skills.find(v=>v.name===s.skill)?.title || s.skill)}
                             </span>
                             <span className="mono text-[9px] text-faint">{s.key}</span>
                             {s.depends_on.length > 0 && (

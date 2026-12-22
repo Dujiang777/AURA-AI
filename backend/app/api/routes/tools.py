@@ -127,6 +127,14 @@ async def get_approval(approval_id: str) -> dict[str, Any]:
 @router.post("/approvals/{approval_id}/decide")
 async def decide(approval_id: str, payload: ApprovalDecision) -> dict[str, Any]:
     async with get_sessionmaker()() as session:
+        pending = await session.get(Approval, approval_id)
+        if pending and pending.requested_by.startswith("skill:") and payload.decision == "approve":
+            raise HTTPException(409, "请在技能实验室核对技能、版本和工具参数后审批")
+    return await decide_checked(approval_id, payload)
+
+
+async def decide_checked(approval_id: str, payload: ApprovalDecision) -> dict[str, Any]:
+    async with get_sessionmaker()() as session:
         try:
             row = await decide_approval(
                 session,

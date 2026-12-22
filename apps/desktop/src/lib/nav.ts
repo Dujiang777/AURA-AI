@@ -5,6 +5,7 @@ import {
   FolderKanban,
   History,
   Layers,
+  Blocks,
   MessagesSquare,
   Plug,
   Radar,
@@ -17,6 +18,7 @@ import {
 
 export type ViewKey =
   | 'tower'
+  | 'skills'
   | 'recent'
   | 'workspace'
   | 'projects'
@@ -55,6 +57,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: '智能协作',
     items: [
+      { key: 'skills', label: 'AI 技能中心', icon: Blocks },
       { key: 'agents', label: '智能体团队', icon: Bot },
       { key: 'debate', label: '模型讨论室', icon: Swords },
       { key: 'workflows', label: '工作流', icon: Workflow },

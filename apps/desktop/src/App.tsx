@@ -29,6 +29,7 @@ import WorkspaceView from './views/WorkspaceView';
 const DebateView = lazy(() => import('./views/DebateView'));
 const HistoryView = lazy(() => import('./views/HistoryView'));
 const KnowledgeView = lazy(() => import('./views/KnowledgeView'));
+const SkillsView = lazy(() => import('./views/SkillsView'));
 const TowerView = lazy(() => import('./views/TowerView'));
 const McpView = lazy(() => import('./views/McpView'));
 const ProjectsView = lazy(() => import('./views/ProjectsView'));
@@ -408,7 +409,7 @@ export default function App() {
       : undefined;
 
   // Keep the chat stream mounted when the user opens the tower to inspect it.
-  const trackedChat = activeChatId && (view === 'recent' || view === 'tower') ? (
+  const trackedChat = activeChatId && (view === 'recent' || view === 'tower' || view === 'skills') ? (
       <ChatView
         key={activeChatId}
         conversationId={activeChatId}
@@ -423,7 +424,9 @@ export default function App() {
       />
   ) : null;
   let content: ReactNode;
-  if (view === 'tower') {
+  if (view === 'skills') {
+    content = <SkillsView providers={providers} navigate={navigate} />;
+  } else if (view === 'tower') {
     content = <TowerView onNavigate={navigate} openConversation={openConversation} />;
   } else if (view === 'recent') {
     content = activeChatId ? null : (

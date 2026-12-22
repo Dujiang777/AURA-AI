@@ -967,6 +967,7 @@ export interface ExtractResult {
 }
 
 export interface WorkflowStepSpec {
+  skill?: string;
   key: string;
   name: string;
   agent_key: string;

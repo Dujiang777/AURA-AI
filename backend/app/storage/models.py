@@ -15,6 +15,7 @@ from typing import Any
 from sqlalchemy import JSON, BigInteger, Boolean, Float, ForeignKey, Index, Integer, MetaData, String, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from .account_tables import register_accounts_v1
+from .skill_tables import register_skills_v1
 from .tower_tables import register_tower_v1
 
 NAMING_CONVENTION = {
@@ -40,6 +41,7 @@ class Base(DeclarativeBase):
 
 register_accounts_v1(Base.metadata)
 register_tower_v1(Base.metadata)
+register_skills_v1(Base.metadata)
 
 
 class TimestampMixin:

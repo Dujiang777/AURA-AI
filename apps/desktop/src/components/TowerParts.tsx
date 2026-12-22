@@ -45,6 +45,17 @@ const words: Record<string, string> = {
   cancelling: '取消中',
   awaiting_approval: '待方案审批',
   awaiting_tool_approval: '待工具审批',
+  'skill.running': '技能开始执行',
+  'skill.completed': '技能执行完成',
+  'skill.failed': '技能执行失败',
+  'skill.cancelled': '技能执行取消',
+  'skill.installed': '已安装技能',
+  'skill.updated': '技能版本升级',
+  'skill.configure': '技能配置变更',
+  'skill.disable': '技能已停用',
+  'skill.enable': '技能已启用',
+  'skill.uninstall': '已卸载技能',
+  skill: '技能执行',
   'system.start': '本地服务启动',
   'system.stop': '本地服务停止',
   'system.events_cleared': '已清理事件',
@@ -311,6 +322,7 @@ export function EventList({ events, open }: { events: Log[]; open: (d: Inspect) 
           <small title={e.agent_id || undefined}>
             {[
               e.model_id,
+              e.metadata.skill,
               e.metadata.tool,
               e.metadata.error,
               !e.model_id &&

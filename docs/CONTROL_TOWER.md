@@ -54,7 +54,7 @@ Alembic 迁移 `0007` 保留已有业务表，增设 `execution_events`、`model
 | POST `/action`、`/model` | 控制执行器或禁用模型 |
 | POST `/budgets`、`/budgets/{id}/remove`、`/clear` | 保存或删除预算、清理历史事件 |
 
-现有项目没有独立的 Computer Use 和 Skill 执行器。系统健康页在没有收到对应运行时信号时显示「未接入」。扩展模块可在后端调用 `app.tower.bus.emit_extension`，传入 `computer_use` 或 `skill`、真实状态和可选的任务 ID、Agent ID、耗时。该接口不接收屏幕内容、按键或工具参数。浏览器预览不会把 Rust Host 标为在线。
+[技能运行时](SKILLS.md)已接入系统健康、事件时间线和模型计量。电脑操作中心尚无独立执行器，系统健康页在没有收到对应运行时信号时显示「未接入」。扩展模块可在后端调用 `app.tower.bus.emit_extension`，传入 `computer_use` 或 `skill`、真实状态和可选的任务 ID、Agent ID、耗时。该接口不接收屏幕内容、按键或工具参数。浏览器预览不会把 Rust Host 标为在线。
 
 ## 在 Windows 本地验收
 

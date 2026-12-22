@@ -28,6 +28,10 @@ $Name = "aura-backend-$Triple"
     --collect-all sqlalchemy `
     --collect-all alembic `
     --collect-all aiosqlite `
+    --collect-data jsonschema_specifications `
+    --collect-data jsonschema `
+    --collect-data pptx `
+    --collect-data docx `
     --hidden-import app.main `
     --add-data "$Backend\alembic.ini;." `
     --add-data "$Backend\migrations;migrations" `

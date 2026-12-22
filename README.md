@@ -4,7 +4,7 @@
 
 在一个窗口里与模型对话、检索项目资料、组织多个智能体评审方案。需要操作本机文件或运行命令时，你可以先检查执行计划，再决定是否批准。
 
-[快速开始](#快速开始) · [AI 控制塔](docs/CONTROL_TOWER.md) · [用户手册](docs/user-guide.md) · [账户与权限](docs/ACCOUNTS.md) · [GitHub](https://github.com/Dujiang777/AURA-AI) · [Gitee](https://gitee.com/du-jiangjiang/aura-ai)
+[快速开始](#快速开始) · [AI 技能中心](docs/SKILLS.md) · [AI 控制塔](docs/CONTROL_TOWER.md) · [用户手册](docs/user-guide.md) · [账户与权限](docs/ACCOUNTS.md) · [GitHub](https://github.com/Dujiang777/AURA-AI) · [Gitee](https://gitee.com/du-jiangjiang/aura-ai)
 
 ![AURA AI 工作台操作实录，展示任务模式、智能体切换、工作流依赖图与深色主题](docs/screenshots/workbench/tour.gif)
 
@@ -22,6 +22,16 @@
 | [![总指挥的职责、模型绑定与工具权限](docs/screenshots/workbench/agents.png)](docs/screenshots/workbench/agents.png) | [![用户影响与技术风险两个分支汇入发布评审的示例](docs/screenshots/workbench/workflow.png)](docs/screenshots/workbench/workflow.png) |
 
 工作流按依赖顺序执行模型步骤。需要读写文件、运行命令或使用外部工具时，请使用「任务」模式。截图中的「产品发布评审」是自定义工作流示例。
+
+## AI 技能中心
+
+把常用流程装进本地工作台。在「技能市场」查看来源、使用示例和权限，审核后安装。在「测试实验室」选择模型与执行角色，按顺序组合多个技能，还可以用同一个输入对比两个版本。
+
+![AURA AI 技能市场，展示本地技能、搜索和分类](docs/screenshots/workbench/skills.png)
+
+已包含 Python 代码审查、网站开发、Excel 数据分析、市场研究、PPT 生成、数据分析、文档生成和质量检查。项目和工作流可以指定技能，调用记录可在 AI 控制塔中查看。
+
+[技能中心使用说明](docs/SKILLS.md) · [下载 8 个内置技能的 ZIP 包](docs/AURA-Skills.zip) · [安装审核界面](docs/screenshots/workbench/skill-review.png)
 
 ## AI 控制塔
 

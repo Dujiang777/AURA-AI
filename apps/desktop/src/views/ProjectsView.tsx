@@ -1,3 +1,4 @@
+import { ProjectSkills } from './SkillsView';
 /**
  * 项目管理（阶段五）：项目 CRUD、知识库文档导入 / 切片查看 / 关键词检索、项目记忆。
  * 文档内容按不可信数据处理；检索纯本地评分，向量索引可插拔（未启用）。
@@ -457,6 +458,7 @@ export default function ProjectsView({ onBack }: { onBack: () => void }) {
                     <h2 className="text-[15px] font-semibold text-ink">{active.name}</h2>
                     <span className="project-identifier" title={active.id}>ID {active.id}</span>
                     <div className="ml-auto flex gap-2">
+                      <ProjectSkills project={active} />
                       <button type="button" className="ghost-btn" disabled={busy} onClick={() => void onArchive()}>
                         {active.status === 'active' ? '归档' : '恢复'}
                       </button>

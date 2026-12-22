@@ -126,8 +126,9 @@ def start(call_id, provider, model, trace):
             row = db.execute(
                 """SELECT coalesce(t.project_id,c.project_id) FROM tasks t LEFT JOIN conversations c ON t.conversation_id=c.id WHERE t.id=?
                          UNION ALL SELECT project_id FROM conversations WHERE id=?
-                         UNION ALL SELECT project_id FROM conversations WHERE id=(SELECT conversation_id FROM debate_sessions WHERE id=?)""",
-                (task, task, task),
+                         UNION ALL SELECT project_id FROM conversations WHERE id=(SELECT conversation_id FROM debate_sessions WHERE id=?)
+                         UNION ALL SELECT nullif(project_id,'') FROM skill_runs WHERE task_id=? AND status='running' LIMIT 1""",
+                (task, task, task, task),
             ).fetchone()
             project = row[0] if row else None
         price = quote(db, provider, model)

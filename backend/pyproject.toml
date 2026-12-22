@@ -4,6 +4,12 @@ version = "0.7.0"
 description = "AURA AI local backend: FastAPI + SQLAlchemy async + LangGraph orchestration"
 requires-python = ">=3.12"
 dependencies = [
+  "PyYAML==6.0.5",
+  "packaging==26.4",
+  "jsonschema==4.26.0",
+  "python-pptx==1.0.2",
+  "openpyxl==3.1.5",
+  "defusedxml==0.7.1",
   "argon2-cffi==25.1.0",
   "pyotp==2.12.5",
   "webauthn==3.1.0",
