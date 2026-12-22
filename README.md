@@ -53,7 +53,7 @@
 | --- | --- |
 | 选用本地或远程模型 | 在「模型中心」配置 Ollama、OpenAI、Anthropic、Gemini 或 OpenAI 兼容服务，测试连接并设置默认模型。 |
 | 围绕文档提问 | 在「项目管理」中导入 PDF、DOCX 或 Markdown，检索相关段落，保存项目记忆。 |
-| 比较不同模型的意见 | 在「模型讨论室」选择参与模型、讨论轮数和预算，查看各方意见并导出结论。 |
+| 比较不同模型的意见 | 在「模型讨论室」选择参与模型、讨论轮数和预算。交叉阅读按优点、不足、遗漏、风险和可借鉴之处分组，展开「原始公开输出」可核对原文。 |
 | 管理工具调用 | 在「工具中心」按风险筛选工具、处理审批单、查看调用记录。在「MCP 管理」连接本地进程或 HTTP 服务。 |
 | 追踪任务和文件变更 | 在「任务历史」检查执行步骤，在「工作空间」查看文件、写入前备份和操作记录。 |
 | 切换页面或找回对话 | 按 **Ctrl + K** 打开快速查找。按 **Esc** 返回原页面。 |
@@ -147,7 +147,12 @@ Pop-Location
 pwsh ./scripts/build-installer.ps1
 ```
 
-构建结果位于 `apps/desktop/src-tauri/target/release/bundle/`。
+在 `apps/desktop/src-tauri/target/release/bundle/` 下选择一种安装方式即可。
+
+- `nsis/*-setup.exe` 用于当前 Windows 用户安装。
+- `msi/*_zh-CN.msi` 和 `msi/*_en-US.msi` 分别提供中文和英文安装界面。
+
+桌面版自带前端和 Python 服务，启动后无需手动运行 Vite。Windows 默认使用 `%LOCALAPPDATA%\com.aura.ai` 保存桌面数据。浏览器开发预览若使用其他数据目录，两边的历史记录会分开显示。
 
 ## 更多文档
 

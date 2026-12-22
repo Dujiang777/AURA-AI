@@ -57,7 +57,8 @@ def cross_review_system(label: str, provider_name: str, model: str) -> str:
         "- 不要为了显得有讨论效果而强行反对：没有实质问题时 opinions 输出空数组；\n"
         "- 每条意见必须标明类别（kind）：factual_error=事实错误、logical_error=逻辑错误、"
         "technical_disagreement=技术方案分歧、preference=个人偏好差异、acceptable_alternative=可接受的其他方案；\n"
-        "- target 使用对方编号（例如 P2）。\n"
+        "- target 使用对方编号（例如 P2）。无具体要点时省略该对象，不要输出整组空数组。\n"
+        "- 正文引用请用中文引号「」，不要在 JSON 字符串内出现未转义的英文双引号。\n"
         "只输出一个 JSON 对象，不要 markdown 围栏或额外解释文字：\n"
         '{"reviews":[{"target":"P2","strengths":["..."],"weaknesses":["..."],"omissions":["..."],'
         '"risks":["..."],"adoptable":["..."]}],'

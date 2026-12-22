@@ -58,9 +58,8 @@ from .normalize import (
     conclusion_markdown,
     normalize_conclusion,
     normalize_decisions,
-    normalize_opinions,
-    normalize_reviews,
 )
+from .output import parse_cross_review, read_debate_object
 from .prompts import (
     STAGE_LABELS,
     STAGE_WORK_STATUS,
@@ -672,8 +671,9 @@ class DebateRun:
                             "participant.delta",
                             {
                                 "participant_id": actor.id,
+                                "stage": stage,
                                 "chars": len(text_so_far),
-                                "preview": text_so_far[-240:],
+                                "preview": text_so_far[-240:] if stage == "independent" else "",
                             },
                         )
                 elif chunk.type == "usage":
@@ -770,19 +770,14 @@ class DebateRun:
             return True
 
         if stage == "cross_review":
-            data = extract_json_object(text)
-            reviews: list[dict[str, Any]] = []
-            opinions: list[dict[str, Any]] = []
-            if data is not None:
-                reviews = normalize_reviews(data, actors=snapshots, self_id=actor.id)
-                opinions = normalize_opinions(data, actors=snapshots, self_id=actor.id)
+            structured, opinions = parse_cross_review(text, actors=snapshots, self_id=actor.id)
             await self._create_message(
                 actor,
                 round_no,
                 stage,
                 kind,
                 text,
-                {"parsed": data is not None, "reviews": reviews},
+                structured,
                 pt,
                 ct,
                 duration_ms,
@@ -795,7 +790,7 @@ class DebateRun:
 
         # revise
         incoming = await self._incoming_opinions(round_no)
-        data = extract_json_object(text)
+        data, repaired = read_debate_object(text)
         parsed = False
         accepted: list[dict[str, Any]] = []
         rejected: list[dict[str, Any]] = []
@@ -820,6 +815,7 @@ class DebateRun:
             revised_plan,
             {
                 "parsed": parsed,
+                "repaired": repaired,
                 "change_summary": change_summary,
                 "accepted": len(accepted),
                 "rejected": len(rejected),
@@ -1068,7 +1064,7 @@ class DebateRun:
                 )
                 degraded = True
             else:
-                data = extract_json_object(text)
+                data, repaired = read_debate_object(text)
                 valid = isinstance(data, dict) and bool(
                     clip(data.get("summary"), 2000)
                     or data.get("consensus")
@@ -1078,7 +1074,11 @@ class DebateRun:
                 if valid and isinstance(data, dict):
                     conclusion = normalize_conclusion(data)
                     if not conclusion["summary"]:
-                        conclusion["summary"] = clip(text, 600)
+                        conclusion["summary"] = (
+                            conclusion["recommendation"]["choice"]
+                            or next(iter(conclusion["consensus"]), "")
+                            or next((task["title"] for task in conclusion["tasks"]), "")
+                        )
                 else:
                     stop = "review_invalid"
                     conclusion = self._degraded_conclusion(stop)
@@ -1089,7 +1089,7 @@ class DebateRun:
                     "review",
                     "final",
                     text,
-                    {"parsed": data is not None},
+                    {"parsed": valid, "repaired": repaired},
                     pt,
                     ct,
                     dur,
@@ -1328,7 +1328,3 @@ async def recover_interrupted_debates() -> int:
         except Exception:  # noqa: BLE001
             logger.warning("中断讨论事件写入失败 session=%s", session_id, exc_info=True)
     return len(ids)
-
-
-# 延迟导入避免与 orchestration.plan 的循环依赖（实际不存在，但保持显式）
-from ..orchestration.plan import extract_json_object  # noqa: E402

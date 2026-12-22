@@ -9,7 +9,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::net::TcpListener;
-use std::sync::Mutex;
+use std::sync::{mpsc, Mutex};
+use std::time::Duration;
 
 use serde::Serialize;
 use tauri::{Manager, RunEvent, State};
@@ -24,7 +25,7 @@ const LOOPBACK: &str = "127.0.0.1";
 struct BackendState {
     port: u16,
     token: String,
-    child: Mutex<Option<CommandChild>>,
+    child: Mutex<Option<(CommandChild, mpsc::Receiver<()>)>>,
 }
 
 #[derive(Serialize)]
@@ -82,6 +83,8 @@ fn main() {
                 .map_err(|e| format!("未找到后端 sidecar `{BACKEND_SIDECAR}`（请先执行 scripts/build-sidecar.ps1）：{e}"))?;
 
             let (mut rx, child) = command
+                .set_process_group(true)
+                .env("AURA_DESKTOP_PIPE", "1")
                 .env("AURA_HOST", LOOPBACK)
                 .env("AURA_PORT", port.to_string())
                 .env("AURA_AUTH_TOKEN", &token)
@@ -90,6 +93,7 @@ fn main() {
                 .map_err(|e| format!("启动本地后端失败：{e}"))?;
 
             // 持续排空子进程输出，避免管道写满阻塞后端；日志带前缀以便定位
+            let (terminated, stopped) = mpsc::channel();
             tauri::async_runtime::spawn(async move {
                 while let Some(event) = rx.recv().await {
                     match event {
@@ -101,6 +105,7 @@ fn main() {
                         }
                         CommandEvent::Error(err) => eprintln!("[aura-backend] error: {err}"),
                         CommandEvent::Terminated(payload) => {
+                            let _ = terminated.send(());
                             eprintln!("[aura-backend] exited: {:?}", payload.code);
                         }
                         _ => {}
@@ -111,7 +116,7 @@ fn main() {
             app.manage(BackendState {
                 port,
                 token,
-                child: Mutex::new(Some(child)),
+                child: Mutex::new(Some((child, stopped))),
             });
 
             Ok(())
@@ -122,8 +127,12 @@ fn main() {
             if let RunEvent::Exit = event {
                 if let Some(state) = app_handle.try_state::<BackendState>() {
                     if let Ok(mut guard) = state.child.lock() {
-                        if let Some(child) = guard.take() {
-                            let _ = child.kill();
+                        if let Some((mut child, stopped)) = guard.take() {
+                            // 先让 Uvicorn 关闭数据库、PyInstaller 清理解压目录。超时才结束整个进程组。
+                            let _ = child.write(b"\n");
+                            if stopped.recv_timeout(Duration::from_secs(5)).is_err() {
+                                let _ = child.kill();
+                            }
                         }
                     }
                 }

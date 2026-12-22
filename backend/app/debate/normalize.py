@@ -164,17 +164,13 @@ def normalize_reviews(data: dict[str, Any], *, actors: list[dict[str, Any]], sel
         target_id, target_label = resolve_target(raw.get("target"), actors, self_id=self_id, aliases=aliases)
         if not target_id and not target_label:
             continue
-        out.append(
-            {
-                "target_participant_id": target_id,
-                "target_label": target_label,
-                "strengths": str_list(raw.get("strengths"), limit=4, item_chars=180),
-                "weaknesses": str_list(raw.get("weaknesses"), limit=4, item_chars=180),
-                "omissions": str_list(raw.get("omissions"), limit=4, item_chars=180),
-                "risks": str_list(raw.get("risks"), limit=4, item_chars=180),
-                "adoptable": str_list(raw.get("adoptable"), limit=4, item_chars=180),
-            }
-        )
+        fields = {
+            key: str_list(raw.get(key), limit=4, item_chars=180)
+            for key in ("strengths", "weaknesses", "omissions", "risks", "adoptable")
+        }
+        if not any(fields.values()):
+            continue
+        out.append({"target_participant_id": target_id, "target_label": target_label, **fields})
         if len(out) >= 6:
             break
     return out

@@ -621,6 +621,16 @@ export interface DebateParticipant {
   updated_at: number;
 }
 
+export interface DebateReview {
+  target_participant_id: string;
+  target_label: string;
+  strengths: string[];
+  weaknesses: string[];
+  omissions: string[];
+  risks: string[];
+  adoptable: string[];
+}
+
 export interface DebateMessage {
   id: string;
   session_id: string;
@@ -630,7 +640,15 @@ export interface DebateMessage {
   stage: string;
   kind: 'analysis' | 'review' | 'revision' | 'final' | string;
   content: string;
-  structured: Record<string, any> | null;
+  structured: {
+    parsed: boolean;
+    repaired?: boolean;
+    reviews?: DebateReview[];
+    historical_opinions?: Pick<DebateOpinion, 'target_label' | 'kind' | 'claim' | 'rationale' | 'severity'>[];
+    change_summary?: string;
+    accepted?: number;
+    rejected?: number;
+  } | null;
   token_in: number;
   token_out: number;
   duration_ms: number;

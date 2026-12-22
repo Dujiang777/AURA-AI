@@ -9,7 +9,9 @@
 
 from __future__ import annotations
 
+import os
 import sys
+import threading
 
 
 def main() -> int:
@@ -18,13 +20,27 @@ def main() -> int:
     from app.core.config import get_settings
 
     settings = get_settings()
-    uvicorn.run(
+    desktop = os.environ.pop("AURA_DESKTOP_PIPE", "") == "1"
+    config = uvicorn.Config(
         "app.main:app",
         host=settings.host,
         port=settings.port,
         log_level=settings.log_level.lower(),
         access_log=False,
+        timeout_graceful_shutdown=2 if desktop else None,
     )
+    server = uvicorn.Server(config)
+    if desktop:
+        # 桌面壳独占 stdin。正常退出发一个字节，壳意外退出时管道返回 EOF。
+        def watch_host() -> None:
+            try:
+                os.read(sys.stdin.fileno(), 1)
+            except OSError:
+                pass
+            server.should_exit = True
+
+        threading.Thread(target=watch_host, daemon=True).start()
+    server.run()
     return 0
 
 

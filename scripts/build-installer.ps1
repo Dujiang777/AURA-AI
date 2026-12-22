@@ -1,6 +1,6 @@
-﻿# AURA AI Windows 安装包一键构建（阶段六）
+﻿# AURA AI Windows 安装包一键构建
 # 用法：在 AURA-AI 根目录执行  pwsh scripts/build-installer.ps1
-# 产物：apps/desktop/src-tauri/target/release/bundle/nsis/*.exe 与 wix/*.msi
+# 产物：apps/desktop/src-tauri/target/release/bundle/nsis/*.exe 与 msi/*.msi
 #
 # 依赖（缺一不可，缺则明确报错并退出，不伪装成功）：
 #   1. backend/.venv 已安装依赖 + pip install pyinstaller
@@ -17,7 +17,7 @@ function Test-Command($Name) {
     return [bool](Get-Command $Name -ErrorAction SilentlyContinue)
 }
 
-Write-Host "==> [1/5] 工具链预检" -ForegroundColor Cyan
+Write-Host "==> [1/4] 工具链预检" -ForegroundColor Cyan
 if (-not (Test-Command "rustc")) {
     $Failed += "缺少 Rust：请安装 rustup（https://rustup.rs）并选择 MSVC toolchain"
 } else {
@@ -54,7 +54,7 @@ if ($Failed.Count -gt 0) {
     exit 1
 }
 
-Write-Host "==> [2/5] 构建 PyInstaller sidecar" -ForegroundColor Cyan
+Write-Host "==> [2/4] 构建 PyInstaller sidecar" -ForegroundColor Cyan
 & (Join-Path $PSScriptRoot "build-sidecar.ps1")
 if ($LASTEXITCODE -ne 0) { throw "sidecar 构建失败" }
 
@@ -64,30 +64,22 @@ if (-not (Test-Path $SidecarExe)) { throw "sidecar 产物缺失：$SidecarExe" }
 $SidecarMB = [math]::Round((Get-Item $SidecarExe).Length / 1MB, 1)
 Write-Host "    sidecar: $SidecarExe - ${SidecarMB} MB"
 
-Write-Host "==> [3/5] 构建前端" -ForegroundColor Cyan
+# tauri.conf.json 的 beforeBuildCommand 已负责构建前端。
+Write-Host "==> [3/4] tauri build（前端 + NSIS + MSI）" -ForegroundColor Cyan
 Push-Location (Join-Path $Root "apps\desktop")
 try {
-    npm run build
-    if ($LASTEXITCODE -ne 0) { throw "前端构建失败" }
-} finally {
-    Pop-Location
-}
-
-Write-Host "==> [4/5] tauri build（NSIS + MSI）" -ForegroundColor Cyan
-Push-Location (Join-Path $Root "apps\desktop")
-try {
-    npm run tauri build
+    npm.cmd run tauri build
     if ($LASTEXITCODE -ne 0) { throw "tauri build 失败" }
 } finally {
     Pop-Location
 }
 
-Write-Host "==> [5/5] 产物校验" -ForegroundColor Cyan
+Write-Host "==> [4/4] 产物校验" -ForegroundColor Cyan
 $Bundle = Join-Path $Root "apps\desktop\src-tauri\target\release\bundle"
 $Nsis = Get-ChildItem -Path (Join-Path $Bundle "nsis") -Filter "*.exe" -ErrorAction SilentlyContinue
-$Msi = Get-ChildItem -Path (Join-Path $Bundle "wix") -Filter "*.msi" -ErrorAction SilentlyContinue
+$Msi = Get-ChildItem -Path (Join-Path $Bundle "msi") -Filter "*.msi" -ErrorAction SilentlyContinue
 if (-not $Nsis) { throw "未找到 NSIS 安装包：$Bundle\nsis" }
-if (-not $Msi) { throw "未找到 MSI 安装包：$Bundle\wix" }
+if (-not $Msi) { throw "未找到 MSI 安装包：$Bundle\msi" }
 
 Write-Host ""
 Write-Host "构建成功：" -ForegroundColor Green

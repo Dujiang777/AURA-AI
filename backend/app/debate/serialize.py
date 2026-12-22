@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any
 
 from ..storage.models import (
@@ -12,6 +13,7 @@ from ..storage.models import (
     DebateRevision,
     DebateSession,
 )
+from .output import parse_cross_review
 
 
 def session_dict(s: DebateSession) -> dict[str, Any]:
@@ -57,7 +59,23 @@ def participant_dict(p: DebateParticipant) -> dict[str, Any]:
     }
 
 
-def message_dict(m: DebateMessage) -> dict[str, Any]:
+def message_dict(m: DebateMessage, *, participants: Sequence[DebateParticipant] = ()) -> dict[str, Any]:
+    structured = m.structured
+    # 旧记录只在读取时恢复展示，不补写意见、改变已完成的决策或重跑模型。
+    if participants and m.stage == "cross_review" and not (structured or {}).get("parsed"):
+        actors = [
+            {
+                "id": p.id,
+                "ref": f"P{p.position + 1}",
+                "label": p.display_name or p.model,
+                "model": p.model,
+                "provider_name": p.provider_name,
+            }
+            for p in participants
+        ]
+        structured, opinions = parse_cross_review(m.content, actors=actors, self_id=m.participant_id)
+        if structured["parsed"]:
+            structured["historical_opinions"] = opinions
     return {
         "id": m.id,
         "session_id": m.session_id,
@@ -67,7 +85,7 @@ def message_dict(m: DebateMessage) -> dict[str, Any]:
         "stage": m.stage,
         "kind": m.kind,
         "content": m.content,
-        "structured": m.structured,
+        "structured": structured,
         "token_in": int(m.token_in or 0),
         "token_out": int(m.token_out or 0),
         "duration_ms": int(m.duration_ms or 0),

@@ -138,7 +138,7 @@ async def _detail(session_id: str) -> dict[str, Any]:
         return {
             "session": session_dict(sess),
             "participants": [participant_dict(p) for p in participants],
-            "messages": [message_dict(m) for m in messages],
+            "messages": [message_dict(m, participants=participants) for m in messages],
             "opinions": [opinion_dict(o) for o in opinions],
             "revisions": [revision_dict(r) for r in revisions],
             "conclusion": conclusion,

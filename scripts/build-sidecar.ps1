@@ -2,7 +2,7 @@
 # 用法：在 AURA-AI 根目录执行  pwsh scripts/build-sidecar.ps1
 # 依赖：backend/.venv 已安装依赖 + pip install pyinstaller
 # 注意：本脚本产物为 Windows 可执行文件，需与 Tauri 构建在同一目标平台执行；
-#       本机无 Rust 工具链，完整安装包构建需在具备 Rust + VS Build Tools 的环境完成（见 docs/DEVELOPMENT.md）。
+#       完整安装包构建需在具备 Rust + VS Build Tools 的环境完成（见 docs/DEVELOPMENT.md）。
 
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot

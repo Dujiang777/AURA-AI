@@ -6,7 +6,7 @@
 - Python 3.13（3.12 亦可），Node.js ≥ 22（Vite 8 要求）。
 - 构建 Tauri 壳额外需要：Rust（rustup，MSVC toolchain）、Visual Studio Build Tools（C++ 工作负载 + Windows SDK）、WebView2 Runtime（Win11 自带）。
 - 系统凭据库：Windows 凭据管理器（`keyring` 的 `WinVaultKeyring`）；macOS Keychain；Linux 需要 Secret Service（gnome-keyring 等）。
-- 本仓库开发机（2026-12-18）：Python 3.13.14、Node 22.23.4、npm 10.9.9；**无 Rust / MSVC**。
+- Windows x64 已验证的构建环境包括 Python 3.13.14、Node 22.23.4、Rust 1.100.1（MSVC）、MSVC 14.52 和 Windows SDK 10.0.26100.0。
 
 ## 2. 首次安装
 
@@ -166,24 +166,30 @@ def test_xxx(client, auth_headers, memory_keyring):
 | --- | --- |
 | `node scripts/gen-icons.mjs` | 生成 `assets/logo.svg`、`assets/icon-512.png`、`apps/desktop/src-tauri/icons/*`（14 PNG + ICO） |
 | `alembic -c alembic.ini revision --autogenerate --rev-id 000N -m "..."` | 新增迁移（在 `backend/` 下执行） |
-| `pwsh scripts/build-sidecar.ps1` | PyInstaller 打包后端为 sidecar（已在本机验证：34 MB 产物，`/healthz` 返回 ok） |
-| `pwsh scripts/build-installer.ps1` | Windows 安装包一键构建（工具链预检 → sidecar → 前端 → `tauri build` → NSIS/MSI 产物校验）；缺 Rust/MSVC 时明确报错退出，不伪造产物 |
+| `pwsh scripts/build-sidecar.ps1` | 用 PyInstaller 单独构建桌面后端 |
+| `pwsh scripts/build-installer.ps1` | 预检工具链，打包后端，由 Tauri 构建前端并生成 NSIS 和 MSI，最后检查产物 |
 
 > ⚠️ `backend/alembic.ini` 中的注释必须保持英文：Windows 中文区域下 Alembic 用 GBK 读取配置文件，中文注释会导致 `UnicodeDecodeError`。
 
 ## 7. 构建 Tauri 桌面应用（需 Rust 环境）
 
 ```powershell
-pwsh scripts/build-sidecar.ps1          # 生成 binaries/aura-backend-x86_64-pc-windows-msvc.exe
-pwsh scripts/build-installer.ps1        # 完整安装包（预检工具链 → sidecar → 前端 → NSIS/MSI）
+pwsh scripts/build-installer.ps1        # 一键构建，已包括 sidecar
+```
+
+需要单独调试桌面端时，可从项目根目录运行以下命令。
+
+```powershell
+pwsh scripts/build-sidecar.ps1          # 更新后端代码后重新生成 sidecar
 cd apps/desktop
 npm run tauri dev                       # 开发壳（会执行 npm run dev）
-npm run tauri build                     # 产出 NSIS + MSI 安装包
 ```
 
 要点：
 
 - `tauri.conf.json` 的 `bundle.externalBin` 为 `["binaries/aura-backend"]`，Tauri 要求二进制文件名带目标三元组后缀。
+- 在 `apps/desktop/src-tauri/target/release/bundle/` 下检查 `nsis/*-setup.exe`、`msi/*_zh-CN.msi` 和 `msi/*_en-US.msi`。运行桌面程序时要让 `aura-desktop.exe` 和 `aura-backend.exe` 保持同目录。
+- 桌面壳通过专用的标准输入管道通知后端退出。正常关窗后，Uvicorn 会关闭服务，PyInstaller 会清理临时目录。若 5 秒后仍未退出，壳会结束本次启动的整个进程组。
 - 发布 CSP 禁止内联脚本、禁止外部连接，只允许 `http://127.0.0.1:*` 与 Tauri IPC。
 - CI 定义在 `.github/workflows/ci.yml`（pytest + tsc + vite build + sidecar `/healthz` 冒烟）；NSIS/MSI 编译不进默认 CI，由 `build-installer.ps1` 在自备 Rust/MSVC 的机器执行。
 - 首次启动向导：前端检测 `localStorage: aura.wizard.done`，未完成则弹出（欢迎 → 环境检查 → 配置模型 → 完成）；环境检查调 `GET /api/v1/system/environment`（WebView2 注册表检测、数据目录、回环监听、凭据库）。

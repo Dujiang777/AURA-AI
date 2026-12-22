@@ -875,3 +875,69 @@ def test_normalize_whitelist_and_aliases():
     assert c["consensus"] == ["a"]
     assert c["tasks"][0]["priority"] == "high" and c["tasks"][1]["title"] == "plain-task"
     assert "sk-should-not-pass" not in json.dumps(c, ensure_ascii=False)
+
+
+# 模拟中文正文中的英文引号、空评价对象和无关字段，例子不包含真实用户记录。
+BROKEN_REVIEW = (
+    '{"reviews":[{"target":"P2","strengths":["将"输入"和"输出"分开说明",""结果"可复核"],'
+    '"weakities":[],"weaknesses":["遗漏\"格式\"约束"],"risks":["缺少"验收"标准"]},'
+    '{"target":"P3","strengths":[],"risks":[]}],'
+    '"opinions":[{"target":"P2","kind":"logical_error","claim":"未指定格式",'
+    '"rationale":"需要"表格"形式","severity":"high"}],"approved":true,"tool_calls":["x"]}'
+)
+
+
+def test_debate_inline_quotes_repaired_in_live_pipeline(client, auth_headers, two_providers, fake_llm):
+    a, b = two_providers
+    for model, output in (("model-a", plan_a()), ("model-b", plan_b()), ("model-a", BROKEN_REVIEW),
+                          ("model-b", '{"reviews":[],"opinions":[]}'), ("model-a", "保留原案"),
+                          ("model-b", '{"decisions":[{"claim":"未指定格式","accepted":true}],'
+                                      '"revised_plan":"改用"表格"展示"}'),
+                          ("model-a", '{"summary":"已改为"表格"展示"}')):
+        fake_llm.push([output], match_model=model, usage=(10, 10))
+    created = create_debate(client, auth_headers, "格式测试", participants_of(a, b), rounds=1)
+    sid = created["session"]["id"]
+    detail = wait_status(client, auth_headers, sid, {"completed", "failed"})
+    assert detail["session"]["status"] == "completed"
+    msg = next(m for m in detail["messages"] if m["content"] == BROKEN_REVIEW)
+    structured = msg["structured"]
+    assert set(structured) == {"parsed", "reviews", "repaired"}
+    assert structured["parsed"] and structured["repaired"]
+    [review] = structured["reviews"]
+    assert review["strengths"] == ['将"输入"和"输出"分开说明', '"结果"可复核']
+    assert review["weaknesses"] == ['遗漏"格式"约束']
+    [opinion] = detail["opinions"]
+    assert opinion["accepted"] and opinion["rationale"] == '需要"表格"形式'
+    assert detail["conclusion"]["summary"] == '已改为"表格"展示'
+    assert detail["session"]["cost"]["model_calls"] == 7
+    events = debate_events(client, auth_headers, sid)
+    deltas = [e["payload"] for e in events if e["type"] == "participant.delta"]
+    assert any(d["stage"] == "independent" and d["preview"] for d in deltas)
+    assert all(not d["preview"] for d in deltas if d["stage"] != "independent")
+    assert any(e["type"] == "message.created" and e["payload"]["message"]["structured"] == structured
+               for e in events)
+
+
+def test_debate_history_recovery_is_read_only():
+    from app.debate.serialize import message_dict
+    from app.storage.models import DebateMessage, DebateParticipant
+
+    participants = [DebateParticipant(id=name, position=i, model=name) for i, name in enumerate(["a", "b"])]
+    original = {"parsed": False, "reviews": []}
+    row = DebateMessage(stage="cross_review", participant_id="a", content=BROKEN_REVIEW, structured=original.copy())
+    first = message_dict(row, participants=participants)
+    assert first == message_dict(row, participants=participants)
+    assert row.structured == original and row.content == first["content"] == BROKEN_REVIEW
+    assert first["structured"]["historical_opinions"][0]["target_participant_id"] == "b"
+    assert first["structured"]["reviews"][0]["target_participant_id"] == "b"
+
+
+def test_debate_output_preserves_valid_replies_and_rejects_truncation():
+    from app.debate.output import parse_cross_review, read_debate_object
+
+    obj = {"summary": '保留引号 "中文" 和路径 C:\\tmp\\报告', "tasks": []}
+    assert read_debate_object("结果\n" + json.dumps(obj, ensure_ascii=False)) == (obj, False)
+    for raw in ('{"reviews":[{"target":"P1","risks":["未完成"]}', '{"irrelevant":true}', "正常的文字评价"):
+        structured, opinions = parse_cross_review(raw, actors=[], self_id="p")
+        assert not structured["parsed"] and opinions == []
+    assert read_debate_object('{"summary":"格式"引号"测试",}')[0] == {"summary": '格式"引号"测试'}

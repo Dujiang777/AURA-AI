@@ -197,7 +197,9 @@ function applyEvent(prev: DebateDetail, ev: DebateEvent): DebateDetail {
     }
     case 'message.created': {
       const m = p.message as DebateMessage | undefined;
-      return m ? { ...prev, messages: upsertById(prev.messages, m) } : prev;
+      // 历史 SSE 可能仍是旧格式，不用重放的创建事件覆盖详情接口已恢复的内容。
+      if (!m || prev.messages.some((message) => message.id === m.id)) return prev;
+      return { ...prev, messages: [...prev.messages, m] };
     }
     case 'opinion.created':
     case 'opinion.updated': {
@@ -265,13 +267,38 @@ function DetailStat({ icon: Icon, label, value }: { icon: typeof Users; label: s
 function KeyValueList({ label, items, tone }: { label: string; items: string[]; tone: string }) {
   if (!items || items.length === 0) return null;
   return (
-    <div className="mt-1.5">
-      <span className="mr-1.5 rounded-md px-1.5 py-0.5 text-[10px]" style={{ background: tone, color: 'var(--text)' }}>
+    <div className="mt-2.5 grid grid-cols-[4em_minmax(0,1fr)] items-start gap-2 text-[12px]">
+      <span className="rounded-md px-1.5 py-0.5 text-center text-[10.5px] font-medium" style={{ background: tone, color: 'var(--text)' }}>
         {label}
       </span>
-      <span className="text-[12px] leading-relaxed text-muted">{items.join('；')}</span>
+      <ul className="space-y-1 leading-relaxed text-muted [overflow-wrap:anywhere]">
+        {items.map((point) => <li key={point}>{point}</li>)}
+      </ul>
     </div>
   );
+}
+
+function reviewItems(m: DebateMessage) {
+  return (m.structured?.reviews ?? []).filter((r) =>
+    [r.strengths, r.weaknesses, r.omissions, r.risks, r.adoptable].some((items) => items?.length),
+  );
+}
+
+// 保留正常的 Markdown 回复。结构化数据损坏时只在展开原文后显示，避免整屏代码。
+function hasRawEnvelope(m: DebateMessage) {
+  return m.stage !== 'independent' && !m.structured?.parsed &&
+    /^(?:\s*\{|\s*\[\s*\{|\s*```(?:json|\s*\{))|\{\s*["“]?(?:reviews|opinions|decisions|summary|revised_plan)["”]?\s*:/i.test(m.content);
+}
+
+function outputSummary(m: DebateMessage) {
+  if (hasRawEnvelope(m)) return '回复格式不完整，可展开原始公开输出。';
+  if (m.stage === 'cross_review' && m.structured?.parsed) {
+    const items = reviewItems(m);
+    return items.length ? `已提交 ${items.length} 条分项评价` : '已完成交叉阅读';
+  }
+  if (m.stage === 'review' && m.structured?.parsed) return '已提交最终评审，详见最终结论。';
+  const text = m.content.replace(/\s+/g, ' ');
+  return text.length > 120 ? text.slice(0, 120) + '…' : text;
 }
 
 /** 单条公开输出：按阶段渲染结构化内容 + 修改前后对比 */
@@ -279,16 +306,17 @@ function MessageCard({
   m,
   participants,
   revisions,
-  defaultOpen,
 }: {
   m: DebateMessage;
   participants: DebateParticipant[];
   revisions: DebateRevision[];
-  defaultOpen?: boolean;
 }) {
-  const [openRaw, setOpenRaw] = useState(Boolean(defaultOpen));
+  const [openRaw, setOpenRaw] = useState(false);
   const ref = actorRef(participants, m.participant_id);
   const review = m.stage === 'cross_review' && m.structured?.parsed ? m.structured : null;
+  const items = reviewItems(m);
+  const recovered = review?.historical_opinions ?? [];
+  const rawOnly = hasRawEnvelope(m);
   const revision = m.stage === 'revise' ? revisions.find((r) => r.participant_id === m.participant_id && r.round === m.round) : undefined;
 
   return (
@@ -298,29 +326,46 @@ function MessageCard({
           {ref}
         </span>
         <span className="mono text-[10px] text-faint">第 {m.round} 轮 · {DEBATE_STAGE_LABELS[m.stage] || m.stage}</span>
+        {m.structured?.repaired && <span className="text-[10.5px] text-muted">已整理原文格式</span>}
         <span className="mono ml-auto text-[10px] text-faint">
           {fmtTokens(m.token_in + m.token_out)} tokens · {fmtDuration(m.duration_ms)}
         </span>
       </div>
 
-      {m.stage === 'cross_review' && review ? (
+      {rawOnly ? (
+        <p className="mt-2.5 text-[12px] leading-relaxed text-muted">
+          未能完整识别这条回复。可展开原始公开输出查看详情。
+        </p>
+      ) : review ? (
         <div className="mt-2.5">
-          {(review.reviews || []).length === 0 && <div className="text-[12px] text-faint">本轮未提交对其他模型的评价。</div>}
+          {!items.length && !recovered.length && <div className="text-[12px] text-faint">本轮没有分项评价。</div>}
           <div className="flex flex-col gap-2">
-            {(review.reviews || []).map((r: any, idx: number) => (
+            {items.map((r, idx) => (
               <div key={idx} className="rounded-xl border border-line bg-panel-strong px-3 py-2.5">
                 <div className="flex items-center gap-1.5 text-[12px] text-ink">
                   <ArrowRight size={12} className="text-faint" />
-                  评价 <span className="mono text-[11px]">{actorRef(participants, r.target_participant_id)}</span>
-                  {r.target_label && <span className="text-faint">（{r.target_label}）</span>}
+                  评价 <span className="mono text-[11px]">{r.target_participant_id ? actorRef(participants, r.target_participant_id) : r.target_label}</span>
                 </div>
                 <KeyValueList label="优点" items={r.strengths || []} tone="var(--ok-soft)" />
                 <KeyValueList label="不足" items={r.weaknesses || []} tone="var(--danger-soft)" />
-                <KeyValueList label="逻辑 / 技术问题" items={r.omissions || []} tone="color-mix(in srgb, var(--amber) 18%, transparent)" />
+                <KeyValueList label="遗漏" items={r.omissions || []} tone="color-mix(in srgb, var(--amber) 18%, transparent)" />
                 <KeyValueList label="风险" items={r.risks || []} tone="var(--danger-soft)" />
                 <KeyValueList label="可借鉴" items={r.adoptable || []} tone="var(--accent-soft)" />
               </div>
             ))}
+            {recovered.length > 0 && (
+              <section className="rounded-xl border border-line px-3 py-2.5 text-[12px] leading-relaxed [overflow-wrap:anywhere]">
+                <h4 className="font-medium text-ink">原文中的不同意见 · {recovered.length}</h4>
+                <p className="text-[11px] text-faint">从历史记录恢复，仅供查看，不改变当轮决策。</p>
+                {recovered.map((op, index) => (
+                  <div key={index} className="mt-2 border-t border-line pt-2">
+                    <div className="text-[11px] text-muted">{op.target_label} · {OPINION_KIND_LABELS[op.kind]} · {SEVERITY_LABELS[op.severity]}优先级</div>
+                    <p className="text-ink">{op.claim}</p>
+                    {op.rationale && <p className="text-muted">{op.rationale}</p>}
+                  </div>
+                ))}
+              </section>
+            )}
           </div>
         </div>
       ) : m.stage === 'revise' && revision ? (
@@ -381,21 +426,18 @@ function MessageCard({
         </div>
       ) : (
         <div className="mt-2.5">
-          {m.stage === 'cross_review' && (
-            <div className="mb-1.5 text-[11px] text-faint">模型未按结构化 JSON 返回，以下为原始公开输出：</div>
-          )}
           <Markdown content={m.content} />
         </div>
       )}
 
-      {(m.stage === 'cross_review' || m.stage === 'revise' || (m.stage === 'review' && m.structured?.parsed)) && (
-        <button type="button" className="msg-action mt-2" onClick={() => setOpenRaw((v) => !v)}>
+      {(rawOnly || m.structured?.parsed || (m.stage === 'revise' && revision)) && (
+        <button type="button" aria-expanded={openRaw} className="msg-action mt-2" onClick={() => setOpenRaw((v) => !v)}>
           {openRaw ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
           原始公开输出
         </button>
       )}
       {openRaw && (m.stage === 'cross_review' || m.stage === 'revise' || m.stage === 'review') && (
-        <pre className="mono mt-2 max-h-[220px] overflow-auto whitespace-pre-wrap break-words rounded-xl border border-line bg-panel-strong px-3 py-2 text-[11px] leading-relaxed text-muted">
+        <pre className="mono mt-2 max-h-[220px] overflow-auto whitespace-pre-wrap rounded-xl border border-line bg-panel-strong px-3 py-2 text-[11px] leading-relaxed text-muted [overflow-wrap:anywhere]">
           {m.content}
         </pre>
       )}
@@ -720,11 +762,15 @@ export default function DebateView({
               (ev) => {
                 if (disposed) return;
                 after = Math.max(after, ev.seq);
-                setDetail((prev) => (prev ? applyEvent(prev, ev) : prev));
+                if (!terminal) setDetail((prev) => (prev ? applyEvent(prev, ev) : prev));
                 const { entry, terminal: term } = describeDebateEvent(ev, (detailRef.current?.participants) || []);
                 pushLog(entry);
-                if (ev.type === 'participant.delta') {
-                  setPreviews((p) => ({ ...p, [ev.payload.participant_id]: String(ev.payload.preview || '') }));
+                if (!terminal && ev.type === 'participant.delta') {
+                  const stage = ev.payload.stage;
+                  const preview = stage && stage !== 'independent'
+                    ? `${DEBATE_STAGE_LABELS[stage] || '整理回复'} · 已接收 ${ev.payload.chars} 字符`
+                    : String(ev.payload.preview || '');
+                  setPreviews((p) => ({ ...p, [ev.payload.participant_id]: preview }));
                 }
                 if (ev.type === 'message.created') {
                   const pid = ev.payload.participant_id || ev.payload.message?.participant_id;
@@ -1558,7 +1604,7 @@ export default function DebateView({
                           </div>
                           <div className="flex flex-col gap-2">
                             {finalMsgs.map((m) => (
-                              <MessageCard key={m.id} m={m} participants={participants} revisions={revisions} defaultOpen={m.structured?.parsed === false} />
+                              <MessageCard key={m.id} m={m} participants={participants} revisions={revisions} />
                             ))}
                           </div>
                         </div>
@@ -1598,16 +1644,16 @@ export default function DebateView({
                           第 {planMsg.round} 轮 · {planMsg.kind === 'revision' ? '修改后方案' : '独立方案'}
                         </div>
                         <div className="text-[12px] leading-relaxed">
-                          <Markdown content={planMsg.content} />
+                          {hasRawEnvelope(planMsg) ? '方案格式不完整，可在讨论记录中查看原文。' : <Markdown content={planMsg.content} />}
                         </div>
                       </div>
                     )}
                     {reviewMsg && (
                       <div className="rounded-xl border border-line px-3 py-2 text-[11.5px] leading-relaxed text-muted">
-                        <span className="text-faint">他人评价：</span>
+                        <span className="text-faint">交叉阅读 · </span>
                         {reviewMsg.structured?.parsed === false
-                          ? '未按结构化格式返回'
-                          : `${(reviewMsg.structured?.reviews || []).length} 条对其他模型的公开评价`}
+                          ? '查看讨论记录'
+                          : `${reviewItems(reviewMsg).length} 条分项评价`}
                       </div>
                     )}
                     <div className="mono mt-auto flex flex-wrap gap-x-3 gap-y-1 text-[9.5px] text-faint">
@@ -1770,13 +1816,13 @@ export default function DebateView({
             const preview = previews[p.id];
             const myOpinions = opinions.filter((o) => o.from_participant_id === p.id);
             const lastReview = [...mine].reverse().find((m) => m.stage === 'cross_review' && m.structured?.parsed);
-            const reviewCount = (lastReview?.structured?.reviews || []).length as number;
+            const reviewCount = lastReview ? reviewItems(lastReview).length : 0;
             const myRevision = revisions.filter((r) => r.participant_id === p.id);
             const expanded = expandedId === p.id;
             const working = isWorkingStatus(p.status);
             const canRetry = p.status === 'failed' && isActive;
             const canRemove = isActive && !['removed', 'cancelled'].includes(p.status);
-            const summary = preview || (lastMsg ? lastMsg.content.replace(/\s+/g, ' ').slice(0, 120) : '');
+            const summary = lastMsg ? outputSummary(lastMsg) : '';
             return (
               <article
                 key={p.id}
@@ -1823,7 +1869,6 @@ export default function DebateView({
                   <div className="mt-2 line-clamp-2 text-[11px] leading-relaxed text-muted">
                     <span className="text-faint">最近输出：</span>
                     {summary}
-                    {lastMsg ? '…' : ''}
                   </div>
                 )}
 
@@ -1912,14 +1957,7 @@ export default function DebateView({
                 {expanded && (
                   <div className="mt-2 flex max-h-[280px] flex-col gap-2 overflow-y-auto border-t border-line pt-2">
                     {mine.map((m) => (
-                      <div key={m.id} className="rounded-xl border border-line bg-panel-strong px-2.5 py-2">
-                        <div className="mono mb-1 text-[9px] tracking-[0.14em] text-faint">
-                          第 {m.round} 轮 · {DEBATE_STAGE_LABELS[m.stage] || m.stage} · {fmtClock(m.created_at)}
-                        </div>
-                        <div className="text-[11.5px] leading-relaxed">
-                          <Markdown content={m.content} />
-                        </div>
-                      </div>
+                      <MessageCard key={m.id} m={m} participants={participants} revisions={revisions} />
                     ))}
                   </div>
                 )}
