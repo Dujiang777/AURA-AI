@@ -1,0 +1,226 @@
+.flow-visual {
+  margin-top: 22px;
+}
+.flow-view-bar,
+.flow-switch,
+.flow-switch button,
+.flow-node > span,
+.flow-links,
+.flow-links button,
+.flow-detail header {
+  display: flex;
+  align-items: center;
+}
+.flow-view-bar {
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  color: var(--faint);
+  font-size: 12px;
+  margin-bottom: 12px;
+}
+.flow-switch {
+  padding: 3px;
+  border-radius: 8px;
+  gap: 2px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.flow-switch button {
+  height: 27px;
+  border-radius: 6px;
+  padding: 0 10px;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.flow-switch button[aria-pressed='true'] {
+  background: var(--bg-elev);
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--shadow);
+  color: var(--text);
+  font-weight: 550;
+}
+.flow-switch button[aria-pressed='true'] svg {
+  color: var(--accent);
+}
+.flow-board {
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  overflow: hidden;
+}
+.flow-scroll {
+  overflow: auto;
+  max-height: 380px;
+  scroll-padding: 28px;
+  padding: 48px 24px 44px;
+  background:
+    radial-gradient(circle, color-mix(in srgb, var(--faint) 22%, transparent) 0.8px, transparent 0.95px)
+      center / 16px 16px,
+    radial-gradient(ellipse at center, var(--accent-soft), transparent 78%),
+    var(--panel);
+}
+.flow-graph {
+  position: relative;
+  margin: auto;
+}
+.flow-graph > svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.flow-graph g {
+  color: var(--line-strong);
+  transition: color 0.15s;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  fill: none;
+  stroke-linecap: round;
+}
+.flow-graph circle {
+  fill: var(--bg-elev);
+}
+.flow-graph .connected {
+  color: color-mix(in srgb, var(--accent) 58%, var(--line));
+}
+.flow-trail {
+  display: none;
+}
+.connected .flow-trail {
+  display: block;
+  color: var(--accent);
+  stroke-width: 2.25;
+  stroke-dasharray: 10 210;
+  animation: flow-link 2.6s linear infinite;
+}
+@keyframes flow-link {
+  from {
+    stroke-dashoffset: 16;
+  }
+  to {
+    stroke-dashoffset: -204;
+  }
+}
+.flow-node {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 7px;
+  text-align: left;
+  height: 84px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  scroll-margin: 6px;
+  border: 1px solid var(--line-strong);
+  background: var(--bg-elev);
+  box-shadow: 0 3px 7px #11132408;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.25s;
+}
+.flow-node:hover {
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--line));
+  box-shadow: 0 6px 16px #20204312;
+}
+.flow-node[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 4px var(--accent-soft),
+    0 8px 20px -8px color-mix(in srgb, var(--accent) 36%, transparent);
+}
+.flow-node > span {
+  width: 100%;
+  gap: 7px;
+}
+.flow-node small,
+.flow-node strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.flow-node small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.flow-node b {
+  font: 11px var(--font-mono);
+  margin-left: auto;
+  color: var(--faint);
+}
+.flow-node[aria-pressed='true'] b {
+  color: var(--accent);
+}
+.flow-node strong {
+  font-size: 14px;
+  font-weight: 570;
+  color: var(--text);
+}
+.flow-node .agent-icon {
+  width: 25px;
+  height: 25px;
+  flex: none;
+  border-radius: 7px;
+}
+.flow-node .agent-icon svg {
+  height: 15px;
+  width: 15px;
+}
+.flow-detail {
+  border-top: 1px solid var(--line);
+  padding: 18px 21px;
+}
+.flow-detail header {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.flow-detail header strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.flow-detail code {
+  color: var(--faint);
+  font: 12px var(--font-mono);
+}
+.flow-detail p {
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--muted);
+  white-space: pre-wrap;
+  overflow: auto;
+  max-height: 220px;
+  margin: 9px 0 14px;
+  user-select: text;
+}
+.flow-links {
+  gap: 7px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--faint);
+}
+.flow-links button {
+  gap: 6px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  padding: 4px 8px;
+  border-radius: 6px;
+  max-width: 100%;
+  text-align: left;
+}
+.flow-links button:hover {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 24%, transparent);
+}
+.flow-detail p code {
+  background: var(--panel-strong);
+  color: var(--muted);
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .connected .flow-trail {
+    display: none;
+  }
+}

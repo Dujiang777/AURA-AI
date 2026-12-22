@@ -11,6 +11,10 @@ import json
 import sys
 from typing import Any
 
+if __name__ == "__main__":
+    sys.stdin.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")
+
 TOOLS: list[dict[str, Any]] = [
     {
         "name": "echo",

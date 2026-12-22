@@ -154,6 +154,7 @@ async function main() {
   await context.addInitScript(() => {
     try {
       window.localStorage.setItem('aura.wizard.done', '1');
+      if (!window.localStorage.getItem('aura.theme')) window.localStorage.setItem('aura.theme', 'dark');
     } catch {
       /* ignore */
     }
@@ -228,14 +229,15 @@ async function main() {
     );
 
     // ------------------------------------------------------------------ 3) 空态启动台
-    await page.getByText('你的本地 AI 团队').first().waitFor({ timeout: 8000 });
-    check('启动台阶段三主标题与任务入口渲染', (await page.getByRole('button', { name: '任务 · 多智能体' }).isVisible()) && (await page.getByText('LOCAL-FIRST AI WORKSPACE · PHASE 03').isVisible()));
+    await page.getByRole('heading', { name: '今天想完成什么？' }).waitFor({ timeout: 8000 });
+    check('启动台主标题与任务入口渲染', (await page.getByRole('button', { name: '任务 · 多智能体' }).isVisible()) && (await page.locator('main h1').isVisible()));
     const navCount = await page.locator('aside nav button').count();
     check('左侧导航 12 个模块入口（v0.4.0 新增模型讨论室）', navCount === 12, `nav buttons = ${navCount}`);
     check('新建对话按钮可用', await page.locator('aside').getByRole('button', { name: '新建对话' }).isEnabled());
-    const chips = await page.locator('section.hero-card .chip').allInnerTexts();
+    await page.locator('.launch-info summary').click();
+    const chips = await page.locator('.launch-info .chip').allInnerTexts();
     check(
-      'Hero 状态 chips 含在线 / 端口 / 表数 / 模型服务数 / 延迟',
+      '本机运行信息含在线 / 端口 / 表数 / 模型服务数 / 延迟',
       chips.some((c) => c.includes('在线')) &&
         chips.some((c) => c.includes(':8765')) &&
         chips.some((c) => /SQLite · \d+ 张表/.test(c)) &&
@@ -243,15 +245,16 @@ async function main() {
         chips.some((c) => /\d+ ms/.test(c)),
       chips.join(' | ').replace(/\s+/g, ' '),
     );
-    check('未配置模型时显示前往模型中心引导', await text('尚未配置模型服务').isVisible());
+    check('未配置模型时显示前往模型中心引导', await page.locator('.model-quick').getByText('配置模型').isVisible());
     check('阶段进度显示 8 / 8 已完成（六阶段 + 升级 U1 + 阶段七全部交付）', await text('8 / 8 已完成').isVisible());
     const roadmapText = await page.locator('main').innerText();
     check('路线图把阶段二与阶段三标为已完成', roadmapText.includes('阶段二 · 基础 AI 能力') && roadmapText.includes('阶段三 · 多智能体') && roadmapText.includes('已完成'));
     check('本机运行信息展示凭据库后端', roadmapText.includes('凭据库') && roadmapText.includes('WinVaultKeyring'));
+    await page.locator('.launch-info summary').click();
     await shot('02-recent-empty.png');
 
     // ------------------------------------------------------------------ 4) 模型中心：配置 DeepSeek
-    await text('尚未配置模型服务').click();
+    await page.locator('.model-quick').click();
     await page.getByRole('heading', { name: '模型中心' }).waitFor({ timeout: 8000 });
     await page.getByRole('button', { name: /DeepSeek/ }).first().waitFor({ timeout: 6000 });
     check('模型中心空态与快速模板', (await text('还没有配置任何模型服务').isVisible()) && (await page.getByRole('button', { name: /DeepSeek/ }).first().isVisible()));
@@ -531,17 +534,19 @@ async function main() {
 
     // 系统设置页
     await page.locator('aside nav button', { hasText: '系统设置' }).click();
-    await page.getByText('双模式 + 工具网关 + 任务执行中心 · 护栏生效中').waitFor({ timeout: 4000 });
+    await page.getByRole('heading', { name: '系统设置' }).waitFor({ timeout: 4000 });
     const settingsText = await page.locator('main').innerText();
     check('系统设置展示凭据库后端与 CORS 白名单', settingsText.includes('WinVaultKeyring') && settingsText.includes('tauri://localhost'));
+    await page.getByRole('button', { name: '讨论限制', exact: true }).click();
+    const limitsText = await page.locator('main').innerText();
     check(
       '系统设置展示讨论室护栏（轮数 / 席位 / 预算 / 超时 / 审批门 / 注入防护）',
-      settingsText.includes('DISCUSSION GUARDRAILS') &&
-        settingsText.includes('默认 2 轮 · 硬上限 3 轮') &&
-        settingsText.includes('最多 3 席') &&
-        settingsText.includes('默认 24000 tokens') &&
-        settingsText.includes('默认 240 秒') &&
-        settingsText.includes('注入防护'),
+      limitsText.includes('智能体讨论限制') &&
+        limitsText.includes('默认 2 轮 · 硬上限 3 轮') &&
+        limitsText.includes('最多 3 席') &&
+        limitsText.includes('默认 24000 tokens') &&
+        limitsText.includes('默认 240 秒') &&
+        limitsText.includes('注入防护'),
     );
     await shot('15-settings.png');
 
@@ -558,11 +563,17 @@ async function main() {
         agentsApi.map((a) => a.key).join(',') === 'supervisor,researcher,planner,analyst,executor,reviewer',
       agentsApi.map((a) => a.key).join(', '),
     );
-    const agentsText = await page.locator('main').innerText();
-    const seatBadges = (await page.locator('article').allInnerTexts()).filter((t) => t.includes('讨论室候选席位')).length;
+    const profiles = [];
+    for (const agent of agentsApi) {
+      await page.locator('#member-' + agent.key).click();
+      profiles.push(await page.locator('.agent-profile:visible').innerText());
+    }
+    await page.locator('#member-supervisor').click();
+    const agentsText = profiles.join('\n') + (await page.locator('main').innerText());
+    const seatBadges = profiles.filter((t) => t.includes('讨论室候选席位')).length;
     check(
       '四个讨论室候选席位与总指挥角色徽标正确',
-      seatBadges === 4 && agentsText.includes('总指挥 · 不参与讨论') && agentsText.includes('阶段三 · 6 席已启用'),
+      seatBadges === 4 && agentsText.includes('总指挥 · 不参与讨论') && agentsText.includes('6 席已启用'),
       `候选席位徽标 ${seatBadges}`,
     );
     check(

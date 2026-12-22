@@ -2,6 +2,8 @@
  * 任务历史（阶段五 + 阶段七）：任务列表 + 任务树视图（方案步骤 / 依赖 / 工具调用 / 执行状态）。
  * 阶段七起任务树可编辑：改目标名、步骤改名/详情/依赖/工具、增删步骤、手动跳过（仅非运行态，后端 409 兜底）。
  */
+import {FilterBox} from '../components/SectionTabs';
+import ModuleHeader, { EmptyModule } from '../components/ModuleHeader';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ArrowLeft,
@@ -313,8 +315,10 @@ const EMPTY_NEW_STEP: StepDraft & { id: string } = {
   tools: '',
 };
 
-export default function HistoryView({ onBack }: { onBack: () => void }) {
+export default function HistoryView({ onBack, onNewTask }: { onBack: () => void; onNewTask: () => void }) {
   const [tasks, setTasks] = useState<TaskInfo[]>([]);
+  const [listFilter,setListFilter]=useState('');
+  const filteredList=tasks.filter(item=>item.goal.toLowerCase().includes(listFilter.trim().toLowerCase()));
   const [activeId, setActiveId] = useState('');
   const [tree, setTree] = useState<TaskTree | null>(null);
   const [loading, setLoading] = useState(true);
@@ -470,26 +474,15 @@ export default function HistoryView({ onBack }: { onBack: () => void }) {
   return (
     <div className="mx-auto w-full max-w-[1120px] px-7 pb-14 pt-3">
       <div className="fade-up glass rounded-[28px] p-7">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
-            <ListTree size={20} strokeWidth={1.9} />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-[22px] font-semibold tracking-tight text-ink">任务历史</h1>
-              <span className="mono rounded-full px-2.5 py-1 text-[10px] tracking-[0.06em]" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
-                阶段五 · 阶段七增强
-              </span>
-            </div>
-            <div className="mt-1 text-[12px] text-muted">任务树视图与编辑 · 方案步骤增删改 / 手动跳过 / 依赖关系 / 工具调用 / 执行状态</div>
-          </div>
+        <ModuleHeader icon={ListTree} title="任务历史" badge={<>{tasks.length} 个任务</>}
+          description="追踪任务进度，查看步骤依赖、执行结果与工具调用。">
           <button type="button" className="ghost-btn" onClick={() => void load()}>
             <RefreshCw size={13} /> 刷新
           </button>
           <button type="button" className="ghost-btn" onClick={onBack}>
             <ArrowLeft size={13} /> 返回启动台
           </button>
-        </div>
+        </ModuleHeader>
 
         {error && (
           <div className="mt-4 flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-[12px]" style={{ borderColor: 'color-mix(in srgb, var(--danger) 35%, var(--line))', background: 'var(--danger-soft)', color: 'var(--danger)' }}>
@@ -504,7 +497,7 @@ export default function HistoryView({ onBack }: { onBack: () => void }) {
           </div>
         )}
 
-        <div className="mt-6 grid gap-5 lg:grid-cols-[280px_1fr]">
+        <div className={'module-split'+(!loading&&!tasks.length?' only-empty':'')}>
           <aside>
             <div className="mono mb-2 text-[9.5px] tracking-[0.2em] text-faint">任务 · {tasks.length}</div>
             <div className="flex flex-col gap-2">
@@ -514,16 +507,14 @@ export default function HistoryView({ onBack }: { onBack: () => void }) {
                   还没有任务记录。在「最近对话」里发起一个任务试试。
                 </div>
               )}
-              {tasks.map((t) => (
+              {tasks.length>0&&<FilterBox label="搜索任务" value={listFilter} onChange={setListFilter}/>}
+              {tasks.length>0&&filteredList.length===0&&<p className="no-results">没有匹配的任务</p>}
+              {filteredList.map((t) => (
                 <button
                   key={t.id}
                   type="button"
                   onClick={() => setActiveId(t.id)}
-                  className="rounded-2xl border px-3.5 py-2.5 text-left transition"
-                  style={{
-                    borderColor: t.id === activeId ? 'color-mix(in srgb, var(--accent) 52%, var(--line))' : 'var(--line)',
-                    background: t.id === activeId ? 'var(--accent-soft)' : 'var(--panel)',
-                  }}
+                  className="record-link" aria-pressed={t.id===activeId}
                 >
                   <div className="flex items-center gap-2">
                     <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: statusTone(t.status) }} />
@@ -540,9 +531,12 @@ export default function HistoryView({ onBack }: { onBack: () => void }) {
 
           <section className="min-w-0">
             {!tree ? (
-              <div className="rounded-2xl border border-line bg-panel px-5 py-8 text-center text-[12.5px] text-muted">
-                {treeLoading ? '加载任务树…' : '选择一个任务查看任务树。'}
-              </div>
+              <EmptyModule illustration="plane" title={loading || treeLoading ? '正在加载任务…' : tasks.length ? '选择一项任务' : '暂无任务记录'}
+                description={tasks.length ? '选中任务后，可查看执行步骤和每一步的结果。' : '发起任务后，可以在这里查看执行进度、步骤和结果。'}>
+                {!loading && !tasks.length && <button type="button" className="primary-btn" onClick={onNewTask}>
+                  <Plus size={14} /> 新建任务
+                </button>}
+              </EmptyModule>
             ) : (
               <div className="flex flex-col gap-4">
                 <div className="rounded-2xl border border-line bg-panel px-4 py-3.5">

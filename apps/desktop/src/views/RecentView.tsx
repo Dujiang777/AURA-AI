@@ -1,12 +1,18 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
-  ArrowRight,
+  ArrowUp,
+  ArrowUpRight,
+  ChevronDown,
+  Activity,
+  PenLine,
+  Code2,
+  ListChecks,
+  MessagesSquare,
   Check,
   Cpu,
   MessageSquare,
   RefreshCw,
   Search,
-  Send,
   ShieldCheck,
   Star,
   Swords,
@@ -17,7 +23,34 @@ import {
 import type { ConversationSummary, Provider, SystemStatus } from '../lib/types';
 import { PHASES } from '../lib/nav';
 
+import { AuraSymbol } from '../components/AuraSymbol';
+
+const starters = [
+  {
+    title: '内容创作',
+    subtitle: '灵感、大纲与文案',
+    icon: PenLine,
+    mode: 'chat',
+    text: '帮我拟一份文章大纲，列出核心观点和适合的案例。主题是',
+  },
+  {
+    title: '代码助手',
+    subtitle: '编写、解释与调试',
+    icon: Code2,
+    mode: 'chat',
+    text: '请帮我分析这段代码，解释它的作用，指出可以改进的地方，并给出示例。\n',
+  },
+  {
+    title: '任务规划',
+    subtitle: '拆分目标，规划步骤',
+    icon: ListChecks,
+    mode: 'task',
+    text: '请把以下目标拆成可执行的步骤，标注里程碑和验收标准。目标是',
+  },
+] as const;
+
 interface Props {
+  taskEntry?: boolean;
   status: SystemStatus | null;
   loading: boolean;
   error: string | null;
@@ -55,6 +88,7 @@ function formatTime(ts: number): string {
 }
 
 export default function RecentView({
+  taskEntry = false,
   status,
   loading,
   error,
@@ -73,8 +107,10 @@ export default function RecentView({
   onOpenModels,
   onRefreshConversations,
 }: Props) {
+  const input = useRef<HTMLTextAreaElement>(null);
   const [prompt, setPrompt] = useState('');
-  const [mode, setMode] = useState<'chat' | 'task'>('chat');
+  const [mode, setMode] = useState<'chat' | 'task'>(taskEntry ? 'task' : 'chat');
+  const [onlyPinned, setOnlyPinned] = useState(false);
   const [query, setQuery] = useState('');
   const [confirmId, setConfirmId] = useState<string | null>(null);
 
@@ -92,11 +128,12 @@ export default function RecentView({
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return conversations;
     return conversations.filter(
-      (c) => c.title.toLowerCase().includes(q) || (c.last_message_preview ?? '').toLowerCase().includes(q),
+      (c) =>
+        (!onlyPinned || c.pinned) &&
+        (!q || c.title.toLowerCase().includes(q) || (c.last_message_preview ?? '').toLowerCase().includes(q)),
     );
-  }, [conversations, query]);
+  }, [conversations, query, onlyPinned]);
 
   const canSend = online && hasProvider && !creating && !creatingTask && prompt.trim().length > 0;
 
@@ -109,135 +146,133 @@ export default function RecentView({
   };
 
   return (
-    <div className="mx-auto w-full max-w-[980px] px-7 pb-14 pt-3">
-      {/* 极光主卡 + 快速提问 */}
-      <section className="hero-card fade-up p-8">
-        <div className="relative z-10">
-          <div className="mono text-[10.5px] tracking-[0.24em] text-accent">LOCAL-FIRST AI WORKSPACE · PHASE 03</div>
-          <h1 className="mt-4 text-[33px] font-semibold leading-[1.22] tracking-tight text-ink">
-            你的本地 AI 团队，<span className="grad-text">已经能组队讨论。</span>
+    <div className="launch">
+      <section className="launch-hero fade-up">
+        <div className="launch-intro">
+          <AuraSymbol task={mode === 'task'} />
+          <h1 key={mode} className="fade-up">
+            {mode === 'task' ? '想让团队完成什么？' : '今天想完成什么？'}
           </h1>
-          <p className="mt-3 max-w-[660px] text-[13.5px] leading-[1.85] text-muted">
-            直接提问即可开始流式对话；切到「任务」后，总指挥会判断复杂度并组建讨论室——多席位轮流发言、交叉质询、收敛表态，
-            最后由你审批结构化方案。所有会话与审批记录保存在本机。
-          </p>
-          <div className="mt-5 flex flex-wrap items-center gap-2">
-            <span className="chip">
-              <span className={`h-1.5 w-1.5 rounded-full ${status ? 'bg-ok' : loading ? 'bg-warn' : 'bg-danger'}`} />
-              本地服务{status ? '在线' : loading ? '连接中' : '离线'}
-            </span>
-            {status && <span className="chip mono-chip">127.0.0.1:{status.security.port}</span>}
-            {status && <span className="chip mono-chip">SQLite · {tableCount} 张表</span>}
-            <span className="chip mono-chip">模型服务 · {enabledProviders.length} 个启用</span>
-            {status?.discussion && (
-              <span className="chip mono-chip">讨论室 · {status.discussion.default_rounds} 轮 / {status.discussion.max_seats} 席</span>
-            )}
-            {latencyMs != null && status && <span className="chip mono-chip">{latencyMs} ms</span>}
-          </div>
-
-          {/* 快速提问框 */}
-          <div className="quick-composer mt-6">
-            <textarea
-              aria-label="输入你的问题或任务目标"
-              className="quick-input"
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  submit();
-                }
-              }}
-              placeholder={
-                !online
-                  ? '本地服务离线，请先启动后端'
-                  : mode === 'task'
-                    ? '描述任务目标，例如：为一个本地优先的团队知识库桌面应用做完整落地方案…'
-                    : '输入你的问题，Enter 发送，Shift + Enter 换行…'
+        </div>
+        <div className="quick-composer" data-mode={mode}>
+          <textarea
+            autoFocus={taskEntry}
+            ref={input}
+            aria-label="输入你的问题或任务目标"
+            className="quick-input"
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                submit();
               }
-              rows={2}
-              disabled={!online}
-            />
-            <div className="mt-3 flex flex-wrap items-center gap-3">
-              <div className="segmented" role="group" aria-label="发起模式">
-                <button
-                  type="button"
-                  className={`segmented-item ${mode === 'chat' ? 'active' : ''}`}
-                  onClick={() => setMode('chat')}
-                  disabled={creating || creatingTask}
-                  title="普通对话：直接由模型流式回复"
-                >
-                  对话
-                </button>
-                <button
-                  type="button"
-                  className={`segmented-item ${mode === 'task' ? 'active' : ''}`}
-                  onClick={() => setMode('task')}
-                  disabled={creating || creatingTask}
-                  title="多智能体任务：总指挥分析 → 讨论室 → 结构化方案 → 审批门"
-                >
-                  任务 · 多智能体
-                </button>
-              </div>
-              {hasProvider ? (
-                <span className="min-w-0 truncate text-[11.5px] text-faint">
-                  {mode === 'task' ? (
-                    <>
-                      总指挥将使用
-                      <span className="mono text-[11px] text-muted">
-                        {' '}
-                        {defaultProvider?.name} · {defaultProvider?.default_model}
-                      </span>
-                      ，讨论席默认 3 席（研究员 / 策划师 / 分析师）
-                    </>
-                  ) : (
-                    <>
-                      默认使用：
-                      <span className="mono text-[11px] text-muted">
-                        {defaultProvider?.name} · {defaultProvider?.default_model}
-                      </span>
-                      <span className="ml-2">可在对话中随时切换模型</span>
-                    </>
-                  )}
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  className="inline-flex items-center gap-1.5 text-[12px] font-medium"
-                  style={{ color: 'var(--accent)' }}
-                  onClick={onOpenModels}
-                >
-                  <Cpu size={13} />
-                  尚未配置模型服务 —— 前往模型中心添加
-                  <ArrowRight size={12} />
-                </button>
-              )}
+            }}
+            placeholder={
+              !online
+                ? '本地服务离线，请先启动后端'
+                : mode === 'task'
+                  ? '描述任务目标、交付物和限制条件…'
+                  : '提出问题，或描述一个想法…'
+            }
+            title="Enter 发送，Shift + Enter 换行"
+            rows={3}
+            disabled={!online}
+          />
+          <div className="quick-controls">
+            <div className="segmented" role="group" aria-label="发起模式">
               <button
                 type="button"
-                className="primary-btn ml-auto"
-                style={{ height: 38, opacity: canSend ? 1 : 0.5 }}
-                disabled={!canSend}
-                onClick={submit}
-                aria-label={mode === 'task' ? '发起任务' : '开始对话'}
+                className={`segmented-item ${mode === 'chat' ? 'active' : ''}`}
+                aria-pressed={mode === 'chat'}
+                onClick={() => setMode('chat')}
+                disabled={creating || creatingTask}
+                title="普通对话：直接由模型流式回复"
               >
-                {creating || creatingTask ? (
-                  <RefreshCw size={14} className="animate-spin" />
-                ) : mode === 'task' ? (
-                  <Users size={14} />
-                ) : (
-                  <Send size={14} />
-                )}
-                {creatingTask ? '发起任务…' : creating ? '创建对话…' : mode === 'task' ? '发起任务' : '开始对话'}
+                <MessageSquare size={14} />
+                对话
+              </button>
+              <button
+                type="button"
+                className={`segmented-item ${mode === 'task' ? 'active' : ''}`}
+                aria-pressed={mode === 'task'}
+                onClick={() => setMode('task')}
+                disabled={creating || creatingTask}
+                title="多智能体任务：总指挥分析 → 讨论室 → 结构化方案 → 审批门"
+              >
+                <Users size={15} />
+                任务 · 多智能体
               </button>
             </div>
+            <button
+              className="model-quick"
+              type="button"
+              onClick={onOpenModels}
+              title={
+                hasProvider
+                  ? `默认模型 · ${defaultProvider?.name} / ${defaultProvider?.default_model}，前往模型中心`
+                  : '尚未配置模型服务，前往模型中心添加'
+              }
+            >
+              <Cpu size={15} />
+              <span className="truncate">
+                {hasProvider ? defaultProvider?.default_model || defaultProvider?.name : '配置模型'}
+              </span>
+              <ArrowUpRight size={13} />
+            </button>
+            <button
+              type="button"
+              className="primary-btn quick-submit"
+              disabled={!canSend}
+              onClick={submit}
+              aria-label={mode === 'task' ? '发起任务' : '开始对话'}
+              title={hasProvider ? 'Enter 发送，Shift + Enter 换行' : '请先配置模型'}
+            >
+              {creating || creatingTask ? (
+                <RefreshCw size={17} className="animate-spin" />
+              ) : (
+                <ArrowUp size={22} strokeWidth={2.4} />
+              )}
+            </button>
           </div>
+        </div>
+        <div className="starter-grid">
+          {starters.map(({ title, subtitle, icon: Icon, text, mode: next }) => (
+            <button
+              key={title}
+              type="button"
+              className="launch-starter"
+              disabled={!online || creating || creatingTask}
+              title={subtitle + ' · ' + text}
+              onClick={() => {
+                setMode(next);
+                setPrompt((current) => {
+                  const prefix = starters.find((s) => current.startsWith(s.text))?.text;
+                  return text + (prefix ? current.slice(prefix.length) : current);
+                });
+                input.current?.focus();
+              }}
+            >
+              <i>
+                <Icon size={18} strokeWidth={1.75} />
+              </i>
+              <span>
+                <strong>{title}</strong>
+                <small>{subtitle}</small>
+              </span>
+              <ArrowUpRight className="starter-arrow" size={15} aria-hidden="true" />
+            </button>
+          ))}
         </div>
       </section>
 
       {error && (
         <div
           className="fade-up mt-4 flex items-center gap-3 rounded-2xl border px-4 py-3.5"
-          style={{ borderColor: 'color-mix(in srgb, var(--danger) 40%, transparent)', background: 'var(--danger-soft)' }}
+          style={{
+            borderColor: 'color-mix(in srgb, var(--danger) 40%, transparent)',
+            background: 'var(--danger-soft)',
+          }}
         >
           <TriangleAlert size={16} style={{ color: 'var(--danger)' }} className="shrink-0" />
           <div className="min-w-0 flex-1">
@@ -251,150 +286,203 @@ export default function RecentView({
         </div>
       )}
 
-      {conversations.length > 0 || conversationsLoading ? (
-        <section className="fade-up mt-7" style={{ animationDelay: '60ms' }}>
-          <div className="mb-3 flex flex-wrap items-end gap-3 px-1">
-            <div>
-              <div className="mono text-[9.5px] tracking-[0.22em] text-faint">RECENT CHATS</div>
-              <h2 className="mt-1 text-[16px] font-medium text-ink">最近对话</h2>
+      <section className="launch-recent fade-up">
+        <div className="recent-head">
+          <h2>
+            <button type="button" aria-pressed={!onlyPinned} onClick={() => setOnlyPinned(false)}>
+              最近对话
+            </button>
+          </h2>
+          <button type="button" aria-pressed={onlyPinned} onClick={() => setOnlyPinned(true)}>
+            <Star size={14} />
+            已置顶
+          </button>
+          <div className="ml-auto flex items-center gap-2">
+            <div className="relative">
+              <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
+              <input
+                aria-label="搜索对话"
+                className="field history-search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="搜索对话"
+              />
             </div>
-            <span className="mono mb-0.5 text-[10px] text-faint">{conversations.length} 个会话</span>
-            <div className="ml-auto flex items-center gap-2">
-              <div className="relative">
-                <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
-                <input
-                  aria-label="搜索对话"
-                  className="field h-9 w-[210px] pl-8 text-[12px]"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="搜索标题或内容…"
-                />
-              </div>
-              <button type="button" className="icon-btn" onClick={onRefreshConversations} title="刷新对话列表" aria-label="刷新对话列表">
-                <RefreshCw size={14} className={conversationsLoading ? 'animate-spin' : ''} />
-              </button>
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={onRefreshConversations}
+              title="刷新对话列表"
+              aria-label="刷新对话列表"
+            >
+              <RefreshCw size={14} className={conversationsLoading ? 'animate-spin' : ''} />
+            </button>
+          </div>
+        </div>
+
+        {conversationsLoading && conversations.length === 0 ? (
+          <div className="glass flex items-center gap-2 rounded-2xl px-5 py-6 text-[12.5px] text-muted">
+            <RefreshCw size={14} className="animate-spin" />
+            正在读取会话…
+          </div>
+        ) : conversations.length === 0 ? (
+          <div className="recent-empty">
+            <MessagesSquare size={22} strokeWidth={1.55} />
+            <div>
+              <strong>还没有对话</strong>
+              <p>第一条消息发送后，对话会保存在这里。</p>
             </div>
           </div>
-
-          {conversationsLoading && conversations.length === 0 ? (
-            <div className="glass flex items-center gap-2 rounded-2xl px-5 py-6 text-[12.5px] text-muted">
-              <RefreshCw size={14} className="animate-spin" />
-              正在读取会话…
-            </div>
-          ) : filtered.length === 0 ? (
-            <div className="rounded-2xl border border-dashed px-5 py-8 text-center text-[12.5px] text-muted" style={{ borderColor: 'var(--line-strong)' }}>
-              没有匹配「{query}」的对话，换个关键词试试。
-            </div>
-          ) : (
-            <ul className="flex flex-col gap-2.5">
-              {filtered.map((c) => (
-                <li
-                  key={c.id}
-                  className="conv-card group flex items-stretch gap-2 rounded-2xl border px-4 py-3.5 transition-colors"
-                  style={{
-                    borderColor: c.pinned ? 'color-mix(in srgb, var(--accent) 30%, var(--line))' : 'var(--line)',
-                    background: 'var(--panel)',
-                  }}
+        ) : filtered.length === 0 ? (
+          <div
+            className="rounded-2xl border border-dashed px-5 py-8 text-center text-[12.5px] text-muted"
+            style={{ borderColor: 'var(--line-strong)' }}
+          >
+            {query.trim() ? '没有匹配「' + query + '」的对话。' : '还没有置顶的对话。'}
+          </div>
+        ) : (
+          <ul className="flex flex-col gap-2.5">
+            {filtered.map((c) => (
+              <li
+                key={c.id}
+                data-kind={c.mode}
+                className="conv-card group flex items-stretch gap-2 rounded-2xl border px-4 py-3.5 transition-colors"
+                style={{
+                  borderColor: c.pinned
+                    ? 'color-mix(in srgb, var(--accent) 30%, var(--line))'
+                    : 'var(--line)',
+                }}
+              >
+                <button
+                  type="button"
+                  className="flex min-w-0 flex-1 items-center gap-3.5 text-left"
+                  onClick={() => onOpenConversation(c.id)}
                 >
-                  <button
-                    type="button"
-                    className="flex min-w-0 flex-1 items-center gap-3.5 text-left"
-                    onClick={() => onOpenConversation(c.id)}
+                  <span
+                    className="grid h-10 w-10 shrink-0 place-items-center rounded-xl"
+                    data-conversation-icon
                   >
-                    <span
-                      className="grid h-10 w-10 shrink-0 place-items-center rounded-xl"
-                      style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
-                    >
-                      {c.mode === 'task' ? (
-                        <Users size={17} strokeWidth={1.9} />
-                      ) : c.mode === 'debate' ? (
-                        <Swords size={17} strokeWidth={1.9} />
-                      ) : (
-                        <MessageSquare size={17} strokeWidth={1.9} />
+                    {c.mode === 'task' ? (
+                      <Users size={17} strokeWidth={1.9} />
+                    ) : c.mode === 'debate' ? (
+                      <Swords size={17} strokeWidth={1.9} />
+                    ) : (
+                      <MessageSquare size={17} strokeWidth={1.9} />
+                    )}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-2">
+                      {c.pinned && <Star size={11} fill="currentColor" style={{ color: 'var(--accent)' }} />}
+                      <span className="truncate text-[13.5px] font-medium text-ink">{c.title}</span>
+                      {c.mode === 'task' && (
+                        <span
+                          className="mono shrink-0 rounded-full px-1.5 py-0.5 text-[9px]"
+                          style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
+                        >
+                          多智能体任务
+                        </span>
+                      )}
+                      {c.mode === 'debate' && (
+                        <span
+                          className="mono shrink-0 rounded-full px-1.5 py-0.5 text-[9px]"
+                          style={{
+                            background: 'color-mix(in srgb, var(--accent2) 14%, transparent)',
+                            color: 'var(--accent2)',
+                          }}
+                        >
+                          多模型讨论
+                        </span>
                       )}
                     </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-2">
-                        {c.pinned && <Star size={11} fill="currentColor" style={{ color: 'var(--accent)' }} />}
-                        <span className="truncate text-[13.5px] font-medium text-ink">{c.title}</span>
-                        {c.mode === 'task' && (
-                          <span
-                            className="mono shrink-0 rounded-full px-1.5 py-0.5 text-[9px]"
-                            style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
-                          >
-                            多智能体任务
-                          </span>
-                        )}
-                        {c.mode === 'debate' && (
-                          <span
-                            className="mono shrink-0 rounded-full px-1.5 py-0.5 text-[9px]"
-                            style={{ background: 'color-mix(in srgb, var(--accent2) 14%, transparent)', color: 'var(--accent2)' }}
-                          >
-                            多模型讨论
-                          </span>
-                        )}
-                      </span>
-                      <span className="mt-1 block truncate text-[12px] text-muted">
-                        {c.last_message_preview || '还没有消息，点击开始第一句。'}
-                      </span>
-                      <span className="mono mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-faint">
-                        <span>{c.model_name || '未指定模型'}</span>
-                        <span>{c.message_count ?? 0} 条消息</span>
-                        <span>{formatTime(c.updated_at)}</span>
-                      </span>
+                    <span className="mt-1 block truncate text-[12px] text-muted">
+                      {c.last_message_preview || '还没有消息，点击开始第一句。'}
                     </span>
-                  </button>
+                    <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-faint">
+                      <span>{c.model_name || '未指定模型'}</span>
+                      <span>{c.message_count ?? 0} 条消息</span>
+                      <span>{formatTime(c.updated_at)}</span>
+                    </span>
+                  </span>
+                </button>
 
-                  <div className="flex shrink-0 flex-col items-end justify-center gap-1.5">
-                    <div className="flex items-center gap-1">
+                <div className="flex shrink-0 flex-col items-end justify-center gap-1.5">
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      className="icon-btn h-8 w-8"
+                      title={c.pinned ? '取消置顶' : '置顶对话'}
+                      aria-label={c.pinned ? '取消置顶' : '置顶对话'}
+                      onClick={() => void onTogglePin(c)}
+                    >
+                      <Star
+                        size={14}
+                        fill={c.pinned ? 'currentColor' : 'none'}
+                        style={c.pinned ? { color: 'var(--accent)' } : undefined}
+                      />
+                    </button>
+                    {confirmId === c.id ? null : (
                       <button
                         type="button"
                         className="icon-btn h-8 w-8"
-                        title={c.pinned ? '取消置顶' : '置顶对话'}
-                        aria-label={c.pinned ? '取消置顶' : '置顶对话'}
-                        onClick={() => void onTogglePin(c)}
+                        title="删除对话"
+                        aria-label="删除对话"
+                        onClick={() => setConfirmId(c.id)}
                       >
-                        <Star size={14} fill={c.pinned ? 'currentColor' : 'none'} style={c.pinned ? { color: 'var(--accent)' } : undefined} />
+                        <Trash2 size={14} />
                       </button>
-                      {confirmId === c.id ? null : (
-                        <button
-                          type="button"
-                          className="icon-btn h-8 w-8"
-                          title="删除对话"
-                          aria-label="删除对话"
-                          onClick={() => setConfirmId(c.id)}
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      )}
-                    </div>
-                    {confirmId === c.id && (
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          className="ghost-btn h-7 px-2 text-[11px]"
-                          style={{ color: 'var(--danger)', borderColor: 'color-mix(in srgb, var(--danger) 45%, transparent)' }}
-                          onClick={() => {
-                            setConfirmId(null);
-                            void onDeleteConversation(c.id);
-                          }}
-                        >
-                          <Trash2 size={11} />
-                          确认删除
-                        </button>
-                        <button type="button" className="ghost-btn h-7 px-2 text-[11px]" onClick={() => setConfirmId(null)}>
-                          取消
-                        </button>
-                      </div>
                     )}
                   </div>
-                </li>
-              ))}
-            </ul>
+                  {confirmId === c.id && (
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        className="ghost-btn h-7 px-2 text-[11px]"
+                        style={{
+                          color: 'var(--danger)',
+                          borderColor: 'color-mix(in srgb, var(--danger) 45%, transparent)',
+                        }}
+                        onClick={() => {
+                          setConfirmId(null);
+                          void onDeleteConversation(c.id);
+                        }}
+                      >
+                        <Trash2 size={11} />
+                        确认删除
+                      </button>
+                      <button
+                        type="button"
+                        className="ghost-btn h-7 px-2 text-[11px]"
+                        onClick={() => setConfirmId(null)}
+                      >
+                        取消
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <details className="launch-info">
+        <summary>
+          <Activity size={14} />
+          本机运行信息
+          <ChevronDown size={14} />
+        </summary>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="chip">本地服务{online ? '在线' : loading ? '连接中' : '离线'}</span>
+          {status && <span className="chip mono-chip">127.0.0.1:{status.security.port}</span>}
+          {status && <span className="chip mono-chip">SQLite · {tableCount} 张表</span>}
+          <span className="chip mono-chip">模型服务 · {enabledProviders.length} 个启用</span>
+          {status?.discussion && (
+            <span className="chip mono-chip">
+              讨论室 · {status.discussion.default_rounds} 轮 / {status.discussion.max_seats} 席
+            </span>
           )}
-        </section>
-      ) : (
-        <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+          {latencyMs != null && status && <span className="chip mono-chip">{latencyMs} ms</span>}
+        </div>
+        <div className="mt-6 grid gap-5">
           {/* 阶段进度 */}
           <section className="fade-up" style={{ animationDelay: '60ms' }}>
             <div className="mb-3 flex items-end justify-between px-1">
@@ -402,7 +490,9 @@ export default function RecentView({
                 <div className="mono text-[9.5px] tracking-[0.22em] text-faint">ROADMAP</div>
                 <h2 className="mt-1 text-[16px] font-medium text-ink">分阶段交付进度</h2>
               </div>
-              <span className="mono text-[10px] text-faint">{donePhases} / {PHASES.length} 已完成</span>
+              <span className="mono text-[10px] text-faint">
+                {donePhases} / {PHASES.length} 已完成
+              </span>
             </div>
             <div className="flex flex-col gap-2">
               {PHASES.map((p) => {
@@ -412,11 +502,15 @@ export default function RecentView({
                     key={p.code}
                     className="flex items-center gap-4 rounded-2xl border px-4 py-3.5 transition-colors"
                     style={{
-                      borderColor: done ? 'color-mix(in srgb, var(--accent) 34%, var(--line))' : 'var(--line)',
+                      borderColor: done
+                        ? 'color-mix(in srgb, var(--accent) 34%, var(--line))'
+                        : 'var(--line)',
                       background: done ? 'var(--panel-strong)' : 'var(--panel)',
                     }}
                   >
-                    <div className={`mono w-7 shrink-0 text-[11px] tracking-[0.06em] ${done ? 'grad-text font-semibold' : 'text-faint'}`}>
+                    <div
+                      className={`mono w-7 shrink-0 text-[11px] tracking-[0.06em] ${done ? 'grad-text font-semibold' : 'text-faint'}`}
+                    >
                       {p.code}
                     </div>
                     <div className="min-w-0 flex-1">
@@ -456,10 +550,21 @@ export default function RecentView({
               {status ? (
                 <dl className="flex flex-col gap-3.5">
                   <InfoRow label="版本" value={`v${status.app.version} · ${status.app.phase}`} />
-                  <InfoRow label="平台" value={`${status.platform.os} ${status.platform.release} · Python ${status.platform.python}`} />
+                  <InfoRow
+                    label="平台"
+                    value={`${status.platform.os} ${status.platform.release} · Python ${status.platform.python}`}
+                  />
                   <InfoRow label="数据目录" value={status.paths.data_dir} mono />
-                  <InfoRow label="数据库" value={`${status.paths.db} · ${formatBytes(status.database.size_bytes)}`} mono />
-                  <InfoRow label="凭据库" value={`${status.credentials?.backend || '未知'} · ${status.credentials?.available ? '可用' : '不可用'}`} mono />
+                  <InfoRow
+                    label="数据库"
+                    value={`${status.paths.db} · ${formatBytes(status.database.size_bytes)}`}
+                    mono
+                  />
+                  <InfoRow
+                    label="凭据库"
+                    value={`${status.credentials?.backend || '未知'} · ${status.credentials?.available ? '可用' : '不可用'}`}
+                    mono
+                  />
                   <InfoRow label="工作区" value={status.paths.workspace} mono />
                   <InfoRow label="交付物" value={status.paths.artifacts} mono />
                   <div className="flex items-center gap-2 border-t border-line pt-3.5">
@@ -478,7 +583,7 @@ export default function RecentView({
             </div>
           </section>
         </div>
-      )}
+      </details>
     </div>
   );
 }
@@ -487,7 +592,10 @@ function InfoRow({ label, value, mono }: { label: string; value: string; mono?: 
   return (
     <div>
       <dt className="text-[10.5px] tracking-[0.04em] text-faint">{label}</dt>
-      <dd className={`mt-1 break-all text-[11.5px] leading-relaxed text-muted ${mono ? 'mono' : ''}`} title={value}>
+      <dd
+        className={`mt-1 break-all text-[11.5px] leading-relaxed text-muted ${mono ? 'mono' : ''}`}
+        title={value}
+      >
         {value}
       </dd>
     </div>

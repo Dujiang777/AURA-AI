@@ -19,6 +19,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { AuraSymbol } from '../components/AuraSymbol';
 import { LogoMark } from '../components/Logo';
 import Markdown from '../components/Markdown';
 import {
@@ -1057,36 +1058,32 @@ export default function ChatView({
           )}
 
           {!loading && !loadError && messages.length === 0 && !streaming && (
-            <div className="fade-up mx-auto mt-6 w-full max-w-[620px] text-center">
-              <div className="mx-auto w-fit">
-                <LogoMark size={44} />
-              </div>
+            <div className="chat-welcome fade-up mx-auto mt-6 w-full max-w-[620px] text-center">
+              <div className="chat-symbol"><AuraSymbol /></div>
               <h2 className="mt-4 text-[19px] font-medium text-ink">{mode === 'task' ? '发起一个多智能体任务' : '开始这段对话'}</h2>
               <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
                 {mode === 'task' ? (
                   <>
-                    总指挥会先判断复杂度：简单任务直接起草方案，复杂任务组队进入讨论室（独立分析 → 交叉质询 → 收敛表态），
-                    最终方案必须经你审批。当前模型 <span className="mono text-[11.5px] text-ink">{modelLabel}</span>。
+                    总指挥根据目标起草方案，必要时组队讨论。方案需要你审批后才能执行。当前模型 <span className="mono text-[11.5px] text-ink">{modelLabel}</span>。
                   </>
                 ) : (
                   <>
-                    当前模型 <span className="mono text-[11.5px] text-ink">{modelLabel}</span>。可以直接输入问题，也可以试试下面的示例：
+                    当前模型 <span className="mono text-[11.5px] text-ink">{modelLabel}</span>。直接输入问题，或选一个示例开始。
                   </>
                 )}
               </p>
               <div className="mt-5 flex flex-col gap-2">
-                {(mode === 'task' ? TASK_SUGGESTIONS : SUGGESTIONS).map((s) => (
+                {(mode === 'task' ? TASK_SUGGESTIONS : SUGGESTIONS).map((s,i) => (
                   <button
                     key={s}
                     type="button"
-                    className="suggest-card rounded-xl border px-4 py-3 text-left text-[12.5px] text-muted transition-colors"
-                    style={{ borderColor: 'var(--line)', background: 'var(--panel)' }}
+                    className="suggest-card px-4 py-3 text-left text-muted"
                     onClick={() => {
                       setInput(s);
                       textareaRef.current?.focus();
                     }}
                   >
-                    {s}
+                    <span className="suggest-index">0{i + 1}</span>{s}
                   </button>
                 ))}
               </div>

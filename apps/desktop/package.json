@@ -12,6 +12,7 @@
     "tauri": "tauri"
   },
   "dependencies": {
+    "@simplewebauthn/browser": "^14.2.0",
     "@tauri-apps/api": "2.13.0",
     "lucide-react": "1.94.0",
     "react": "19.3.1",

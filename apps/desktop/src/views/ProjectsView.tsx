@@ -2,6 +2,8 @@
  * 项目管理（阶段五）：项目 CRUD、知识库文档导入 / 切片查看 / 关键词检索、项目记忆。
  * 文档内容按不可信数据处理；检索纯本地评分，向量索引可插拔（未启用）。
  */
+import {FilterBox} from '../components/SectionTabs';
+import ModuleHeader, { EmptyModule } from '../components/ModuleHeader';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -79,6 +81,8 @@ const TEXT_FILE_ACCEPT =
 
 export default function ProjectsView({ onBack }: { onBack: () => void }) {
   const [projects, setProjects] = useState<ProjectInfo[]>([]);
+  const [listFilter,setListFilter]=useState('');
+  const filteredList=projects.filter(item=>item.name.toLowerCase().includes(listFilter.trim().toLowerCase()));
   const [activeId, setActiveId] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -318,29 +322,15 @@ export default function ProjectsView({ onBack }: { onBack: () => void }) {
   return (
     <div className="mx-auto w-full max-w-[1120px] px-7 pb-14 pt-3">
       <div className="fade-up glass rounded-[28px] p-7">
-        <div className="flex flex-wrap items-center gap-3">
-          <div
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl"
-            style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
-          >
-            <FolderKanban size={20} strokeWidth={1.9} />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-[22px] font-semibold tracking-tight text-ink">项目管理</h1>
-              <span className="mono rounded-full px-2.5 py-1 text-[10px] tracking-[0.06em]" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
-                阶段五交付
-              </span>
-            </div>
-            <div className="mt-1 text-[12px] text-muted">项目目标 · 知识库导入 / 切片 / 检索 · 项目记忆显式保存</div>
-          </div>
+        <ModuleHeader icon={FolderKanban} title="项目管理" badge={<>{projects.length} 个项目</>}
+          description="集中管理项目目标、知识库文档与项目记忆。">
           <button type="button" className="ghost-btn" onClick={() => void loadProjects()}>
             <RefreshCw size={13} /> 刷新
           </button>
           <button type="button" className="ghost-btn" onClick={onBack}>
             <ArrowLeft size={13} /> 返回启动台
           </button>
-        </div>
+        </ModuleHeader>
 
         {error && (
           <div className="mt-4 flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-[12px]" style={{ borderColor: 'color-mix(in srgb, var(--danger) 35%, var(--line))', background: 'var(--danger-soft)', color: 'var(--danger)' }}>
@@ -355,25 +345,28 @@ export default function ProjectsView({ onBack }: { onBack: () => void }) {
           </div>
         )}
 
-        <div className="mt-6 grid gap-5 lg:grid-cols-[260px_1fr]">
+        <div className={'module-split'+(!loading&&!projects.length ? (creating ? ' first-project' : ' only-empty') : '')}>
           {/* 项目列表 */}
           <aside>
             <div className="mono mb-2 flex items-center gap-2 text-[9.5px] tracking-[0.2em] text-faint">
-              项目
-              <button type="button" className="ml-auto flex items-center gap-1 text-[10px] tracking-normal" style={{ color: 'var(--accent)' }} onClick={() => setCreating((v) => !v)}>
+              {creating ? '新建项目' : '项目'}
+              {!creating && <button type="button" className="accent-btn ml-auto" onClick={() => setCreating(true)}>
                 <Plus size={12} /> 新建
-              </button>
+              </button>}
             </div>
             {creating && (
               <div className="mb-3 rounded-2xl border border-line bg-panel p-3">
                 <input
                   className="mb-2 w-full rounded-xl border border-line bg-transparent px-2.5 py-1.5 text-[12px] text-ink"
+                  autoFocus
+                  aria-label="项目名称"
                   placeholder="项目名称"
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                 />
                 <textarea
                   className="mb-2 h-16 w-full resize-none rounded-xl border border-line bg-transparent px-2.5 py-1.5 text-[12px] text-ink"
+                  aria-label="项目目标"
                   placeholder="目标（可选）"
                   value={newGoal}
                   onChange={(e) => setNewGoal(e.target.value)}
@@ -402,21 +395,15 @@ export default function ProjectsView({ onBack }: { onBack: () => void }) {
             )}
             <div className="flex flex-col gap-2">
               {loading && <div className="text-[12px] text-muted">加载中…</div>}
-              {!loading && projects.length === 0 && (
-                <div className="rounded-2xl border border-line bg-panel px-3.5 py-4 text-[12px] text-muted">
-                  还没有项目。点右上「新建」创建第一个项目，随后导入知识库文档。
-                </div>
-              )}
-              {projects.map((p) => (
+
+              {projects.length>0&&<FilterBox label="搜索项目" value={listFilter} onChange={setListFilter}/>}
+              {projects.length>0&&filteredList.length===0&&<p className="no-results">没有匹配的项目</p>}
+              {filteredList.map((p) => (
                 <button
                   key={p.id}
                   type="button"
                   onClick={() => setActiveId(p.id)}
-                  className="rounded-2xl border px-3.5 py-2.5 text-left transition"
-                  style={{
-                    borderColor: p.id === activeId ? 'color-mix(in srgb, var(--accent) 52%, var(--line))' : 'var(--line)',
-                    background: p.id === activeId ? 'var(--accent-soft)' : 'var(--panel)',
-                  }}
+                  className="record-link" aria-pressed={p.id===activeId}
                 >
                   <div className="flex items-center gap-2">
                     <span className="truncate text-[12.5px] font-medium text-ink">{p.name}</span>
@@ -435,9 +422,10 @@ export default function ProjectsView({ onBack }: { onBack: () => void }) {
           {/* 详情 */}
           <section className="min-w-0">
             {!active ? (
-              <div className="rounded-2xl border border-line bg-panel px-5 py-8 text-center text-[12.5px] text-muted">
-                选择或创建一个项目以管理知识库与项目记忆。
-              </div>
+              <EmptyModule illustration="folder" title={projects.length?'选择一个项目':'建立第一个项目'}
+                description="把目标、参考资料和项目记忆放在一起，随时检索和更新。">
+                {!creating&&<button className="primary-btn" type="button" onClick={()=>setCreating(true)}><Plus size={14}/>创建项目</button>}
+              </EmptyModule>
             ) : (
               <div className="flex flex-col gap-5">
                 <div className="rounded-2xl border border-line bg-panel px-4 py-3.5">

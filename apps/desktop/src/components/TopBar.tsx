@@ -1,4 +1,14 @@
-import { Bot, Moon, PanelRight, RefreshCw, Sun, Swords } from 'lucide-react';
+import { flushSync } from 'react-dom';
+import {
+  ChevronRight,
+  Network,
+  Moon,
+  Search,
+  PanelRight,
+  RefreshCw,
+  Sun,
+  MessagesSquare,
+} from 'lucide-react';
 
 export type AppMode = 'collab' | 'debate';
 
@@ -16,6 +26,7 @@ interface Props {
   onToggleTheme: () => void;
   onTogglePanel: () => void;
   onRefresh: () => void;
+  onFind: () => void;
 }
 
 export default function TopBar({
@@ -32,26 +43,38 @@ export default function TopBar({
   onToggleTheme,
   onTogglePanel,
   onRefresh,
+  onFind,
 }: Props) {
-  return (
-    <header className="relative z-10 flex h-[58px] shrink-0 items-center gap-3 px-7">
-      <div className="min-w-0 flex-1">
-        <div className="mono flex items-center gap-1.5 text-[9.5px] tracking-[0.2em] text-faint">
-          <span>
-            AURA <span className="mx-1 opacity-50">/</span> {group.toUpperCase()}
-          </span>
-          {quest && (
-            <span className="hidden max-w-[260px] truncate tracking-[0.04em] text-faint lg:inline" title={quest}>
-              · {quest}
-            </span>
-          )}
-        </div>
-        <div className="mt-0.5 truncate text-[15px] font-medium text-ink">{title}</div>
-      </div>
+  const switchTheme = (button: HTMLButtonElement) => {
+    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      onToggleTheme();
+      return;
+    }
+    const root = document.documentElement;
+    const rect = button.getBoundingClientRect();
+    root.style.setProperty('--theme-origin', `${rect.x + rect.width / 2}px ${rect.y + rect.height / 2}px`);
+    const transition = document.startViewTransition(() => flushSync(onToggleTheme));
+    // A second toggle can skip an in-progress transition.
+    void transition.ready.catch(() => {});
+  };
 
+  return (
+    <header className="app-bar relative z-10 flex shrink-0 items-center">
+      <div className="view-path">
+        <span>{group}</span>
+        <ChevronRight size={13} />
+        <strong className="truncate" title={quest || title}>
+          {title}
+        </strong>
+        {quest && (
+          <span className="view-detail truncate" title={quest}>
+            {quest}
+          </span>
+        )}
+      </div>
       {/* 当前模式 / 模式切换（切换不丢失当前对话与任务状态） */}
       <div
-        className="segmented shrink-0"
+        className="segmented workspace-mode shrink-0"
         role="group"
         aria-label="工作模式切换"
         title="切换模式不会丢失当前对话与任务状态"
@@ -62,7 +85,7 @@ export default function TopBar({
           onClick={() => onModeChange('collab')}
           aria-pressed={mode === 'collab'}
         >
-          <Bot size={12} className="mr-1.5" />
+          <Network size={15} className="mr-1.5" />
           智能体协作
         </button>
         <button
@@ -71,29 +94,40 @@ export default function TopBar({
           onClick={() => onModeChange('debate')}
           aria-pressed={mode === 'debate'}
         >
-          <Swords size={12} className="mr-1.5" />
+          <MessagesSquare size={15} className="mr-1.5" />
           多模型讨论
         </button>
       </div>
 
       <button
+        className="open-finder"
+        type="button"
+        onClick={onFind}
+        title="快速查找功能和对话 (Ctrl + K)"
+        aria-keyshortcuts="Control+k Meta+k"
+        aria-label="快速查找"
+      >
+        <Search size={16} />
+        <kbd>Ctrl K</kbd>
+      </button>
+      <button
         type="button"
         onClick={onRefresh}
-        className="chip mono-chip h-8 gap-2 px-3 transition-colors hover:border-line-strong"
-        title="重新检测本地服务"
+        className={`service-check icon-btn ${!online && !loading ? 'offline' : ''}`}
+        aria-label="重新检测本地服务"
+        title={`重新检测本地服务${port ? ' · 127.0.0.1:' + port : ''}`}
       >
-        <span
-          className={`h-1.5 w-1.5 rounded-full ${online ? 'bg-ok' : loading ? 'bg-warn' : 'bg-danger'}`}
-        />
-        {loading ? '检测中…' : online ? `本地服务在线${port ? ` · :${port}` : ''}` : '本地服务离线'}
-        <RefreshCw size={11} className={loading ? 'animate-spin' : ''} />
+        <span className={loading || online ? 'sr-only' : 'text-danger'}>
+          {loading ? '检测中…' : online ? '本地服务在线' : '本地服务离线'}
+        </span>
+        <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
       </button>
 
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-1 top-actions">
         <button
           type="button"
           className="icon-btn"
-          onClick={onToggleTheme}
+          onClick={(e) => switchTheme(e.currentTarget)}
           title={theme === 'dark' ? '切换到浅色主题' : '切换到深色主题'}
           aria-label="切换主题"
         >
@@ -101,12 +135,15 @@ export default function TopBar({
         </button>
         <button
           type="button"
+          disabled={mode === 'debate'}
+          aria-pressed={panelOpen}
           className={`icon-btn ${panelOpen ? 'border-line bg-panel-strong text-ink' : ''}`}
           onClick={onTogglePanel}
-          title={panelOpen ? '收起任务面板' : '展开任务面板'}
+          title={mode === 'debate' ? '讨论室内使用独立讨论面板' : panelOpen ? '收起任务面板' : '展开任务面板'}
           aria-label="任务面板"
         >
           <PanelRight size={16} />
+          <span>任务面板</span>
         </button>
       </div>
     </header>

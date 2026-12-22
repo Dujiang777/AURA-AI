@@ -1,3 +1,5 @@
+import {FilterBox} from '../components/SectionTabs';
+import ModuleHeader from '../components/ModuleHeader';
 import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
@@ -15,6 +17,7 @@ import {
   RefreshCw,
   ShieldCheck,
   Star,
+  Server,
   Trash2,
   TriangleAlert,
   X,
@@ -111,6 +114,7 @@ export default function ModelCenterView({ providers, loading, error, credentials
   const [actionError, setActionError] = useState<string | null>(null);
 
   // 供应商预置（来自后端 /providers/vendors，前端不硬编码模型名与端点）
+  const [vendorQuery,setVendorQuery]=useState('');
   const [vendors, setVendors] = useState<VendorPreset[]>([]);
   // 模型目录展开状态与管理输入
   const [catalogOpenId, setCatalogOpenId] = useState<string | null>(null);
@@ -133,6 +137,12 @@ export default function ModelCenterView({ providers, loading, error, credentials
   }, []);
 
   const enabledCount = useMemo(() => providers.filter((p) => p.enabled).length, [providers]);
+
+  const [serviceQuery, setServiceQuery] = useState('');
+  const matchingProviders = providers.filter((provider) =>
+    [provider.name, vendorLabel(provider.vendor), provider.default_model, ...provider.fallback_models]
+      .join(' ').toLowerCase().includes(serviceQuery.trim().toLowerCase()),
+  );
 
   const presetOf = (vendor: string) => vendors.find((v) => v.key === vendor);
 
@@ -381,37 +391,19 @@ export default function ModelCenterView({ providers, loading, error, credentials
     <div className="mx-auto w-full max-w-[1040px] px-7 pb-16 pt-3">
       {/* 头部 */}
       <section className="fade-up glass rounded-[28px] p-7">
-        <div className="flex flex-wrap items-start gap-4">
-          <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
-            <Cpu size={22} strokeWidth={1.9} />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-[24px] font-semibold tracking-tight text-ink">模型中心</h1>
-              <span className="mono rounded-full px-2.5 py-1 text-[10px] tracking-[0.06em]" style={{ background: 'var(--ok-soft)', color: 'var(--ok)' }}>
-                供应商管理中心 · 已启用
-              </span>
-            </div>
-            <div className="mt-1.5 text-[12.5px] text-muted">
-              已配置 {providers.length} 个服务 · {enabledCount} 个启用中 · OpenAI / Anthropic / Gemini / DeepSeek / 智谱 / 通义千问 / 月之暗面 / Ollama / OpenAI 兼容 / 自定义
-            </div>
-            <p className="mt-3 max-w-[640px] text-[13px] leading-[1.85] text-muted">
-              每个供应商独立配置 Base URL、模型目录、请求参数与费用单价，可按模型测试响应。API Key 只保存在系统凭据库，数据库仅记录凭据引用与掩码；模型与端点不做硬编码，支持从供应商接口动态获取模型列表。
-            </p>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <button type="button" className="ghost-btn" onClick={onBack}>
+        <ModuleHeader icon={Cpu} title="模型中心" badge={<>{enabledCount} / {providers.length} 已启用</>}
+          description="管理模型服务、默认模型和费用，测试连接与响应。">
+          <button type="button" className="ghost-btn" onClick={onBack}>
               <ArrowLeft size={13} />
               启动台
             </button>
-            <button type="button" className="primary-btn" style={{ height: 36 }} onClick={() => openCreate()}>
+          <button type="button" className="primary-btn" style={{ height: 36 }} onClick={() => openCreate()}>
               <Plus size={14} />
               新增模型服务
             </button>
-          </div>
-        </div>
+        </ModuleHeader>
 
-        <div className="mt-5 flex flex-wrap items-center gap-2 rounded-2xl border px-4 py-3" style={{ borderColor: 'var(--line)', background: 'var(--panel)' }}>
+        <div className="mt-5 flex flex-wrap items-center gap-2 rounded-2xl border border-line px-4 py-3">
           <ShieldCheck size={14} style={{ color: 'var(--ok)' }} />
           <span className="text-[12px] text-muted">
             凭据存放：<span className="mono text-[11.5px] text-ink">{credentials?.backend || '系统凭据库'}</span>
@@ -444,12 +436,13 @@ export default function ModelCenterView({ providers, loading, error, credentials
 
       {/* 列表 */}
       <div className="mt-6">
-        <div className="mb-3 flex items-end justify-between px-1">
-          <div>
-            <div className="mono text-[9.5px] tracking-[0.22em] text-faint">PROVIDERS</div>
-            <h2 className="mt-1 text-[16px] font-medium text-ink">模型服务</h2>
-          </div>
-          <span className="mono text-[10px] text-faint">{providers.length} 个</span>
+        <div className="table-tools">
+          <h2 className="text-[17px] font-semibold text-ink">
+            模型服务 <span className="recent-count">{providers.length}</span>
+          </h2>
+          {providers.length > 0 && (
+            <FilterBox label="查找服务或模型" value={serviceQuery} onChange={setServiceQuery}/>
+          )}
         </div>
 
         {loading && providers.length === 0 && (
@@ -460,16 +453,15 @@ export default function ModelCenterView({ providers, loading, error, credentials
         )}
 
         {!loading && providers.length === 0 && (
-          <div className="fade-up rounded-[24px] border border-dashed px-6 py-9 text-center" style={{ borderColor: 'var(--line-strong)', background: 'var(--panel)' }}>
-            <div className="mx-auto grid h-11 w-11 place-items-center rounded-2xl" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
-              <KeyRound size={20} />
+          <div className="fade-up vendor-picker">
+            <div className="table-tools">
+              <div><strong>还没有配置任何模型服务</strong><p>选择供应商以预填连接参数，或添加自定义服务。</p></div>
+              <FilterBox label="查找供应商" value={vendorQuery} onChange={setVendorQuery}/>
             </div>
-            <div className="mt-4 text-[15px] font-medium text-ink">还没有配置任何模型服务</div>
-            <p className="mx-auto mt-2 max-w-[460px] text-[12.5px] leading-relaxed text-muted">
-              选择一个常用服务快速填入模板，再填写你的 API Key 与模型名称。Key 只会保存在本机系统凭据库。
-            </p>
-            <div className="mt-5 flex flex-wrap justify-center gap-2">
-              {(vendors.length > 0 ? vendors : []).map((v) => (
+            <div className="vendor-templates">
+              {vendors
+                .filter((v) => v.key !== 'custom' && [v.label, v.key, ...v.models].join(' ').toLowerCase().includes(vendorQuery.trim().toLowerCase()))
+                .map((v) => (
                 <button
                   key={v.key}
                   type="button"
@@ -485,13 +477,15 @@ export default function ModelCenterView({ providers, loading, error, credentials
                     })
                   }
                 >
-                  <Plus size={13} />
-                  {v.label}
-                  <span className="mono text-[9.5px] text-faint">{VENDOR_KIND_LABEL[v.key] || v.kind}</span>
+                  <span className="vendor-initial" data-vendor={v.key} aria-hidden="true">
+                     {v.key==='openai_compatible'?<Cpu size={19}/>:v.key==='ollama'?<Server size={18}/>:v.label[0]}
+                  </span>
+                  <span>{v.label}<small>{VENDOR_KIND_LABEL[v.key] || KIND_LABELS[v.kind]}</small></span>
+                  <Plus className="ml-auto" size={14}/>
                 </button>
               ))}
-              <button type="button" className="ghost-btn h-9" onClick={() => openCreate()}>
-                <Plus size={13} />
+              <button type="button" className="ghost-btn vendor-custom" onClick={() => openCreate()}>
+                <Plus size={15} />
                 自定义供应商
               </button>
             </div>
@@ -499,26 +493,27 @@ export default function ModelCenterView({ providers, loading, error, credentials
         )}
 
         <div className="flex flex-col gap-3">
-          {providers.map((p) => {
+          {providers.length > 0 && !matchingProviders.length && <p className="no-results">没有匹配的模型服务</p>}
+          {matchingProviders.map((p) => {
             const result = testResults[p.id];
             const testing = testingId === p.id;
             const busy = busyId === p.id;
             const needsKey = KIND_NEEDS_KEY[p.kind];
+            const labels = [p.name, vendorLabel(p.vendor), KIND_LABELS[p.kind]];
+            const uniqueLabels = labels.filter((label, index) => {
+              const normalize = (s: string) => s.toLowerCase().replace(/[\s()（）]/g, '');
+              return labels.findIndex((item) => normalize(item) === normalize(label)) === index;
+            });
             return (
               <article
                 key={p.id}
-                className="fade-up rounded-[22px] border px-5 py-4 transition-colors"
-                style={{
-                  borderColor: p.is_default ? 'color-mix(in srgb, var(--accent) 38%, var(--line))' : 'var(--line)',
-                  background: p.is_default ? 'var(--panel-strong)' : 'var(--panel)',
-                }}
+                className="provider-card fade-up rounded-xl border border-line bg-elev px-5 py-4"
               >
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[14.5px] font-medium text-ink">{p.name}</span>
-                  <span className="mono rounded-full border border-line px-2 py-0.5 text-[9.5px] tracking-[0.05em] text-muted">{KIND_LABELS[p.kind]}</span>
-                  <span className="mono rounded-full px-2 py-0.5 text-[9.5px]" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
-                    {vendorLabel(p.vendor)}
-                  </span>
+                  <span className="text-[15px] font-semibold text-ink">{p.name}</span>
+                  {uniqueLabels.length > 1 && <span className="text-[12px] text-muted">
+                    {uniqueLabels.slice(1).join(' · ')}
+                  </span>}
                   {p.is_default && (
                     <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
                       <Star size={10} fill="currentColor" />
@@ -769,8 +764,7 @@ export default function ModelCenterView({ providers, loading, error, credentials
       {/* 新增 / 编辑弹窗 */}
       {form && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-6"
-          style={{ background: 'color-mix(in srgb, #05060a 62%, transparent)', backdropFilter: 'blur(6px)' }}
+          className="model-layer fixed inset-0 z-50 flex items-center justify-center p-6"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget && !saving) setForm(null);
           }}
@@ -779,7 +773,7 @@ export default function ModelCenterView({ providers, loading, error, credentials
             role="dialog"
             aria-modal="true"
             aria-label={form.id ? '编辑模型服务' : '新增模型服务'}
-            className="modal-card fade-up w-full max-w-[560px] max-h-[88vh] overflow-y-auto rounded-[24px] p-6"
+            className="modal-card fade-up w-full max-w-[610px] max-h-[90vh] overflow-y-auto rounded-[24px] p-6"
           >
             <div className="flex items-center gap-2">
               <h2 className="text-[17px] font-medium text-ink">{form.id ? '编辑模型服务' : '新增模型服务'}</h2>
@@ -1034,7 +1028,7 @@ export default function ModelCenterView({ providers, loading, error, credentials
               </div>
             )}
 
-            <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-line pt-4">
+            <div className="model-buttons flex flex-wrap items-center gap-2 border-t border-line">
               <button type="button" className="ghost-btn" onClick={() => void testForm()} disabled={testingForm || saving}>
                 <RefreshCw size={13} className={testingForm ? 'animate-spin' : ''} />
                 {testingForm ? '测试中…' : '测试连接'}

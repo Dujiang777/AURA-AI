@@ -1,104 +1,171 @@
-import { Bot, X } from 'lucide-react';
-import { PRESET_AGENTS } from '../lib/nav';
+import { useLayoutEffect, useRef } from 'react';
+import {
+  ChevronRight,
+  ListChecks,
+  ShieldCheck,
+  X,
+  UsersRound,
+  Clock3,
+  Coins,
+  MessagesSquare,
+  Repeat2,
+} from 'lucide-react';
+import { PRESET_AGENTS, agentShortName } from '../lib/nav';
 import { TASK_STATUS_LABELS, type DiscussionConfig, type TaskViewState } from '../lib/types';
+import { CircleDashed } from 'lucide-react';
+import AgentIcon from './AgentIcon';
 import TaskPanel, { statusTone } from './TaskPanel';
 
 interface Props {
   open: boolean;
+  compact: boolean;
   onClose: () => void;
+  onTeam: (agent?: string) => void;
   taskView?: TaskViewState | null;
   discussion?: DiscussionConfig | null;
 }
 
-export default function AgentPanel({ open, onClose, taskView, discussion }: Props) {
+function WaitingTask() {
+  return (
+    <div className="waiting-task">
+      <CircleDashed size={19} aria-hidden="true" />
+      <strong>暂无进行中的任务</strong>
+      <p>启动多智能体任务后，在此查看进度并审批方案。</p>
+    </div>
+  );
+}
+
+export default function AgentPanel({ open, compact, onClose, onTeam, taskView, discussion }: Props) {
+  const drawer = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const dialog = drawer.current;
+    if (!dialog) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [open, compact]);
   if (!open) return null;
   const tone = taskView ? statusTone(taskView.task.status) : null;
-  return (
+  const panel = (
     <aside
-      className={`fade-up relative z-10 flex h-full shrink-0 flex-col border-l border-line ${taskView ? 'w-[352px]' : 'w-[300px]'}`}
-      style={{ background: 'linear-gradient(180deg, color-mix(in srgb, var(--bg-elev) 62%, transparent), transparent 52%)' }}
+      className={`task-rail fade-up relative z-10 flex h-full shrink-0 flex-col border-l border-line ${taskView ? 'has-task' : ''}`}
     >
-      <div className="flex items-center gap-2 px-5 pb-3 pt-5">
-        <span className="text-[13px] font-medium text-ink">{taskView ? '讨论室' : '任务面板'}</span>
-        {taskView && tone ? (
-          <span className="rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ background: tone.bg, color: tone.fg }}>
+      <div className="rail-heading">
+        <ListChecks size={18} />
+        <strong>{taskView ? '讨论室' : '任务面板'}</strong>
+        {taskView && tone && (
+          <span
+            className="rounded-full px-2 py-0.5 text-[10px] font-medium"
+            style={{ background: tone.bg, color: tone.fg }}
+          >
             {TASK_STATUS_LABELS[taskView.task.status] ?? taskView.task.status}
           </span>
-        ) : (
-          <span
-            className="mono rounded-full px-2 py-0.5 text-[9px] tracking-[0.08em]"
-            style={{ background: 'var(--ok-soft)', color: 'var(--ok)' }}
-          >
-            阶段三已生效
-          </span>
         )}
-        <button type="button" className="icon-btn ml-auto h-7 w-7" onClick={onClose} aria-label="收起任务面板">
-          <X size={14} />
+        <button type="button" className="icon-btn ml-auto" onClick={onClose} aria-label="收起任务面板">
+          <X size={16} />
         </button>
       </div>
-
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-6">
+      <div className="rail-body min-h-0 flex-1 overflow-y-auto">
         {taskView ? (
           <TaskPanel view={taskView} />
         ) : (
           <>
-            <section>
-              <div className="mono mb-2 text-[9.5px] tracking-[0.2em] text-faint">当前任务</div>
-              <div className="rounded-2xl border border-dashed border-line px-4 py-5 text-center">
-                <div className="mx-auto grid h-9 w-9 place-items-center rounded-xl bg-panel text-muted">
-                  <Bot size={17} />
-                </div>
-                <div className="mt-3 text-[12.5px] text-muted">暂无进行中的任务</div>
-                <div className="mt-1 text-[11.5px] leading-relaxed text-faint">
-                  在启动台选择「多智能体任务」发起目标后，这里会实时显示总指挥决策、席位发言进度、护栏用量、方案卡片与审批门。
-                </div>
+            <WaitingTask />
+            <section className="rail-team">
+              <div className="rail-subhead">
+                <UsersRound size={18} />
+                <strong>智能体团队</strong>
+                <span className="recent-count">{PRESET_AGENTS.length}</span>
+                <button
+                  type="button"
+                  className="icon-btn ml-auto"
+                  aria-label="查看智能体团队"
+                  title="查看智能体团队"
+                  onClick={() => onTeam()}
+                >
+                  <ChevronRight size={17} />
+                </button>
               </div>
-            </section>
-
-            <section className="mt-6">
-              <div className="mb-2 flex items-center justify-between">
-                <span className="mono text-[9.5px] tracking-[0.2em] text-faint">预置智能体阵容</span>
-                <span className="mono text-[9.5px] text-faint">6 席 · 已就绪</span>
-              </div>
-              <ul className="flex flex-col gap-2">
+              <ul>
                 {PRESET_AGENTS.map((a) => (
-                  <li key={a.key} className="rounded-2xl border border-line bg-panel px-3.5 py-3">
-                    <div className="flex items-center gap-2">
-                      <span className="h-1.5 w-1.5 rounded-full" style={{ background: 'var(--ok)' }} aria-hidden="true" />
-                      <span className="text-[12.5px] font-medium text-ink">{a.name}</span>
-                      {a.key === 'supervisor' ? (
-                        <span className="mono ml-auto text-[9px] text-faint">总指挥</span>
-                      ) : a.key === 'executor' ? (
-                        <span className="mono ml-auto text-[9px] text-faint">阶段四执行</span>
-                      ) : (
-                        <span className="mono ml-auto text-[9px] text-faint">可入席</span>
-                      )}
-                    </div>
-                    <div className="mt-1.5 pl-3.5 text-[11.5px] leading-relaxed text-muted">{a.role}</div>
+                  <li key={a.key}>
+                    <button
+                      type="button"
+                      className="crew-link"
+                      onClick={() => onTeam(a.key)}
+                      aria-label={'查看' + agentShortName(a.key) + '配置'}
+                    >
+                      <AgentIcon name={a.key} />
+                      <span>
+                        <span className="agent-name">
+                          {agentShortName(a.key)}
+                          <small>{a.name.split(' · ')[0]}</small>
+                        </span>
+                        <span className="agent-role">{a.role}</span>
+                      </span>
+                      <ChevronRight size={14} />
+                    </button>
                   </li>
                 ))}
               </ul>
             </section>
-
             {discussion && (
-              <div className="mt-5 rounded-2xl border border-line bg-panel px-3.5 py-3">
-                <div className="mono mb-2 text-[9.5px] tracking-[0.2em] text-faint">讨论室护栏（后端强制）</div>
-                <div className="mono flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-muted">
-                  <span>默认 {discussion.default_rounds} 轮</span>
-                  <span>上限 {discussion.max_rounds} 轮</span>
-                  <span>每轮最多 {discussion.max_seats} 席</span>
-                  <span>预算 {discussion.token_budget} tokens</span>
-                  <span>超时 {discussion.timeout_seconds}s</span>
-                </div>
-              </div>
+              <section className="rail-limits">
+                <h3>
+                  <ShieldCheck size={15} />
+                  讨论与审批
+                </h3>
+                <dl>
+                  <div>
+                    <dt>
+                      <Repeat2 size={14} />
+                      默认轮数
+                    </dt>
+                    <dd>{discussion.default_rounds} 轮</dd>
+                  </div>
+                  <div>
+                    <dt>
+                      <MessagesSquare size={14} />
+                      讨论上限
+                    </dt>
+                    <dd>
+                      {discussion.max_rounds} 轮 · {discussion.max_seats} 席
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>
+                      <Coins size={14} />
+                      预算
+                    </dt>
+                    <dd>{discussion.token_budget.toLocaleString()} tokens</dd>
+                  </div>
+                  <div>
+                    <dt>
+                      <Clock3 size={14} />
+                      超时
+                    </dt>
+                    <dd>{discussion.timeout_seconds} 秒</dd>
+                  </div>
+                </dl>
+                <p>方案经你批准后，智能体才会执行。</p>
+              </section>
             )}
-
-            <p className="mt-4 px-1 text-[11px] leading-relaxed text-faint">
-              Agent 的输出只是提案：方案必须经用户在本机批准，才会进入后续工具执行阶段。
-            </p>
           </>
         )}
       </div>
     </aside>
+  );
+  if (!compact) return panel;
+  return (
+    <dialog
+      ref={drawer}
+      className="task-drawer"
+      aria-label="任务面板"
+      onCancel={onClose}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      {panel}
+    </dialog>
   );
 }

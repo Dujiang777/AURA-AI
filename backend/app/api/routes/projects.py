@@ -9,7 +9,8 @@ import base64
 import binascii
 from typing import Any, Literal
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
+from .accounts import project_guard
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import func, select
 
@@ -24,7 +25,7 @@ from ...projects.service import (
 from ...storage.db import get_sessionmaker
 from ...storage.models import Document, DocumentChunk, Project, new_id
 
-router = APIRouter(prefix="/projects", tags=["projects"])
+router = APIRouter(prefix="/projects", tags=["projects"], dependencies=[Depends(project_guard)])
 
 
 # --------------------------------------------------------------------------- 请求体
@@ -106,9 +107,11 @@ async def _load_project(project_id: str) -> Project:
 
 
 @router.get("")
-async def list_projects(status: str | None = Query(default=None)) -> dict:
+async def list_projects(status: str | None = Query(default=None), denied: set = Depends(project_guard)) -> dict:
     async with get_sessionmaker()() as session:
         stmt = select(Project).order_by(Project.created_at.desc())
+        if denied:
+            stmt = stmt.where(Project.id.not_in(denied))
         if status:
             stmt = stmt.where(Project.status == status)
         rows = list((await session.execute(stmt)).scalars().all())

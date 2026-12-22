@@ -1,7 +1,18 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { X } from 'lucide-react';
 import AgentPanel from './components/AgentPanel';
 import FirstRunWizard, { isWizardDone } from './components/FirstRunWizard';
+import QuickFinder from './components/QuickFinder';
 import Sidebar from './components/Sidebar';
 import TopBar, { type AppMode } from './components/TopBar';
 import { ApiError, apiDelete, apiGet, apiPatch, apiPost, fetchSystemStatus } from './lib/api';
@@ -9,18 +20,19 @@ import { MODULES, NAV_GROUPS, type ViewKey } from './lib/nav';
 import type { ConversationSummary, Provider, SystemStatus, TaskInfo, TaskViewState } from './lib/types';
 import AgentsView from './views/AgentsView';
 import ChatView from './views/ChatView';
-import DebateView from './views/DebateView';
-import HistoryView from './views/HistoryView';
-import KnowledgeView from './views/KnowledgeView';
-import McpView from './views/McpView';
 import ModelCenterView from './views/ModelCenterView';
 import PlannedView from './views/PlannedView';
-import ProjectsView from './views/ProjectsView';
 import RecentView from './views/RecentView';
 import SettingsView from './views/SettingsView';
-import ToolsView from './views/ToolsView';
-import WorkflowsView from './views/WorkflowsView';
 import WorkspaceView from './views/WorkspaceView';
+
+const DebateView = lazy(() => import('./views/DebateView'));
+const HistoryView = lazy(() => import('./views/HistoryView'));
+const KnowledgeView = lazy(() => import('./views/KnowledgeView'));
+const McpView = lazy(() => import('./views/McpView'));
+const ProjectsView = lazy(() => import('./views/ProjectsView'));
+const ToolsView = lazy(() => import('./views/ToolsView'));
+const WorkflowsView = lazy(() => import('./views/WorkflowsView'));
 
 type Theme = 'dark' | 'light';
 const THEME_KEY = 'aura.theme';
@@ -33,9 +45,9 @@ function readTheme(): Theme {
     const saved = window.localStorage.getItem(THEME_KEY);
     if (saved === 'light' || saved === 'dark') return saved;
   } catch {
-    /* 隐私模式下 localStorage 可能不可用，回退默认深色 */
+    /* 存储不可用时回退到浅色 */
   }
-  return 'dark';
+  return 'light';
 }
 
 function locate(view: ViewKey): { group: string; label: string } {
@@ -48,9 +60,51 @@ function locate(view: ViewKey): { group: string; label: string } {
 
 export default function App() {
   const [theme, setTheme] = useState<Theme>(readTheme);
+  const [autoTheme, setAutoTheme] = useState(() => localStorage.getItem('aura.autoTheme') === '1');
+  function appearance(mode: Theme | 'system') {
+    localStorage.setItem('aura.autoTheme', mode === 'system' ? '1' : '0');
+    setAutoTheme(mode === 'system');
+    if (mode !== 'system') setTheme(mode);
+  }
+  useEffect(() => {
+    if (!autoTheme) return;
+    const media = matchMedia('(prefers-color-scheme: dark)');
+    const sync = () => setTheme(media.matches ? 'dark' : 'light');
+    sync();
+    media.addEventListener('change', sync);
+    return () => media.removeEventListener('change', sync);
+  }, [autoTheme]);
   const [view, setView] = useState<ViewKey>('recent');
+  const [taskEntry, setTaskEntry] = useState(false);
+  const [finderOpen, setFinderOpen] = useState(false);
+  useEffect(() => {
+    const shortcut = (event: KeyboardEvent) => {
+      if (event.isComposing || event.repeat || event.altKey || event.shiftKey) return;
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        if (document.querySelector('dialog[open]:not(.finder),[aria-modal="true"],.acct-menu')) return;
+        setFinderOpen((open) => !open);
+      }
+    };
+    window.addEventListener('keydown', shortcut);
+    return () => window.removeEventListener('keydown', shortcut);
+  }, []);
   const [collapsed, setCollapsed] = useState(false);
-  const [panelOpen, setPanelOpen] = useState(true);
+  const [agentTarget, setAgentTarget] = useState<{ key: string } | null>(null);
+  // A temporary drawer on smaller windows should never change the user's desktop layout.
+  const [narrow] = useState(() => matchMedia('(max-width: 1219px)'));
+  const [compact, setCompact] = useState(narrow.matches);
+  const [docked, setDocked] = useState(true);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [inspector, setInspector] = useState(false);
+  useEffect(() => {
+    const adapt = () => {
+      setCompact(narrow.matches);
+      setDrawerOpen(false);
+    };
+    narrow.addEventListener('change', adapt);
+    return () => narrow.removeEventListener('change', adapt);
+  }, [narrow]);
 
   const [status, setStatus] = useState<SystemStatus | null>(null);
   const [loading, setLoading] = useState(true);
@@ -136,7 +190,9 @@ export default function App() {
   const loadConversations = useCallback(async () => {
     setConversationsLoading(true);
     try {
-      const res = await apiGet<{ conversations: ConversationSummary[]; total: number }>('/api/v1/conversations?limit=100');
+      const res = await apiGet<{ conversations: ConversationSummary[]; total: number }>(
+        '/api/v1/conversations?limit=100',
+      );
       if (mounted.current) setConversations(res.conversations);
     } catch {
       /* 同上 */
@@ -160,7 +216,7 @@ export default function App() {
 
   // ------------------------------------------------------------------ 主题
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.documentElement.style.colorScheme = theme;
     try {
@@ -211,7 +267,11 @@ export default function App() {
     }
     setCreatingTask(true);
     try {
-      const res = await apiPost<{ task: TaskInfo; conversation: ConversationSummary }>('/api/v1/tasks', { goal: text }, 20000);
+      const res = await apiPost<{ task: TaskInfo; conversation: ConversationSummary }>(
+        '/api/v1/tasks',
+        { goal: text },
+        20000,
+      );
       setPendingPrompt(null);
       setTaskView(null);
       setActiveChatId(res.conversation.id);
@@ -230,7 +290,10 @@ export default function App() {
     const conv = conversations.find((c) => c.id === id);
     if (conv?.mode === 'debate') {
       try {
-        const res = await apiGet<{ debates: { id: string }[] }>(`/api/v1/debates?conversation_id=${id}`, 10000);
+        const res = await apiGet<{ debates: { id: string }[] }>(
+          `/api/v1/debates?conversation_id=${id}`,
+          10000,
+        );
         if (res.debates.length > 0) {
           setMode('debate');
           setActiveDebateId(res.debates[0].id);
@@ -249,6 +312,7 @@ export default function App() {
   };
 
   const backToRecent = () => {
+    setTaskEntry(false);
     setActiveChatId(null);
     setTaskView(null);
     setChatTitle('');
@@ -298,6 +362,28 @@ export default function App() {
     setView(lastCollabView === 'debate' ? 'recent' : lastCollabView);
   };
 
+  const navigate = (v: ViewKey, startTask = false) => {
+    setTaskEntry(startTask);
+    setAgentTarget(null);
+    if (v === 'debate') {
+      if (view !== 'debate') setLastCollabView(view);
+      setMode('debate');
+      setView('debate');
+      return;
+    }
+    if (mode === 'debate') setMode('collab');
+    // 点「最近对话」始终回到会话列表；进入其他模块时保留当前会话，回来可继续
+    if (v === 'recent') {
+      setActiveChatId(null);
+      setTaskView(null);
+      setChatTitle('');
+      setPendingPrompt(null);
+      void loadConversations();
+    }
+    setLastCollabView(v);
+    setView(v);
+  };
+
   const openModels = () => {
     setMode('collab');
     setLastCollabView('models');
@@ -310,11 +396,13 @@ export default function App() {
   const moduleInfo = MODULES[view];
   const inChat = view === 'recent' && Boolean(activeChatId);
   const inDebate = view === 'debate';
+  const panelOpen = compact ? drawerOpen : inChat ? docked : inspector;
+  const setPanelOpen = compact ? setDrawerOpen : inChat ? setDocked : setInspector;
   const quest = inDebate
     ? activeDebateId
       ? '多模型讨论'
       : '讨论大厅'
-    : taskView?.task
+    : inChat && taskView?.task
       ? `任务 · ${taskView.task.goal}`
       : undefined;
 
@@ -335,6 +423,7 @@ export default function App() {
       />
     ) : (
       <RecentView
+        taskEntry={taskEntry}
         status={status}
         loading={loading}
         error={error}
@@ -381,14 +470,10 @@ export default function App() {
       />
     );
   } else if (view === 'agents') {
-    content = <AgentsView onBack={() => setView('recent')} />;
+    content = <AgentsView target={agentTarget} onBack={() => setView('recent')} />;
   } else if (view === 'settings') {
     content = (
-      <SettingsView
-        status={status}
-        onBack={() => setView('recent')}
-        onGoModels={() => setView('models')}
-      />
+      <SettingsView status={status} onBack={() => setView('recent')} onGoModels={() => setView('models')} />
     );
   } else if (view === 'tools') {
     content = <ToolsView onBack={() => setView('recent')} />;
@@ -401,7 +486,7 @@ export default function App() {
   } else if (view === 'knowledge') {
     content = <KnowledgeView onBack={() => setView('recent')} />;
   } else if (view === 'history') {
-    content = <HistoryView onBack={() => setView('recent')} />;
+    content = <HistoryView onBack={() => setView('recent')} onNewTask={() => navigate('recent', true)} />;
   } else if (view === 'workflows') {
     content = <WorkflowsView onBack={() => setView('recent')} />;
   } else if (moduleInfo) {
@@ -431,42 +516,25 @@ export default function App() {
   }
 
   return (
-    <div className="relative flex h-full w-full overflow-hidden">
-      {/* 装饰层独立于内容：固定定位、不接收指针事件，避免影响交互 */}
-      <div className="aura-bg" aria-hidden="true" />
-      <div className="aura-grid" aria-hidden="true" />
-
+    <div
+      className="aura-shell relative flex h-full w-full overflow-hidden"
+      data-view={inChat ? 'chat' : view}
+    >
       <Sidebar
+        appearance={autoTheme ? 'system' : theme}
+        onAppearance={appearance}
         view={view}
         collapsed={collapsed}
         online={online}
         loading={loading}
         creating={creatingChat}
         version={status?.app.version}
-        onNavigate={(v) => {
-          if (v === 'debate') {
-            if (view !== 'debate') setLastCollabView(view);
-            setMode('debate');
-            setView('debate');
-            return;
-          }
-          if (mode === 'debate') setMode('collab');
-          // 点「最近对话」始终回到会话列表；进入其他模块时保留当前会话，回来可继续
-          if (v === 'recent') {
-            setActiveChatId(null);
-            setTaskView(null);
-            setChatTitle('');
-            setPendingPrompt(null);
-            void loadConversations();
-          }
-          setLastCollabView(v);
-          setView(v);
-        }}
+        onNavigate={navigate}
         onNewChat={() => void startNewChat()}
         onToggle={() => setCollapsed((c) => !c)}
       />
 
-      <div className="relative z-10 flex min-w-0 flex-1 flex-col">
+      <div className="workspace-shell relative z-10 flex min-w-0 flex-1 flex-col">
         <TopBar
           title={inChat && chatTitle ? chatTitle : label}
           group={group}
@@ -477,27 +545,62 @@ export default function App() {
           port={status?.security.port ?? null}
           theme={theme}
           panelOpen={!inDebate && panelOpen}
+          onFind={() => setFinderOpen(true)}
           onModeChange={changeMode}
-          onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+          onToggleTheme={() => appearance(theme === 'dark' ? 'light' : 'dark')}
           onTogglePanel={() => setPanelOpen((o) => !o)}
           onRefresh={() => void load(true)}
         />
-        <main className={`min-h-0 flex-1 ${inChat ? 'overflow-hidden' : 'overflow-y-auto'}`}>{content}</main>
+        <main key={view} className={`min-h-0 flex-1 ${inChat ? 'overflow-hidden' : 'overflow-y-auto'}`}>
+          <Suspense
+            fallback={
+              <div role="status" className="module-loading">
+                正在打开{label}…
+              </div>
+            }
+          >
+            {content}
+          </Suspense>
+        </main>
       </div>
 
       {!inDebate && (
         <AgentPanel
           open={panelOpen}
+          compact={compact}
+          onTeam={(key) => {
+            setAgentTarget(key ? { key } : null);
+            setInspector(false);
+            setDrawerOpen(false);
+            setView('agents');
+          }}
           onClose={() => setPanelOpen(false)}
           taskView={view === 'recent' && activeChatId ? taskView : null}
           discussion={status?.discussion ?? null}
         />
       )}
 
+      {finderOpen && (
+        <QuickFinder
+          conversations={conversations}
+          onNavigate={navigate}
+          onClose={() => setFinderOpen(false)}
+          onConversation={(id) => {
+            setMode('collab');
+            setLastCollabView('recent');
+            void openConversation(id);
+          }}
+        />
+      )}
       {notice && (
         <div className="toast fade-up" role="status">
           <span>{notice}</span>
-          <button type="button" className="icon-btn h-6 w-6" onClick={() => setNotice(null)} aria-label="关闭提示">
+          <button
+            type="button"
+            className="icon-btn h-6 w-6"
+            onClick={() => setNotice(null)}
+            aria-label="关闭提示"
+          >
             <X size={12} />
           </button>
         </div>

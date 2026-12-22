@@ -3,7 +3,8 @@
  * 完成标记写 localStorage（aura.wizard.done）；设置页可重新打开。
  */
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, ExternalLink, Loader2, Rocket, ShieldCheck, X } from 'lucide-react';
+import { LogoMark } from './Logo';
+import { ArrowLeft, ArrowRight, Check, ExternalLink, Loader2, ShieldCheck, X } from 'lucide-react';
 import { fetchSystemEnvironment } from '../lib/api';
 import type { EnvironmentInfo } from '../lib/types';
 
@@ -32,7 +33,11 @@ function CheckRow({ ok, label, detail }: { ok: boolean | null; label: string; de
     <div className="flex items-start gap-3 rounded-xl border border-line bg-panel px-3.5 py-3">
       <div
         className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] ${
-          ok === true ? 'bg-emerald-500/15 text-emerald-400' : ok === false ? 'bg-red-500/15 text-red-400' : 'bg-line text-faint'
+          ok === true
+            ? 'bg-emerald-500/15 text-emerald-400'
+            : ok === false
+              ? 'bg-red-500/15 text-red-400'
+              : 'bg-line text-faint'
         }`}
       >
         {ok === true ? <Check size={12} /> : ok === false ? <X size={12} /> : '…'}
@@ -45,7 +50,13 @@ function CheckRow({ ok, label, detail }: { ok: boolean | null; label: string; de
   );
 }
 
-export default function FirstRunWizard({ onClose, onGoModels }: { onClose: () => void; onGoModels?: () => void }) {
+export default function FirstRunWizard({
+  onClose,
+  onGoModels,
+}: {
+  onClose: () => void;
+  onGoModels?: () => void;
+}) {
   const [step, setStep] = useState(0);
   const [env, setEnv] = useState<EnvironmentInfo | null>(null);
   const [envError, setEnvError] = useState('');
@@ -69,15 +80,24 @@ export default function FirstRunWizard({ onClose, onGoModels }: { onClose: () =>
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-6" style={{ background: 'color-mix(in srgb, #05060a 68%, transparent)', backdropFilter: 'blur(8px)' }}>
-      <div role="dialog" aria-modal="true" aria-label="首次启动向导" className="modal-card fade-up w-full max-w-[620px] max-h-[88vh] overflow-y-auto rounded-[24px] p-7">
+    <div className="wizard-layer fixed inset-0 z-[60] flex items-center justify-center p-6">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="首次启动向导"
+        className="modal-card fade-up w-full max-w-[620px] max-h-[88vh] overflow-y-auto rounded-[24px] p-7"
+      >
         {/* 步骤条 */}
         <div className="mb-6 flex items-center gap-2">
           {STEPS.map((s, i) => (
             <div key={s} className="flex items-center gap-2">
               <div
                 className={`flex h-7 w-7 items-center justify-center rounded-full text-[11px] ${
-                  i < step ? 'bg-emerald-500/20 text-emerald-400' : i === step ? 'bg-[var(--accent-soft)] text-[var(--accent)]' : 'bg-line text-faint'
+                  i < step
+                    ? 'bg-emerald-500/20 text-emerald-400'
+                    : i === step
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                      : 'bg-line text-faint'
                 }`}
               >
                 {i < step ? <Check size={12} /> : i + 1}
@@ -93,18 +113,20 @@ export default function FirstRunWizard({ onClose, onGoModels }: { onClose: () =>
 
         {step === 0 && (
           <div>
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
-              <Rocket size={22} />
+            <div className="welcome-hero">
+              <LogoMark size={30} />
+              <h2>
+                欢迎使用 <span className="grad-text">AURA AI</span>
+              </h2>
             </div>
-            <h2 className="mt-4 text-[20px] font-medium text-ink">欢迎使用 AURA AI</h2>
             <p className="mt-2 text-[13px] leading-relaxed text-muted">
-              本地优先的 AI 多智能体工作平台。数据全部保存在本机，API Key 只进系统凭据库；所有高风险操作（工具执行、数据清除）都需要你显式批准。
+              在本机管理对话和任务，按需连接模型。API Key 由系统凭据库保管，高风险操作需要你亲自批准。
             </p>
             <div className="mt-5 grid gap-2.5 sm:grid-cols-3">
               {[
-                { t: '智能体协作', d: '多 Agent 讨论 → 方案 → 审批执行' },
-                { t: '多模型讨论', d: '多供应商模型交叉质疑出结论' },
-                { t: '工具执行', d: '文件 / 终端工具 + 命令策略护栏' },
+                { t: '智能体协作', d: '拆解目标，审批团队方案' },
+                { t: '多模型讨论', d: '比较不同模型的分析与结论' },
+                { t: '工具执行', d: '按权限读写文件、运行命令' },
               ].map((c) => (
                 <div key={c.t} className="rounded-xl border border-line bg-panel px-3.5 py-3">
                   <div className="text-[12.5px] text-ink">{c.t}</div>
@@ -125,11 +147,21 @@ export default function FirstRunWizard({ onClose, onGoModels }: { onClose: () =>
               </button>
             </div>
             <p className="mt-1.5 text-[12px] text-muted">只读检测，不会修改系统设置。</p>
-            {envError && <div className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-3 text-[12.5px] text-red-300">{envError}</div>}
+            {envError && (
+              <div className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-3 text-[12.5px] text-red-300">
+                {envError}
+              </div>
+            )}
             {env && (
               <div className="mt-4 grid gap-2.5">
                 <CheckRow
-                  ok={env.webview2.status === 'installed' ? true : env.webview2.status === 'missing' ? false : null}
+                  ok={
+                    env.webview2.status === 'installed'
+                      ? true
+                      : env.webview2.status === 'missing'
+                        ? false
+                        : null
+                  }
                   label={`WebView2 Runtime${env.webview2.version ? `（${env.webview2.version}）` : ''}`}
                   detail={env.webview2.hint}
                 />
@@ -138,9 +170,29 @@ export default function FirstRunWizard({ onClose, onGoModels }: { onClose: () =>
                   label="数据目录可写"
                   detail={`${env.paths.data_dir}${env.paths.data_dir_writable ? '' : ' — 不可写，请检查权限'}`}
                 />
-                <CheckRow ok={env.network.loopback_only} label={`后端监听 ${env.network.host}:${env.network.port}`} detail={env.network.loopback_only ? '仅回环地址，外部设备无法访问' : '警告：非回环地址，存在局域网暴露风险'} />
-                <CheckRow ok={env.credentials.available} label={`系统凭据库（${env.credentials.backend || '不可用'}）`} detail={env.credentials.available ? 'API Key 将加密存入系统凭据库' : '凭据库不可用，Key 无法安全保存'} />
-                <CheckRow ok={env.runtime.packaged ? true : null} label={`运行形态：${env.runtime.packaged ? '打包 sidecar' : '开发模式'}`} detail={`Python ${env.runtime.python} · ${env.runtime.os}`} />
+                <CheckRow
+                  ok={env.network.loopback_only}
+                  label={`后端监听 ${env.network.host}:${env.network.port}`}
+                  detail={
+                    env.network.loopback_only
+                      ? '仅回环地址，外部设备无法访问'
+                      : '警告：非回环地址，存在局域网暴露风险'
+                  }
+                />
+                <CheckRow
+                  ok={env.credentials.available}
+                  label={`系统凭据库（${env.credentials.backend || '不可用'}）`}
+                  detail={
+                    env.credentials.available
+                      ? 'API Key 将加密存入系统凭据库'
+                      : '凭据库不可用，Key 无法安全保存'
+                  }
+                />
+                <CheckRow
+                  ok={env.runtime.packaged ? true : null}
+                  label={`运行形态：${env.runtime.packaged ? '打包 sidecar' : '开发模式'}`}
+                  detail={`Python ${env.runtime.python} · ${env.runtime.os}`}
+                />
               </div>
             )}
             {!env && !envError && (
@@ -155,12 +207,14 @@ export default function FirstRunWizard({ onClose, onGoModels }: { onClose: () =>
           <div>
             <h2 className="text-[17px] font-medium text-ink">配置一个模型服务</h2>
             <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
-              AURA 本身不带模型。到「模型中心」添加一家供应商（DeepSeek / OpenAI / 智谱 / 月之暗面…），粘贴 API Key 即可——Key 只存系统凭据库，不进数据库明文。
+              AURA 本身不带模型。到「模型中心」添加一家供应商（DeepSeek / OpenAI / 智谱 / 月之暗面…），粘贴
+              API Key 即可——Key 只存系统凭据库，不进数据库明文。
             </p>
             <div className="mt-4 rounded-xl border border-line bg-panel px-4 py-3.5 text-[12px] leading-relaxed text-muted">
               <div className="text-[12.5px] text-ink">没有 Key？</div>
               <div className="mt-1">
-                可先用本地 Ollama（若已安装），或到对应厂商控制台申请 Key。开发模式下若已注入环境变量 <code className="mono text-[11px] text-[var(--accent)]">DEEPSEEK_API_KEY</code>，会自动可用。
+                可先用本地 Ollama（若已安装），或到对应厂商控制台申请 Key。开发模式下若已注入环境变量{' '}
+                <code className="mono text-[11px] text-[var(--accent)]">DEEPSEEK_API_KEY</code>，会自动可用。
               </div>
             </div>
             <button
@@ -183,7 +237,8 @@ export default function FirstRunWizard({ onClose, onGoModels }: { onClose: () =>
             </div>
             <h2 className="mt-4 text-[18px] font-medium text-ink">一切就绪</h2>
             <p className="mt-2 text-[13px] leading-relaxed text-muted">
-              向导完成。侧栏可进入讨论室、工具中心、项目与知识库；本向导随时可在「设置 → 重新运行启动向导」再次打开。
+              向导完成。侧栏可进入讨论室、工具中心、项目与知识库；本向导随时可在「设置 →
+              重新运行启动向导」再次打开。
             </p>
           </div>
         )}
@@ -191,13 +246,21 @@ export default function FirstRunWizard({ onClose, onGoModels }: { onClose: () =>
         {/* 底部按钮 */}
         <div className="mt-7 flex items-center gap-2 border-t border-line pt-5">
           {step > 0 && (
-            <button type="button" className="ghost-btn inline-flex items-center gap-1" onClick={() => setStep((s) => s - 1)}>
+            <button
+              type="button"
+              className="ghost-btn inline-flex items-center gap-1"
+              onClick={() => setStep((s) => s - 1)}
+            >
               <ArrowLeft size={14} /> 上一步
             </button>
           )}
           <div className="ml-auto flex items-center gap-2">
             {step < STEPS.length - 1 ? (
-              <button type="button" className="primary-btn inline-flex items-center gap-1" onClick={() => setStep((s) => s + 1)}>
+              <button
+                type="button"
+                className="primary-btn inline-flex items-center gap-1"
+                onClick={() => setStep((s) => s + 1)}
+              >
                 下一步 <ArrowRight size={14} />
               </button>
             ) : (

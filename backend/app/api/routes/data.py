@@ -15,7 +15,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
+from .accounts import data_guard
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select
 
@@ -42,7 +43,7 @@ from ...storage.models import (
     ToolCall,
 )
 
-router = APIRouter(prefix="/data", tags=["data"])
+router = APIRouter(prefix="/data", tags=["data"], dependencies=[Depends(data_guard)])
 
 # 可清除的业务域 → (表, 过滤器工厂)。顺序即删除顺序（先子后父）。
 CLEAR_DOMAINS = {

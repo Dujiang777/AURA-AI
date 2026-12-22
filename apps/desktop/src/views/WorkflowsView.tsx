@@ -3,6 +3,9 @@
  * 说明：工作流步骤只调用模型（各席位系统提示词 + 渲染后的模板），不直接执行工具；
  * 需要文件 / 终端操作请走「最近对话」里的任务方案执行器（Tool Gateway）。
  */
+import WorkflowMap from '../components/WorkflowMap';
+import { FilterBox } from '../components/SectionTabs';
+import ModuleHeader, { EmptyModule } from '../components/ModuleHeader';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -158,6 +161,8 @@ function RunStepRow({ step }: { step: WorkflowRunStepInfo }) {
 export default function WorkflowsView({ onBack }: { onBack: () => void }) {
   const [workflows, setWorkflows] = useState<WorkflowInfo[]>([]);
   const [runs, setRuns] = useState<WorkflowRunInfo[]>([]);
+  const [listFilter,setListFilter]=useState('');
+  const filteredList=workflows.filter(item=>item.name.toLowerCase().includes(listFilter.trim().toLowerCase()));
   const [activeId, setActiveId] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -191,7 +196,11 @@ export default function WorkflowsView({ onBack }: { onBack: () => void }) {
     }
   }, []);
 
+  // The first read initializes built-in workflows. StrictMode replays the mount effect.
+  const initialRequest = useRef(false);
   useEffect(() => {
+    if (initialRequest.current) return;
+    initialRequest.current = true;
     void load();
   }, [load]);
 
@@ -374,20 +383,9 @@ export default function WorkflowsView({ onBack }: { onBack: () => void }) {
   return (
     <div className="mx-auto w-full max-w-[1180px] px-7 pb-14 pt-3">
       <div className="fade-up glass rounded-[28px] p-7">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
-            <Workflow size={20} strokeWidth={1.9} />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-[22px] font-semibold tracking-tight text-ink">工作流</h1>
-              <span className="mono rounded-full px-2.5 py-1 text-[10px] tracking-[0.06em]" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
-                阶段七交付
-              </span>
-            </div>
-            <div className="mt-1 text-[12px] text-muted">步骤 DAG 定义 · 拓扑执行 · 运行状态与输出可视化（步骤只调用模型，工具操作请走任务执行器）</div>
-          </div>
-          <button type="button" className="ghost-btn" disabled={busy} onClick={startCreate}>
+        <ModuleHeader icon={Workflow} title="工作流"
+          description="按依赖顺序运行模型步骤。需要调用工具时，请使用多智能体任务。">
+          <button type="button" className="accent-btn" disabled={busy} onClick={startCreate}>
             <Plus size={13} /> 新建工作流
           </button>
           <button type="button" className="ghost-btn" onClick={() => void load()}>
@@ -396,7 +394,7 @@ export default function WorkflowsView({ onBack }: { onBack: () => void }) {
           <button type="button" className="ghost-btn" onClick={onBack}>
             <ArrowLeft size={13} /> 返回启动台
           </button>
-        </div>
+        </ModuleHeader>
 
         {error && (
           <div className="mt-4 flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-[12px]" style={{ borderColor: 'color-mix(in srgb, var(--danger) 35%, var(--line))', background: 'var(--danger-soft)', color: 'var(--danger)' }}>
@@ -504,13 +502,15 @@ export default function WorkflowsView({ onBack }: { onBack: () => void }) {
             </button>
           </div>
         ) : (
-          <div className="mt-6 grid gap-5 lg:grid-cols-[300px_1fr]">
+          <div className="module-split">
             {/* 工作流列表 */}
             <aside>
               <div className="mono mb-2 text-[9.5px] tracking-[0.2em] text-faint">工作流 · {workflows.length}</div>
               <div className="flex flex-col gap-2">
                 {loading && <div className="text-[12px] text-muted">加载中…</div>}
-                {workflows.map((w) => (
+                {workflows.length>0&&<FilterBox label="搜索工作流" value={listFilter} onChange={setListFilter}/>}
+              {workflows.length>0&&filteredList.length===0&&<p className="no-results">没有匹配的工作流</p>}
+              {filteredList.map((w) => (
                   <button
                     key={w.id}
                     type="button"
@@ -518,21 +518,17 @@ export default function WorkflowsView({ onBack }: { onBack: () => void }) {
                       setActiveId(w.id);
                       setActiveRun(null);
                     }}
-                    className="rounded-2xl border px-3.5 py-2.5 text-left transition"
-                    style={{
-                      borderColor: w.id === activeId ? 'color-mix(in srgb, var(--accent) 52%, var(--line))' : 'var(--line)',
-                      background: w.id === activeId ? 'var(--accent-soft)' : 'var(--panel)',
-                    }}
+                    className="record-link" aria-pressed={w.id===activeId}
                   >
                     <div className="flex items-center gap-2">
                       <span className="truncate text-[12.5px] font-medium text-ink">{w.name}</span>
                       {w.builtin && (
-                        <span className="mono ml-auto rounded-full px-1.5 py-0.5 text-[8px] text-faint" style={{ background: 'var(--panel-strong)' }}>
+                        <span className="ml-auto shrink-0 rounded-full px-2 py-0.5 text-[10px] text-muted" style={{ background: 'var(--panel-strong)' }}>
                           预置
                         </span>
                       )}
                     </div>
-                    <div className="mono mt-1 text-[9.5px] text-faint">{w.steps.length} 步 · {w.steps.map((s) => s.key).join(' → ')}</div>
+                    <div className="mono mt-1 text-[9.5px] text-faint">{w.steps.length} 步 · {w.steps.reduce((n,s)=>n+s.depends_on.length,0)} 条依赖</div>
                   </button>
                 ))}
               </div>
@@ -541,9 +537,7 @@ export default function WorkflowsView({ onBack }: { onBack: () => void }) {
             {/* 工作流详情 + 运行 */}
             <section className="min-w-0">
               {!active ? (
-                <div className="rounded-2xl border border-line bg-panel px-5 py-8 text-center text-[12.5px] text-muted">
-                  选择或新建一个工作流。
-                </div>
+                <EmptyModule illustration="plan" title="选择或新建一个工作流" description="把重复的工作拆成步骤，设置依赖关系后就能按顺序运行。"/>
               ) : (
                 <div className="flex flex-col gap-4">
                   <div className="rounded-2xl border border-line bg-panel px-4 py-3.5">
@@ -571,7 +565,8 @@ export default function WorkflowsView({ onBack }: { onBack: () => void }) {
                       </div>
                     </div>
                     {active.description && <p className="mt-2 text-[12px] leading-relaxed text-muted">{active.description}</p>}
-                    <div className="mt-3 flex flex-col gap-2">
+                    <WorkflowMap key={active.id} steps={active.steps}>
+                    <div className="step-sequence">
                       {active.steps.map((s, i) => (
                         <div key={s.key} className="rounded-xl border border-line px-3 py-2">
                           <div className="flex flex-wrap items-center gap-2">
@@ -588,10 +583,11 @@ export default function WorkflowsView({ onBack }: { onBack: () => void }) {
                               </span>
                             )}
                           </div>
-                          <p className="mt-1 line-clamp-2 whitespace-pre-wrap text-[10.5px] leading-relaxed text-muted">{s.prompt}</p>
+                          <p className="mt-1 whitespace-pre-wrap text-[10.5px] leading-relaxed text-muted">{s.prompt}</p>
                         </div>
                       ))}
                     </div>
+                    </WorkflowMap>
                   </div>
 
                   <div className="rounded-2xl border border-line bg-panel px-4 py-3.5">

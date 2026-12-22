@@ -128,12 +128,12 @@ export interface ModuleInfo {
 export const MODULES: Partial<Record<ViewKey, ModuleInfo>> = {};
 
 export const PRESET_AGENTS: { key: string; name: string; role: string }[] = [
-  { key: 'supervisor', name: 'Supervisor · 总指挥', role: '分析需求、决定复杂度、组队、裁决是否继续讨论' },
-  { key: 'researcher', name: 'Researcher · 研究员', role: '检索资料与文件，提供事实与参照' },
-  { key: 'planner', name: 'Planner · 策划师', role: '拆解目标，产出可执行方案与步骤' },
-  { key: 'analyst', name: 'Analyst · 分析师', role: '数据与逻辑分析，识别风险与约束' },
-  { key: 'executor', name: 'Executor · 执行者', role: '经 Tool Gateway 调用工具完成子任务' },
-  { key: 'reviewer', name: 'Reviewer · 审核员', role: '验收结果、质询方案、给出结论' },
+  { key: 'supervisor', name: 'Supervisor · 总指挥', role: '分析需求、组队并主持讨论' },
+  { key: 'researcher', name: 'Researcher · 研究员', role: '检索资料，整理事实与依据' },
+  { key: 'planner', name: 'Planner · 策划师', role: '拆解目标，规划执行步骤' },
+  { key: 'analyst', name: 'Analyst · 分析师', role: '分析数据，识别风险与约束' },
+  { key: 'executor', name: 'Executor · 执行者', role: '按方案调用工具并执行任务' },
+  { key: 'reviewer', name: 'Reviewer · 审核员', role: '质询方案，验收执行结果' },
 ];
 
 /** 席位 key → 简称（界面徽标使用） */

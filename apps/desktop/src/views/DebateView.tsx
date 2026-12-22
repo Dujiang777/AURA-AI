@@ -1,3 +1,4 @@
+import ModuleHeader from '../components/ModuleHeader';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
@@ -992,32 +993,13 @@ export default function DebateView({
     return (
       <div className="mx-auto w-full max-w-[1180px] px-7 pb-16 pt-3">
         <section className="fade-up glass rounded-[28px] p-7">
-          <div className="flex flex-wrap items-start gap-4">
-            <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
-              <Users size={22} strokeWidth={1.9} />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-[24px] font-semibold tracking-tight text-ink">多模型讨论室</h1>
-                <span className="mono rounded-full px-2.5 py-1 text-[10px] tracking-[0.06em]" style={{ background: 'var(--ok-soft)', color: 'var(--ok)' }}>
-                  多模型讨论模式 · 已启用
-                </span>
-              </div>
-              <div className="mt-1.5 text-[12.5px] text-muted">
-                自选任意多个供应商与模型 · 五阶段真实讨论 · 独立分析 → 交叉质疑 → 修改方案 → 最终评审
-              </div>
-              <p className="mt-3 max-w-[680px] text-[13px] leading-[1.85] text-muted">
-                每个模型独立完成分析后再阅读其他模型的公开方案，提出有依据的不同意见（分为事实错误、逻辑错误、技术分歧、个人偏好、可接受的不同方案），
-                再决定接受或拒绝并修改自己的方案，最后由评审模型产出综合结论。模型只交换用户目标与公开方案，不会收到其他模型的 API Key、历史对话或系统配置。
-              </p>
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <button type="button" className="ghost-btn" onClick={onOpenModels}>
+          <ModuleHeader icon={Users} title="多模型讨论室"
+            description="多个模型先独立分析，再相互质询、修订方案，最后由评审模型汇总结论。">
+            <button type="button" className="ghost-btn" onClick={onOpenModels}>
                 模型中心
                 <ArrowRight size={13} />
               </button>
-            </div>
-          </div>
+          </ModuleHeader>
         </section>
 
         {(actionError || formError) && (
@@ -1030,26 +1012,20 @@ export default function DebateView({
           </div>
         )}
 
-        <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1fr)_350px]">
+        <div className="debate-setup mt-5 grid gap-5">
           {/* 发起表单 */}
           <section className="fade-up rounded-[24px] border border-line bg-panel p-5">
-            <div className="flex items-center gap-2">
-              <Plus size={15} className="text-accent" />
-              <h2 className="text-[15px] font-medium text-ink">发起一场多模型讨论</h2>
-              <span className="mono ml-auto text-[10px] text-faint">最多 {maxParticipants} 个模型 · {maxRounds} 轮</span>
-            </div>
-
-            <label className="mt-4 block">
-              <span className="mb-1.5 block text-[12px] text-muted">讨论目标 / 问题</span>
+            <label className="block">
+              <span className="mb-2 block">讨论议题</span>
               <textarea
                 className="quick-input"
-                style={{ minHeight: 96, border: '1px solid var(--line)', borderRadius: 16, padding: '10px 12px', background: 'var(--panel)' }}
+                style={{ minHeight: 136, border: '1px solid var(--line-strong)', borderRadius: 9, padding: '12px 14px', background: 'var(--bg-elev)',fontSize:14 }}
                 value={goal}
                 onChange={(e) => {
                   setGoal(e.target.value);
                   setFormError(null);
                 }}
-                placeholder="例如：为一个本地优先的团队知识库桌面应用设计落地方案，重点说明架构、安全边界与交付节奏"
+                placeholder="描述希望模型一起讨论的问题、目标和限制条件…"
                 maxLength={4000}
               />
               <span className="mt-1 block text-right text-[10.5px] text-faint">{goal.length} / 4000</span>
@@ -1057,15 +1033,15 @@ export default function DebateView({
 
             <div className="mt-3">
               <div className="mb-2 flex items-center justify-between">
-                <span className="text-[12px] text-muted">选择参与讨论的模型（可来自不同供应商，也可同厂多个模型）</span>
+                <span className="debate-caption">参与模型</span>
                 <span className="mono text-[10px] text-faint">已选 {selected.length} / {maxParticipants}</span>
               </div>
               {pickables.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-line px-4 py-6 text-center">
                   <div className="text-[13px] text-muted">还没有可用的模型服务</div>
-                  <div className="mt-1 text-[11.5px] text-faint">请先到模型中心添加供应商并配置 API Key，至少需要 1 个模型（2 个及以上才能交叉讨论）。</div>
+                  <div className="mt-1 text-[11.5px] text-faint">添加一个模型即可开始，选择多个模型可交叉讨论。</div>
                   <button type="button" className="primary-btn mt-3" style={{ height: 34 }} onClick={onOpenModels}>
-                    去模型中心配置
+                    配置模型
                   </button>
                 </div>
               ) : (
@@ -1191,12 +1167,12 @@ export default function DebateView({
           {/* 发送范围 + 护栏 */}
           <aside className="fade-up flex flex-col gap-4">
             <div className="rounded-[22px] border border-line bg-panel p-4">
-              <div className="mono mb-2 text-[9.5px] tracking-[0.2em] text-faint">本次发送范围（透明可见）</div>
+              <h3 className="debate-caption mb-3">发送范围</h3>
               <div className="text-[12px] leading-relaxed text-muted">
-                将发送给以下供应商：
+                已选供应商
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
                   {providerNames.length === 0 ? (
-                    <span className="text-faint">（尚未选择模型）</span>
+                    <span className="text-faint">尚未选择模型</span>
                   ) : (
                     providerNames.map((n) => (
                       <span key={n} className="chip">
@@ -1206,22 +1182,22 @@ export default function DebateView({
                   )}
                 </div>
                 <div className="mt-2.5 text-[11.5px] text-faint">
-                  每个模型只会收到：用户讨论目标 + 其他模型公开提交的方案。不会发送历史对话、文件、系统提示词或任何 API Key。
+                  模型只会收到讨论议题和其他模型的公开方案。历史对话、文件、系统提示词和密钥不会包含在议题中。
                 </div>
               </div>
             </div>
 
             <div className="rounded-[22px] border border-line bg-panel p-4">
-              <div className="mono mb-2 text-[9.5px] tracking-[0.2em] text-faint">护栏（后端强制）</div>
-              <div className="mono flex flex-wrap gap-x-3 gap-y-1.5 text-[10px] text-muted">
-                <span>默认 {limits?.default_rounds ?? 1} 轮 / 上限 {maxRounds} 轮</span>
-                <span>最多 {maxParticipants} 个模型</span>
-                <span>默认预算 {fmtTokens(limits?.token_budget ?? 32000)} tokens</span>
-                <span>默认超时 {limits?.timeout_seconds ?? 300}s</span>
-              </div>
+              <h3 className="debate-caption mb-4">讨论限制</h3>
+              <dl className="debate-limits">
+                <div><dt>讨论轮数</dt><dd>默认 {limits?.default_rounds ?? 1} 轮 · 最多 {maxRounds} 轮</dd></div>
+                <div><dt>模型上限</dt><dd>{maxParticipants} 个</dd></div>
+                <div><dt>默认预算</dt><dd>{fmtTokens(limits?.token_budget ?? 32000)} tokens</dd></div>
+                <div><dt>默认超时</dt><dd>{limits?.timeout_seconds ?? 300} 秒</dd></div>
+              </dl>
               <div className="mt-2.5 flex items-start gap-1.5 text-[11px] leading-relaxed text-faint">
                 <ShieldCheck size={12} className="mt-[2px] shrink-0" />
-                模型输出只作为内容：无法修改供应商配置、权限规则，也不能自我批准高风险操作；结论中的任务清单仅为建议，不会自动执行。
+                讨论结论仅供参考，不会自动执行任务、修改配置或批准高风险操作。
               </div>
             </div>
           </aside>
@@ -1231,7 +1207,6 @@ export default function DebateView({
         <section className="mt-7">
           <div className="mb-3 flex items-end justify-between px-1">
             <div>
-              <div className="mono text-[9.5px] tracking-[0.22em] text-faint">DEBATE HISTORY</div>
               <h2 className="mt-1 text-[16px] font-medium text-ink">历史讨论</h2>
             </div>
             <button type="button" className="ghost-btn h-8" onClick={() => void loadHistory()}>
@@ -1453,7 +1428,7 @@ export default function DebateView({
       </section>
 
       {/* 主体：左侧讨论区 + 右侧参与模型实时状态 */}
-      <div className="mt-4 grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_336px]">
+      <div className="debate-live mt-4 grid items-start gap-4">
         <div className="min-w-0">
           {/* 视图切换 + 轮次筛选 */}
           <div className="mb-3 flex flex-wrap items-center gap-2">

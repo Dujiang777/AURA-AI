@@ -2,6 +2,8 @@
  * MCP 管理：接入 Model Context Protocol 服务器（stdio 子进程 / Streamable HTTP），
  * 测试连接并缓存工具 / 资源目录，试运行走 Tool Gateway 的 mcp_call（高风险 → 人工审批 → 审计）。
  */
+import { Terminal, Globe2, ArrowUpRight } from 'lucide-react';
+import ModuleHeader from '../components/ModuleHeader';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -258,10 +260,10 @@ export default function McpView({ onBack, onOpenTools }: { onBack: () => void; o
     };
   }, [servers]);
 
-  const startCreate = () => {
+  const startCreate = (transport:ServerForm['transport']='stdio') => {
     setError('');
     setNotice('');
-    setEditing({ id: null, form: { ...EMPTY_FORM } });
+    setEditing({ id: null, form: { ...EMPTY_FORM,transport } });
   };
 
   const startEdit = (s: McpServer) => {
@@ -429,43 +431,20 @@ export default function McpView({ onBack, onOpenTools }: { onBack: () => void; o
       <div className="fade-up flex flex-col gap-4">
         {/* 头部 */}
         <div className="glass rounded-[24px] p-6">
-          <div className="flex flex-wrap items-start gap-4">
+          <ModuleHeader icon={Plug} title="MCP 管理"
+            description="连接 stdio 或 HTTP 服务器并发现工具与资源。每次调用都需要你批准。">
             <button type="button" className="ghost-btn h-8 shrink-0" onClick={onBack}>
               <ArrowLeft size={13} />
               返回
             </button>
-            <div
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl"
-              style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
-            >
-              <Plug size={20} strokeWidth={1.9} />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-[22px] font-semibold tracking-tight text-ink">MCP 管理</h1>
-                <span
-                  className="mono rounded-full px-2.5 py-1 text-[10px] tracking-[0.06em]"
-                  style={{ background: 'var(--ok-soft)', color: 'var(--ok)' }}
-                >
-                  MCP 客户端已启用
-                </span>
-              </div>
-              <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
-                接入 Model Context Protocol 服务器（stdio 子进程 / Streamable HTTP）：测试连接发现工具与资源目录，
-                调用统一经 Tool Gateway 的 <span className="mono text-[11px]">mcp_call</span>，高风险、
-                每次需人工审批并写入调用审计。
-              </p>
-            </div>
-            <div className="flex shrink-0 gap-2">
-              <button type="button" className="accent-btn h-8 px-3 text-[11.5px]" disabled={busy} onClick={startCreate}>
+            <button type="button" className="accent-btn h-8 px-3 text-[11.5px]" disabled={busy} onClick={()=>startCreate()}>
                 <Plus size={13} /> 添加服务器
               </button>
-              <button type="button" className="ghost-btn h-8" onClick={() => void load()} disabled={loading}>
+            <button type="button" className="ghost-btn h-8" onClick={() => void load()} disabled={loading}>
                 <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
                 刷新
               </button>
-            </div>
-          </div>
+          </ModuleHeader>
 
           {error && (
             <div
@@ -493,7 +472,7 @@ export default function McpView({ onBack, onOpenTools }: { onBack: () => void; o
           )}
 
           {/* 概览 */}
-          <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="stat-line mcp-stats">
             <div className="rounded-xl border border-line bg-panel px-3 py-2.5">
               <div className="mono text-[9px] tracking-[0.16em] text-faint">服务器</div>
               <div className="mt-1 text-[12px] text-ink">
@@ -635,36 +614,18 @@ export default function McpView({ onBack, onOpenTools }: { onBack: () => void; o
         {loading ? (
           <div className="glass rounded-[22px] px-5 py-10 text-center text-[12.5px] text-muted">加载中…</div>
         ) : servers.length === 0 ? (
-          <div className="glass rounded-[22px] px-6 py-10">
-            <div className="mx-auto max-w-[560px] text-center">
-              <div
-                className="mx-auto grid h-12 w-12 place-items-center rounded-2xl"
-                style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
-              >
-                <Plug size={22} strokeWidth={1.8} />
-              </div>
-              <h2 className="mt-3 text-[15px] font-semibold text-ink">还没有 MCP 服务器</h2>
-              <p className="mt-1.5 text-[12px] leading-relaxed text-muted">
-                点击右上角「添加服务器」接入一个 MCP Server。保存后点「测试连接」探测工具目录，再在工具条目上「试运行」。
-              </p>
-              <div className="mt-4 grid gap-2 text-left sm:grid-cols-2">
-                <div className="rounded-xl border border-line bg-panel px-3 py-2.5">
-                  <div className="mono text-[9px] tracking-[0.16em] text-faint">STDIO 示例</div>
-                  <div className="mono mt-1 text-[10.5px] leading-relaxed text-muted">
-                    command: npx
-                    <br />
-                    args: -y / @modelcontextprotocol/server-filesystem / D:/some/dir
-                  </div>
-                </div>
-                <div className="rounded-xl border border-line bg-panel px-3 py-2.5">
-                  <div className="mono text-[9px] tracking-[0.16em] text-faint">HTTP 示例</div>
-                  <div className="mono mt-1 text-[10.5px] leading-relaxed text-muted">
-                    url: http://127.0.0.1:3001/mcp
-                    <br />
-                    或 https://example.com/mcp
-                  </div>
-                </div>
-              </div>
+          !editing && <div className="mcp-options">
+            <h2>连接第一个 MCP 服务器</h2>
+            <p>选择连接方式。保存后可测试连接、查看工具并试运行。</p>
+            <div>
+              <button type="button" disabled={busy} onClick={()=>startCreate('stdio')}>
+                <Terminal size={19}/><strong>本地进程</strong><small>STDIO</small><ArrowUpRight size={15}/>
+                <span>通过本机命令启动服务，启动参数逐行填写。</span>
+              </button>
+              <button type="button" disabled={busy} onClick={()=>startCreate('http')}>
+                <Globe2 size={19}/><strong>网络服务</strong><small>HTTP</small><ArrowUpRight size={15}/>
+                <span>填写已部署的服务端点，例如 https://example.com/mcp。</span>
+              </button>
             </div>
           </div>
         ) : (

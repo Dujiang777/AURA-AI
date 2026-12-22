@@ -112,7 +112,7 @@ def create_app() -> FastAPI:
         allow_origins=get_settings().cors_origins,
         allow_credentials=False,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type", "X-AURA-Token", "X-AURA-Client"],
+        allow_headers=["Authorization", "Content-Type", "X-AURA-Token", "X-AURA-Client", "X-Aura-Session"],
         max_age=600,
     )
     return app

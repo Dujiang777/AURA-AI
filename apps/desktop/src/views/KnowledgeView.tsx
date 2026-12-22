@@ -2,6 +2,8 @@
  * 知识库与数据（阶段五）：全局知识检索、用户长期偏好（显式保存）、备份 / 导出 / 清除。
  * 用户偏好只能手动保存，不自动吸收聊天内容；清除操作先 dry-run 计数再确认。
  */
+import { SectionTabs } from '../components/SectionTabs';
+import ModuleHeader from '../components/ModuleHeader';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -57,6 +59,7 @@ const CLEAR_GROUPS: { key: string; label: string; hint: string }[] = [
 export default function KnowledgeView({ onBack }: { onBack: () => void }) {
   const [overview, setOverview] = useState<DataOverview | null>(null);
   const [memories, setMemories] = useState<MemoryInfo[]>([]);
+  const [tab,setTab]=useState<'memory'|'data'>('memory');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -260,26 +263,15 @@ export default function KnowledgeView({ onBack }: { onBack: () => void }) {
   return (
     <div className="mx-auto w-full max-w-[960px] px-7 pb-14 pt-3">
       <div className="fade-up glass rounded-[28px] p-7">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
-            <BookOpen size={20} strokeWidth={1.9} />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-[22px] font-semibold tracking-tight text-ink">知识库与数据</h1>
-              <span className="mono rounded-full px-2.5 py-1 text-[10px] tracking-[0.06em]" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
-                阶段五交付
-              </span>
-            </div>
-            <div className="mt-1 text-[12px] text-muted">用户偏好显式保存 · 备份 / 导出 / 导入恢复 / 清除 · 文档检索在「项目管理」内按项目进行</div>
-          </div>
+        <ModuleHeader icon={BookOpen} title="知识库与数据"
+          description="管理个人偏好、备份与数据恢复。文档检索在各项目内进行。">
           <button type="button" className="ghost-btn" onClick={() => void load()}>
             <RefreshCw size={13} /> 刷新
           </button>
           <button type="button" className="ghost-btn" onClick={onBack}>
             <ArrowLeft size={13} /> 返回启动台
           </button>
-        </div>
+        </ModuleHeader>
 
         {error && (
           <div className="mt-4 flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-[12px]" style={{ borderColor: 'color-mix(in srgb, var(--danger) 35%, var(--line))', background: 'var(--danger-soft)', color: 'var(--danger)' }}>
@@ -295,12 +287,11 @@ export default function KnowledgeView({ onBack }: { onBack: () => void }) {
         )}
 
         {/* 数据总览 */}
-        <div className="mt-6">
-          <div className="mono mb-2 text-[9.5px] tracking-[0.2em] text-faint">DATA OVERVIEW · 数据总览</div>
+        <div className="data-overview">
           {loading ? (
             <div className="text-[12px] text-muted">加载中…</div>
           ) : overview ? (
-            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="stat-line data-metrics">
               {[
                 ['对话 / 消息', `${overview.counts.conversations ?? 0} / ${overview.counts.messages ?? 0}`],
                 ['任务 / 事件', `${overview.counts.tasks ?? 0} / ${overview.counts.task_events ?? 0}`],
@@ -333,12 +324,12 @@ export default function KnowledgeView({ onBack }: { onBack: () => void }) {
           ) : null}
         </div>
 
-        {/* 用户长期偏好 */}
-        <div className="mt-7 border-t border-line pt-6">
+        <SectionTabs label="知识库分区" options={[['memory','长期偏好'],['data','备份与恢复']] as const} value={tab} onChange={setTab}/>
+        <div className="knowledge-block" hidden={tab!=='memory'}>
           <div className="flex items-center gap-2">
             <StickyNote size={15} style={{ color: 'var(--accent)' }} />
-            <div className="mono text-[9.5px] tracking-[0.2em] text-faint">USER PREFERENCES · 用户长期偏好</div>
-            <span className="text-[10px] text-faint">四层记忆第 4 层 · 只能由你手动保存，不会自动吸收聊天内容</span>
+            <div className="mono text-[9.5px] tracking-[0.2em] text-faint">用户长期偏好</div>
+            <span className="text-[10px] text-faint">仅保存手动添加的内容</span>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
             <select
@@ -366,8 +357,7 @@ export default function KnowledgeView({ onBack }: { onBack: () => void }) {
           <div className="mt-3 flex flex-col gap-2">
             {memories.length === 0 && (
               <div className="rounded-xl border border-line bg-panel px-3.5 py-3 text-[11.5px] text-muted">
-                暂无长期偏好。四层记忆：会话上下文（自动）→ 任务状态（自动）→ 项目记忆（显式）→ 用户偏好（显式，此处管理）。
-              </div>
+                暂无偏好。可以记录常用语言、写作风格或工作习惯。</div>
             )}
             {memories.map((m) => (
               <div key={m.id} className="flex items-start gap-2 rounded-xl border border-line bg-panel px-3 py-2">
@@ -392,10 +382,10 @@ export default function KnowledgeView({ onBack }: { onBack: () => void }) {
         </div>
 
         {/* 备份 / 导出 / 清除 */}
-        <div className="mt-7 border-t border-line pt-6">
+        <div className="knowledge-block" hidden={tab!=='data'}>
           <div className="flex items-center gap-2">
             <HardDriveDownload size={15} style={{ color: 'var(--accent)' }} />
-            <div className="mono text-[9.5px] tracking-[0.2em] text-faint">BACKUP · EXPORT · CLEAR</div>
+            <div className="mono text-[9.5px] tracking-[0.2em] text-faint">数据管理</div>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" className="accent-btn" disabled={busy} onClick={() => void onBackup()}>

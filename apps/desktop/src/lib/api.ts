@@ -4,6 +4,7 @@
  * - Tauri 环境：动态 import @tauri-apps/api，经 IPC 取端口与令牌后直连 127.0.0.1
  */
 import type { ChatEvent, DebateEvent, SystemStatus, TaskEvent } from './types';
+import { sessionToken } from './accountSession';
 
 export type { SystemStatus } from './types';
 
@@ -46,6 +47,8 @@ async function authHeaders(extra?: Record<string, string>): Promise<Record<strin
   const rt = await getRuntime();
   const headers: Record<string, string> = { 'X-AURA-Client': 'desktop', ...extra };
   if (rt.token) headers.Authorization = `Bearer ${rt.token}`;
+  const session = await sessionToken();
+  if (session) headers['X-Aura-Session'] = session;
   return headers;
 }
 
@@ -55,7 +58,7 @@ function parseErrorPayload(data: unknown): { code?: string; message?: string } |
   return err && typeof err === 'object' ? err : null;
 }
 
-async function request<T>(method: string, path: string, body?: unknown, timeoutMs = 8000): Promise<T> {
+export async function request<T>(method: string, path: string, body?: unknown, timeoutMs = 8000): Promise<T> {
   const rt = await getRuntime();
   const headers = await authHeaders();
   const init: RequestInit = { method, headers, cache: 'no-store' };
@@ -207,7 +210,12 @@ export async function streamTaskEvents(
   signal?: AbortSignal,
 ): Promise<void> {
   const res = await openSSE(`/api/v1/tasks/${taskId}/events?after=${Math.max(0, Math.floor(after))}`, { method: 'GET' }, signal);
-  await pumpSSE<TaskEvent>(res, onEvent);
+  await pumpSSE<TaskEvent>(res, event => {
+    onEvent(event);
+    if (['execution.completed', 'task.failed', 'task.cancelled'].includes(event.type)) {
+      window.dispatchEvent(new CustomEvent('aura-task-result', { detail: event.type }));
+    }
+  });
 }
 
 /**
