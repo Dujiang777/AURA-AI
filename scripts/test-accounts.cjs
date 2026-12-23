@@ -109,36 +109,61 @@ async function test() {
   await find('本地服务在线').waitFor();
   await find('未登录用户').waitFor();
   // Verify the host workspace and account entry survive narrow and wide layouts.
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   const draft = page.getByLabel('输入你的问题或任务目标');
   await draft.fill('我的草稿');
   const themeButton = page.getByRole('button', { name: '工作台主题', exact: true });
+  const art = page.locator('main canvas[data-surface=hero]');
+  const checkFrames = async canvas => {
+    await canvas.waitFor();
+    const previous = await canvas.evaluate(el => el.toDataURL());
+    await page.waitForFunction(({ selector, previous }) => {
+      const el = document.querySelector(selector);
+      return el && el.width > 0 && el.toDataURL() !== previous;
+    }, { selector: 'main canvas[data-surface=hero]', previous }, { polling: 120 });
+  };
   const choose = async (scene, scheme) => {
     await themeButton.click();
     await page.locator('.theme-dialog [data-preview=' + scene + ']').click();
     await page.locator('.theme-dialog').waitFor({ state: 'detached' });
     await page.locator('html[data-theme=' + scheme + '][data-scene=' + scene + ']').waitFor();
     assert.equal(await draft.inputValue(), '我的草稿');
+    await checkFrames(art);
   };
   await page.locator('html[data-theme=light] .aura-shell[data-scene=classic] .launch-art').waitFor({ state: 'attached' });
   await choose('range', 'light');
   await page.locator('.launch .horizon').waitFor();
   await choose('plain', 'light');
-  assert.equal(await page.locator('.launch .launch-art, .launch .horizon, .space-stars').count(), 0);
+  assert.equal(await page.locator('.launch .launch-art, .launch .horizon').count(), 0);
   await choose('ink', 'light');
   await choose('aurora', 'dark');
   await choose('space', 'dark');
-  await page.locator('.space-stars').waitFor();
+  await page.locator('html[data-theme=dark] canvas[data-art=space]').waitFor();
   const toggle = page.getByRole('button', { name: '切换主题', exact: true });
   await toggle.click();
   await page.locator('html[data-theme=light]').waitFor();
   await choose('classic', 'light');
   await choose('space', 'light');
   await toggle.click();
-  await page.locator('.space-stars').waitFor();
+  await page.locator('html[data-theme=dark] canvas[data-art=space]').waitFor();
   await choose('classic', 'light');
   await themeButton.click();
+  const motion = page.getByRole('group', { name: '主题动效', exact: true });
+  assert.equal(await page.locator('.theme-dialog canvas.scene-canvas').count(), 6);
+  await motion.getByRole('button', { name: '静止' }).click();
+  await page.locator('html[data-motion=still]').waitFor();
+  assert.equal(await page.locator('.scene-canvas').count(), 0);
+  await motion.getByRole('button', { name: '轻柔' }).click();
   await close();
   await page.locator('.theme-dialog').waitFor({ state: 'detached' });
+  await checkFrames(art);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.locator('html[data-motion=still]').waitFor();
+  assert.equal(await page.locator('.scene-canvas').count(), 0);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.locator('html[data-motion=gentle]').waitFor();
+  await checkFrames(art);
+  console.log('PASS animated themes, live previews, still mode, OS motion preference and resume');
   await click('数据分析');
   assert.match(await draft.inputValue(), /分析下面的数据[^]*\n我的草稿$/);
   console.log('PASS six themes, theme toggle, data analysis starter and draft retention');
@@ -321,6 +346,9 @@ async function test() {
   try {
     await mirror.goto(page.url());
     await mirror.locator('.local-state').waitFor();
+    await mirror.locator('html[data-motion=gentle]').waitFor();
+    await page.locator('.acct-dialog .motion-controls').getByText('生动').click();
+    await mirror.locator('html[data-motion=vivid]').waitFor();
     await page.locator('.acct-dialog [data-preview=space]').click();
     await mirror.locator('html[data-scene=space][data-theme=dark]').waitFor();
     await mirror.reload();

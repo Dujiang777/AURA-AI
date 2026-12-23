@@ -1,8 +1,9 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { Check, Monitor, Moon, Palette, Sun, X } from 'lucide-react';
+import { createPortal, flushSync } from 'react-dom';
+import { Activity, Check, Feather, Monitor, Moon, Palette, Pause, Sparkles, Sun, X } from 'lucide-react';
 import { AuraSymbol } from './AuraSymbol';
 import { Horizon } from './Horizon';
+import { SceneCanvas, type Motion } from './SceneCanvas';
 
 const themes = {
   classic: { name: '经典', mode: 'light' },
@@ -15,6 +16,8 @@ const themes = {
 export type Scene = keyof typeof themes;
 type Mode = 'light' | 'dark' | 'system';
 const sceneKey = 'aura.workspaceTheme';
+const motionKey = 'aura.themeMotion';
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const media = matchMedia('(prefers-color-scheme: dark)');
 
 export const accents = { iris: '鸢尾紫', ocean: '海洋蓝', jade: '松石绿', graphite: '石墨灰' };
@@ -36,6 +39,11 @@ function preference(scene: Scene): Mode {
   return mode === 'light' || mode === 'dark' || mode === 'system' ? mode : themes[scene].mode;
 }
 
+function readMotion(): Motion {
+  const value = localStorage.getItem(motionKey);
+  return value === 'still' || value === 'gentle' ? value : 'vivid';
+}
+
 function read() {
   const saved = localStorage.getItem(sceneKey);
   const scene: Scene = saved && Object.hasOwn(themes, saved) ? saved as Scene : 'classic';
@@ -44,8 +52,14 @@ function read() {
 
 export function useWorkspaceTheme() {
   const [{ scene, mode }, update] = useState(read);
+  const [motion, setMotion] = useState(readMotion);
+  const [reduce, setReduce] = useState(reduced.matches);
   const [night, setNight] = useState(media.matches);
   const theme = mode === 'system' ? (night ? 'dark' : 'light') : mode;
+  const effectiveMotion = reduce ? 'still' : motion;
+  useLayoutEffect(() => {
+    document.documentElement.dataset.motion = effectiveMotion;
+  }, [effectiveMotion]);
   useLayoutEffect(() => {
     const root = document.documentElement;
     root.dataset.theme = theme;
@@ -55,12 +69,16 @@ export function useWorkspaceTheme() {
   }, [theme, scene]);
   useEffect(() => {
     const sync = ({ key }: StorageEvent) => {
+      if (!key || key === motionKey) setMotion(readMotion());
       if (!key || key.startsWith(sceneKey) || key === 'aura.theme' || key === 'aura.autoTheme') update(read());
     };
     const system = () => setNight(media.matches);
+    const syncReduce = () => setReduce(reduced.matches);
+    reduced.addEventListener('change', syncReduce);
     media.addEventListener('change', system);
     window.addEventListener('storage', sync);
     return () => {
+      reduced.removeEventListener('change', syncReduce);
       media.removeEventListener('change', system);
       window.removeEventListener('storage', sync);
     };
@@ -78,10 +96,56 @@ export function useWorkspaceTheme() {
     }
     update({ scene, mode: next });
   }
-  return { theme, scene, mode, choose, appearance };
+  function changeMotion(next: Motion) {
+    localStorage.setItem(motionKey, next);
+    setMotion(next);
+  }
+  return { theme, scene, mode, choose, appearance, motion: effectiveMotion, reduce, changeMotion };
 }
 
 export const ThemeContext = createContext<ReturnType<typeof useWorkspaceTheme> | null>(null);
+
+export function MotionControls() {
+  const { reduce, motion, changeMotion } = useContext(ThemeContext)!;
+  return (
+    <div className="motion-controls">
+      <span><Activity size={15} />主题动效</span>
+      {reduce ? <small>已跟随系统减少动态效果</small> : (
+        <div role="group" aria-label="主题动效">
+          {([['still', '静止', Pause], ['gentle', '轻柔', Feather], ['vivid', '生动', Sparkles]] as const)
+            .map(([value, name, Icon]) => (
+              <button type="button" key={value} aria-pressed={motion === value} onClick={() => changeMotion(value)}>
+                <Icon size={14} />{name}
+              </button>
+            ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function ThemeMotion({ preview, section }: { preview?: Scene; section?: boolean }) {
+  const { scene, theme, motion } = useContext(ThemeContext)!;
+  if (motion === 'still') return null;
+  return <SceneCanvas scene={preview ?? scene} motion={motion}
+    dark={(preview ? themes[preview].mode : theme) === 'dark'}
+    surface={preview ? 'preview' : section ? 'section' : 'hero'} />;
+}
+
+// Start the reveal at the actual control, including keyboard activation.
+export function revealTheme(button: HTMLButtonElement, change: () => void, close?: () => void) {
+  const root = document.documentElement;
+  const box = button.getBoundingClientRect();
+  close?.();
+  if (!document.startViewTransition || reduced.matches || root.dataset.motion !== 'vivid') {
+    change();
+    return;
+  }
+  root.style.setProperty('--theme-origin', `${box.x + box.width / 2}px ${box.y + box.height / 2}px`);
+  const transition = document.startViewTransition(() => flushSync(change));
+  // A second selection can skip an in-progress transition.
+  void transition.ready.catch(() => {});
+}
 
 export function ThemeGrid({ onSelect }: { onSelect?: () => void }) {
   const { scene, choose } = useContext(ThemeContext)!;
@@ -89,11 +153,15 @@ export function ThemeGrid({ onSelect }: { onSelect?: () => void }) {
     <div className="theme-grid" role="group" aria-label="工作台主题">
       {(Object.keys(themes) as Scene[]).map(id => (
         <button key={id} type="button" data-preview={id} aria-pressed={scene === id}
-          onClick={() => { choose(id); onSelect?.(); }}>
+          onClick={event => {
+            if (onSelect && scene !== id) revealTheme(event.currentTarget, () => choose(id), onSelect);
+            else { choose(id); onSelect?.(); }
+          }}>
           <span className="theme-thumb" aria-hidden="true">
             {id === 'range' && <Horizon />}
             {id === 'classic' && <AuraSymbol task={false} />}
             {id === 'plain' && <span className="theme-paper" />}
+            <ThemeMotion preview={id} />
           </span>
           <span className="theme-caption">{themes[id].name}
             {id === 'classic' && <small aria-hidden="true">默认</small>}
@@ -131,6 +199,7 @@ export function ThemeButton() {
               <button className="icon-btn" type="button" onClick={close} aria-label="关闭主题选择"><X size={17} /></button>
             </header>
             <ThemeGrid onSelect={close} />
+            <MotionControls />
             <footer>
               <span>{themes[scene].name} · 显示模式</span>
               <div role="group" aria-label="显示模式">

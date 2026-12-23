@@ -314,3 +314,112 @@ html[data-scene=range] {
     linear-gradient(170deg,light-dark(#e1eaff,#332e50),transparent 310px);
   background-attachment:local;
 }
+
+/* Animated illustrations sit under the controls and scroll with the page header. */
+.scene-canvas {
+  display:block;
+  position:absolute;
+  pointer-events:none;
+  inset:0 0 auto;
+  width:100%;
+  height:100%;
+}
+.launch > .scene-canvas {
+  height:var(--head);
+  z-index:-1;
+  mask-image:linear-gradient(90deg,transparent 0%,#0003 18%,black 42%),
+    linear-gradient(transparent,black 8%,black 91%,transparent);
+  mask-composite:intersect;
+}
+.launch :is(.scene-canvas[data-art=space],.scene-canvas[data-art=aurora]) {
+  mask-image:linear-gradient(90deg,#0003,#0005 26%,black 42%),linear-gradient(black 92%,transparent);
+}
+.launch-art .scene-canvas {inset:10% 0;height:80%;opacity:.8}
+.launch-art .scene-canvas + .launch-waves,
+.launch:has(.scene-canvas) .sky-flight,
+.theme-thumb:has(.scene-canvas) .sky-flight {display:none}
+.theme-thumb .scene-canvas {opacity:.97}
+.theme-thumb .scene-canvas[data-art=plain] {opacity:.58}
+.theme-thumb .scene-canvas[data-art=classic] {opacity:.45}
+html[data-theme=light] .launch > .scene-canvas:is([data-art=space],[data-art=aurora]) {opacity:.82}
+.workspace-shell main > .scene-canvas {
+  display:none;
+  height:158px;
+  opacity:.56;
+  z-index:-1;
+  mask-image:linear-gradient(90deg,transparent 18%,black 60%,#0005),
+    linear-gradient(black 42%,transparent 98%);
+  mask-composite:intersect;
+}
+.workspace-shell main:has(.module-header,.ct-head,.sk-header) > .scene-canvas {display:block}
+.workspace-shell main:has(> .scene-canvas)::before {opacity:.08}
+html[data-motion=gentle] .scene-canvas {opacity:.54}
+html[data-motion=gentle] .workspace-shell main > .scene-canvas {opacity:.3}
+@container launch (max-width:600px) {
+  .launch > .scene-canvas[data-art] {mask-image:linear-gradient(90deg,transparent 36%,black 76%)}
+}
+.motion-controls,.motion-controls > span,.motion-controls > div,.motion-controls button {
+  display:flex;
+  align-items:center;
+}
+.motion-controls {
+  justify-content:space-between;
+  flex-wrap:wrap;
+  margin-top:19px;
+  padding-top:14px;
+  border-top:1px solid var(--line);
+  gap:8px;
+  color:var(--muted);
+  font-size:13px;
+}
+.motion-controls > span {gap:7px}
+.motion-controls > span svg {color:var(--accent)}
+.motion-controls > div {gap:3px;padding:4px;border-radius:11px;background:var(--panel)}
+.motion-controls button {font-size:12px;gap:6px;padding:7px 12px;border-radius:8px;white-space:nowrap}
+.motion-controls button:hover {color:var(--text)}
+.motion-controls button[aria-pressed=true] {color:var(--accent);background:var(--bg-elev);box-shadow:var(--shadow)}
+.motion-controls small {color:var(--faint);font-size:12px}
+.theme-dialog .motion-controls + footer {margin-top:10px;border:none;padding-top:0}
+.theme-dialog .motion-controls button {min-width:82px;justify-content:center}
+.theme-dialog footer button {min-width:74px;justify-content:center}
+@media (max-height:680px) {
+  .theme-dialog section {padding-block:14px}
+  .theme-dialog header {margin-bottom:12px}
+  .theme-dialog .theme-thumb {aspect-ratio:2.15}
+  .theme-dialog .motion-controls {margin-top:12px;padding-top:10px}
+}
+
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-motion=still]) .theme-dialog[open] {
+    animation:open-surface .22s cubic-bezier(.2,.85,.36,1);
+  }
+  html:not([data-motion=still]) .launch .quick-composer:focus-within::before {
+    content:'';
+    position:absolute;
+    top:-1px;
+    left:5%;
+    height:2px;
+    width:23%;
+    pointer-events:none;
+    border-radius:50%;
+    background:linear-gradient(90deg,transparent,var(--accent) 40%,light-dark(var(--action),white),var(--accent) 60%,transparent);
+    filter:drop-shadow(0 0 5px var(--accent));
+    animation:composer-glint 4.6s ease-in-out infinite alternate;
+  }
+  @keyframes composer-glint {
+    0% {transform:translateX(0);opacity:0}
+    16%,84% {opacity:.9}
+    100% {transform:translateX(290%);opacity:0}
+  }
+  html[data-motion=vivid] .theme-grid button:hover .theme-thumb {filter:saturate(1.16)}
+  html[data-motion=vivid] :is(.launch-starter,.ct-metric,.sk-card,.db-kind button):hover svg.lucide:first-child {
+    animation:lift-symbol .45s ease-out;
+  }
+  @keyframes lift-symbol {
+    40% {transform:translateY(-2px) scale(1.1)}
+  }
+}
+
+/* Keep the blurred glass sampling the sky after the initial entrance. */
+.launch .fade-up {animation-fill-mode:backwards}
+.theme-thumb:has(.scene-canvas) .theme-paper {display:none}

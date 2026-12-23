@@ -1,7 +1,6 @@
 /* One backdrop across all panes. Keep text, menus, dialogs and charts on readable surfaces. */
 html[data-scene=space] {--night-image:url('/aura-orbit.png')}
 html[data-scene=aurora] {--night-image:url('/aura-aurora.png')}
-.space-stars {display:none}
 [data-theme=dark]:is([data-scene=space],[data-scene=aurora]) {
   --bg:#080e20;
   --bg-elev:#131d34;
@@ -43,28 +42,6 @@ html[data-scene=aurora] {--night-image:url('/aura-aurora.png')}
 }
 [data-theme=dark] .aura-shell:is([data-scene=space],[data-scene=aurora]):not([data-view=recent])::before {
   background:linear-gradient(#080e215e,#0b1226d6 65%);
-}
-[data-theme=dark] .aura-shell:is([data-scene=space],[data-scene=aurora]) .space-stars {
-  display:block;
-  pointer-events:none;
-  position:absolute;
-  width:100%;
-  height:100%;
-  inset:0;
-}
-[data-theme=dark] .aura-shell:is([data-scene=space],[data-scene=aurora]) .space-stars circle {
-  fill:#a6d7ff;
-  animation:twinkle 6s ease-in-out infinite alternate;
-  transform-box:fill-box;
-  transform-origin:center;
-}
-@keyframes twinkle {
-  0%,20% {opacity:.06;scale:.52}
-  70% {opacity:.75;scale:1}
-  100% {opacity:.22;scale:.8}
-}
-@media(prefers-reduced-motion:reduce) {
-  [data-theme=dark] .aura-shell:is([data-scene=space],[data-scene=aurora]) .space-stars circle {animation:none;opacity:.4}
 }
 [data-theme=dark] .aura-shell:is([data-scene=space],[data-scene=aurora]) {
   & .workspace-shell {background:transparent;border-left:var(--pane-border)}

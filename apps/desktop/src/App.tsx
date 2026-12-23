@@ -1,4 +1,4 @@
-import { ThemeContext, useWorkspaceTheme } from './components/Themes';
+import { ThemeContext, ThemeMotion, useWorkspaceTheme } from './components/Themes';
 import {
   lazy,
   Suspense,
@@ -53,20 +53,6 @@ function locate(view: ViewKey): { group: string; label: string } {
   }
   return { group: '工作台', label: '最近对话' };
 }
-
-// Fixed points keep the sky still when the dashboard or a streamed reply updates.
-const stars = (
-  <svg className="space-stars" aria-hidden="true">
-    {Array.from({ length: 38 }, (_, i) => (
-      <circle key={i}
-        cx={((i * 67.635 + 12) % 100) + '%'}
-        cy={((i * i * 37.892 + 4) % 85) + '%'}
-        r={i % 3 * .34 + .57}
-        style={{ animationDelay: -(i * 1.146 % 9) + 's' }}
-      />
-    ))}
-  </svg>
-);
 
 export default function App() {
   const preferences = useWorkspaceTheme();
@@ -662,7 +648,6 @@ export default function App() {
       data-focus={focusMode || undefined}
       data-view={inChat ? 'chat' : view}
     >
-      {scene === 'space' && theme === 'dark' && stars}
       <Sidebar
         appearance={preferences.mode}
         onAppearance={appearance}
@@ -703,6 +688,7 @@ export default function App() {
           onRefresh={() => {feed.refresh();void load(true);}}
         />
         <main ref={main} className={`min-h-0 flex-1 ${inChat ? 'overflow-hidden' : 'overflow-y-auto'}`}>
+          {view !== 'recent' && !inChat && <ThemeMotion section />}
           {trackedChat && <div style={{display:inChat?'contents':'none'}}>{trackedChat}</div>}
           <Suspense key={view}
             fallback={

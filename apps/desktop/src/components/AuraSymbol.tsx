@@ -1,3 +1,4 @@
+import { observePlayback } from './observePlayback';
 import { memo, useEffect, useRef } from 'react';
 
 // A family of closed curves. Both modes share the same samples, so the ribbon
@@ -69,7 +70,7 @@ export const AuraSymbol = memo(function AuraSymbol({ task = false }: { task?: bo
     const el = canvas.current;
     const ctx = el?.getContext('2d');
     if (!el || !ctx) return;
-    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    const speed = () => document.documentElement.dataset.motion;
     let px = 0,
       py = 0,
       x = 0,
@@ -78,7 +79,7 @@ export const AuraSymbol = memo(function AuraSymbol({ task = false }: { task?: bo
       mode = target.current,
       last = 0,
       raf = 0,
-      visible = true;
+      visible = false;
     const paint = () => {
       const w = el.width,
         h = el.height;
@@ -89,10 +90,10 @@ export const AuraSymbol = memo(function AuraSymbol({ task = false }: { task?: bo
       draw(ctx, clock, x, y, mode, document.documentElement.dataset.theme === 'dark');
     };
     const frame = (now: number) => {
-      if (!last || now - last >= 1000 / 30 - 1) {
+      if (!last || now - last >= 1000 / (speed() === 'gentle' ? 20 : 30) - 1) {
         const dt = Math.min((now - last) / 1000, 0.05);
         last = now;
-        clock += dt;
+        clock += dt * (speed() === 'gentle' ? .5 : 1);
         const smooth = 1 - Math.exp(-dt * 7.3);
         x += (px - x) * smooth;
         y += (py - y) * smooth;
@@ -104,7 +105,7 @@ export const AuraSymbol = memo(function AuraSymbol({ task = false }: { task?: bo
     const update = () => {
       cancelAnimationFrame(raf);
       if (!visible || document.hidden) return;
-      if (motion.matches) {
+      if (speed() === 'still') {
         mode = Number(el.dataset.task === 'true');
         x = 0;
         y = 0;
@@ -118,20 +119,17 @@ export const AuraSymbol = memo(function AuraSymbol({ task = false }: { task?: bo
       el.height = Math.round(el.clientHeight * ratio);
       update();
     });
-    const observer = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
+    const unobserve = observePlayback(el, active => {
+      visible = active;
       update();
     });
     const changes = new MutationObserver(update);
-    changes.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    changes.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-motion'] });
     changes.observe(el, { attributes: true, attributeFilter: ['data-task'] });
-    observer.observe(el);
     sizing.observe(el);
-    motion.addEventListener('change', update);
-    document.addEventListener('visibilitychange', update);
     const hero = el.closest<HTMLElement>('.launch-hero,.chat-welcome');
     const track = (e: PointerEvent) => {
-      if (!visible || motion.matches || e.pointerType === 'touch') return;
+      if (!visible || speed() === 'still' || e.pointerType === 'touch') return;
       const box = el.getBoundingClientRect();
       const clamp = (n: number) => Math.max(-1, Math.min(1, n));
       px = clamp((e.clientX - box.left - box.width / 2) / (0.83 * box.width));
@@ -145,12 +143,10 @@ export const AuraSymbol = memo(function AuraSymbol({ task = false }: { task?: bo
     return () => {
       cancelAnimationFrame(raf);
       sizing.disconnect();
-      observer.disconnect();
+      unobserve();
       changes.disconnect();
       hero?.removeEventListener('pointermove', track);
       hero?.removeEventListener('pointerleave', reset);
-      document.removeEventListener('visibilitychange', update);
-      motion.removeEventListener('change', update);
     };
   }, []);
   return <canvas ref={canvas} className="aura-symbol" data-task={task} aria-hidden="true" />;

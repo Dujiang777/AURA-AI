@@ -1,4 +1,4 @@
-import { accents, applyAccent, ThemeGrid } from './Themes';
+import { accents, applyAccent, MotionControls, ThemeGrid } from './Themes';
 import { useState, useSyncExternalStore, type ReactNode, type FormEvent } from 'react';
 import {
   UserRound,
@@ -145,6 +145,7 @@ function Preferences({ appearance, onAppearance }: AppearanceProps) {
     <>
       <Card title="工作台主题">
         <ThemeGrid />
+        <MotionControls />
       </Card>
       <Card title="外观">
         <div className="acct-themes">

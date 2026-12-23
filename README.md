@@ -4,11 +4,13 @@
 
 在一个窗口里与模型对话、检索项目资料、组织多个智能体评审方案。需要操作本机文件或运行命令时，你可以先检查执行计划，再决定是否批准。
 
-**下载 AURA AI v0.8.6**　Windows 10 / 11 x64 · EXE · 76.2 MiB
+**下载 AURA AI v0.8.7**　Windows 10 / 11 x64 · EXE · 76.2 MiB
 
-**[从 Gitee 下载](https://gitee.com/du-jiangjiang/aura-ai/releases/download/v0.8.6/AURA-AI-0.8.6-x64-setup.exe)**　·　**[从 GitHub 下载](https://github.com/Dujiang777/AURA-AI/releases/download/v0.8.6/AURA-AI-0.8.6-x64-setup.exe)**
+**[从 Gitee 下载](https://gitee.com/du-jiangjiang/aura-ai/releases/download/v0.8.7/AURA-AI-0.8.7-x64-setup.exe)**　·　**[从 GitHub 下载](https://github.com/Dujiang777/AURA-AI/releases/download/v0.8.7/AURA-AI-0.8.7-x64-setup.exe)**
 
-任选一个地址下载同一份安装包，双击安装，首次启动时按向导配置自己的模型。此版本未签名，可在 [Gitee 发行页](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.6) 或 [GitHub 发行页](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.6) 核对 SHA-256。
+任选一个地址下载同一份安装包，双击安装，首次启动时按向导配置自己的模型。此版本未签名，可在 [Gitee 发行页](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.7) 或 [GitHub 发行页](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.7) 核对 SHA-256。
+
+保留旧版 v0.8.6　[Gitee](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.6) · [GitHub](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.6)
 
 保留旧版 v0.8.5　[Gitee](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.5) · [GitHub](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.5)
 
@@ -25,6 +27,14 @@
 保留旧版 v0.7.0　[Gitee](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.7.0) · [GitHub](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.7.0)
 
 [快速开始](#快速开始) · [AI 技能中心](docs/SKILLS.md) · [AI 控制塔](docs/CONTROL_TOWER.md) · [用户手册](docs/user-guide.md) · [账户与权限](docs/ACCOUNTS.md) · [GitHub](https://github.com/Dujiang777/AURA-AI) · [Gitee](https://gitee.com/du-jiangjiang/aura-ai)
+
+## v0.8.7 动态主题
+
+![六套主题在工作台中的动态效果](docs/screenshots/workbench/live-themes.gif)
+
+打开[顶栏调色盘](docs/screenshots/workbench/picker-v087.png)即可预览六套动效。星空会划过流星，极光会在雪峰上方流动，水墨有飞鸟和落花，远山有漂浮的热气球，经典与极简分别使用彩色光带和单色波纹。
+
+在 **主题动效** 中选择「生动」「轻柔」或「静止」。生动模式会响应指针移动，轻柔模式降低速度和亮度。系统开启减少动态效果时自动停用主题动画。动效使用本机绘制的图形，不需要联网或配置模型。工作台滚出视野、弹窗遮挡或切到后台时，背景动画会暂停。
 
 ## v0.8.6 工作台主题
 

@@ -1,4 +1,4 @@
-import type { Scene } from '../components/Themes';
+import { ThemeMotion, type Scene } from '../components/Themes';
 import PromptLibrary from '../components/PromptLibrary';
 import { LaunchModel } from '../components/LaunchModel';
 import { buildModelOptions, type ModelOption } from '../lib/types';
@@ -205,6 +205,7 @@ export default function RecentView({
   return (
     <div className="launch" data-scene={scene}>
       {scene === 'range' && <Horizon />}
+      {scene !== 'classic' && <ThemeMotion />}
       <section className="launch-hero fade-up">
         <div className="launch-intro">
           <div className="launch-title">
@@ -214,6 +215,7 @@ export default function RecentView({
             </h1>
           </div>
           {scene === 'classic' && <div className="launch-art" aria-hidden="true">
+            <ThemeMotion />
             <svg className="launch-waves" viewBox="0 0 600 160" fill="none">
               {Array.from({ length: 22 }, (_, i) => (
                 <path key={i} d={`M0 ${95 + i * 1.9} C130 ${-15 + i * 7} 168 ${210 - i * 6} 305 ${82 - i * 1.6}

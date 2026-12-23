@@ -1,5 +1,4 @@
-import { ThemeButton } from './Themes';
-import { flushSync } from 'react-dom';
+import { revealTheme, ThemeButton } from './Themes';
 import {
   ChevronLeft,
   Minimize,
@@ -59,19 +58,6 @@ export default function TopBar({
   onPrevious,
   onNext,
 }: Props) {
-  const switchTheme = (button: HTMLButtonElement) => {
-    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      onToggleTheme();
-      return;
-    }
-    const root = document.documentElement;
-    const rect = button.getBoundingClientRect();
-    root.style.setProperty('--theme-origin', `${rect.x + rect.width / 2}px ${rect.y + rect.height / 2}px`);
-    const transition = document.startViewTransition(() => flushSync(onToggleTheme));
-    // A second toggle can skip an in-progress transition.
-    void transition.ready.catch(() => {});
-  };
-
   return (
     <header className="app-bar relative z-10 flex shrink-0 items-center">
       <div className="trail-buttons">
@@ -151,7 +137,7 @@ export default function TopBar({
         <button
           type="button"
           className="icon-btn"
-          onClick={(e) => switchTheme(e.currentTarget)}
+          onClick={(e) => revealTheme(e.currentTarget, onToggleTheme)}
           title={theme === 'dark' ? '切换到浅色主题' : '切换到深色主题'}
           aria-label="切换主题"
         >
