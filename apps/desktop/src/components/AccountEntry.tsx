@@ -6,6 +6,7 @@ import {
   UserRound,
   UserRoundPlus,
   UsersRound,
+  ShieldEllipsis,
   LogIn,
   Settings2,
   Info,
@@ -49,6 +50,10 @@ function Modal({ close, children, label }: { close: () => void; children: ReactN
     el.showModal();
     return () => el.close();
   }, []);
+  const dismiss = () => {
+    if (ref.current?.querySelector('.acct-auth[aria-busy="true"],.acct-auth[data-mode="saved"]')) return;
+    close();
+  };
   return createPortal(
     <dialog
       ref={ref}
@@ -56,14 +61,14 @@ function Modal({ close, children, label }: { close: () => void; children: ReactN
       className="acct-dialog"
       onCancel={(e) => {
         e.preventDefault();
-        close();
+        dismiss();
       }}
       onClick={(e) => {
-        if (e.target === ref.current) close();
+        if (e.target === ref.current) dismiss();
       }}
     >
       <div className="acct-body">
-        <button className="icon-btn acct-close" aria-label="关闭" onClick={close}>
+        <button className="icon-btn acct-close" aria-label="关闭" onClick={dismiss}>
           <X size={17} />
         </button>
         {children}
@@ -190,6 +195,8 @@ export default function AccountEntry({ collapsed, online, version, ...appearance
     try {
       r = await act(a, b);
     } catch (e) {
+      if (e instanceof Error && 'status' in e && [401, 409].includes(Number(e.status)))
+        await refresh().catch(() => {});
       if (e instanceof Error && 'status' in e && e.status === 404)
         throw new Error('当前后端尚未加载账户模块，请重启 AURA 本地服务。');
       throw e;
@@ -201,19 +208,22 @@ export default function AccountEntry({ collapsed, online, version, ...appearance
       } else if (['logout', 'password', 'delete'].includes(a)) {
         set(undefined);
         await refresh().catch(() => {});
-      } else await refresh();
+      } else if (!['resetEmailStart', 'emailStart', 'mfaStart', 'reset', 'resetEmail'].includes(a)) {
+        await refresh().catch(() => notify('操作已提交，暂时无法刷新资料'));
+      }
     }
     if (a === 'logout' || a === 'delete' || a === 'password') {
       close();
       notify(a === 'password' ? '密码已更新，请重新登录' : '已退出账户');
     }
-    if (r.token && r.user?.prefs.login !== false) notify('登录成功');
+    if (r.sessionOnly) notify('已登录，此窗口无法保存登录状态');
+    else if (r.token && r.user?.prefs.login !== false) notify('登录成功');
     if (
       ['email', 'mfaEnable', 'mfaDisable', 'enroll', 'removeKey', 'revoke'].includes(a) &&
       user?.prefs.security !== false
     )
       notify('账户安全设置已更新');
-    if (a === 'emailStart') {
+    if (a === 'emailStart' && !auth) {
       setTicket(r.ticket!);
       show('verify');
     }
@@ -251,6 +261,7 @@ export default function AccountEntry({ collapsed, online, version, ...appearance
               {item(Settings2, '设置', () => select('个人资料'))}
               {item(ShieldCheck, '安全与隐私', () => select('安全与隐私'))}
               {item(MonitorSmartphone, '设备与登录会话', () => select('设备与会话'))}
+              {data.admin && item(ShieldEllipsis, '用户状态管理', () => select('用户状态管理'))}
               {data.permissions.some((p) => ['users', 'roles', 'security'].includes(p)) &&
                 item(UsersRound, '用户与权限管理', () =>
                   select(
@@ -265,7 +276,7 @@ export default function AccountEntry({ collapsed, online, version, ...appearance
           ) : (
             <>
               {item(LogIn, '登录账号', () => show('login'))}
-              {item(UserRoundPlus, '创建账号', () => show('register'))}
+              {(data?.first || data?.registration !== 'closed') && item(UserRoundPlus, '创建账号', () => show('register'))}
               <hr />
               {item(Settings2, '设置', () => select('外观与偏好'))}
               {item(Info, '关于 AURA AI', about)}
@@ -306,6 +317,8 @@ export default function AccountEntry({ collapsed, online, version, ...appearance
               key={auth}
               initial={auth}
               first={data?.first}
+              mail={!!data?.mail}
+              registration={data?.registration ?? 'open'}
               run={run}
               ticket={ticket}
               close={() => {

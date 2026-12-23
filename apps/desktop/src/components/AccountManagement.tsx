@@ -115,6 +115,7 @@ export default function Management({ data: d, tab, run }: { data: Account; tab: 
           </Card>
         )}
         <Card title={'本机用户 · ' + d.users.length}>
+          {d.admin && <p>注册审核、停用与强制下线请前往「用户状态管理」。</p>}
           {d.users.map((u) => (
             <details key={u.id}>
               <summary>
@@ -147,8 +148,11 @@ export default function Management({ data: d, tab, run }: { data: Account; tab: 
                     </>
                   )}
                   <div className="flex gap-2">
-                    {has('security') && (
-                      <button className="ghost-btn" onClick={() => void run('disableUser', { id: u.id })}>
+                    {has('security') && !d.admin && !u.managed && (
+                      <button className="ghost-btn" onClick={() => {
+                        if (confirm(`确认${u.disabled ? '启用' : '停用'} @${u.username}？该账户的现有会话将失效。`))
+                          void run('disableUser', { id: u.id });
+                      }}>
                         {u.disabled ? '启用' : '禁用'}用户
                       </button>
                     )}

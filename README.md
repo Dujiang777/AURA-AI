@@ -4,11 +4,13 @@
 
 在一个窗口里与模型对话、检索项目资料、组织多个智能体评审方案。需要操作本机文件或运行命令时，你可以先检查执行计划，再决定是否批准。
 
-**下载 AURA AI v0.8.0**　Windows 10 / 11 x64 · EXE · 70.9 MiB
+**下载 AURA AI v0.8.1**　Windows 10 / 11 x64 · EXE · 70.9 MiB
 
-**[从 Gitee 下载](https://gitee.com/du-jiangjiang/aura-ai/releases/download/v0.8.0/AURA-AI-0.8.0-x64-setup.exe)**　·　**[从 GitHub 下载](https://github.com/Dujiang777/AURA-AI/releases/download/v0.8.0/AURA-AI-0.8.0-x64-setup.exe)**
+**[从 Gitee 下载](https://gitee.com/du-jiangjiang/aura-ai/releases/download/v0.8.1/AURA-AI-0.8.1-x64-setup.exe)**　·　**[从 GitHub 下载](https://github.com/Dujiang777/AURA-AI/releases/download/v0.8.1/AURA-AI-0.8.1-x64-setup.exe)**
 
-任选一个地址下载同一份安装包，双击安装，首次启动时按向导配置自己的模型。此版本未签名，可在 [Gitee 发行页](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.0) 或 [GitHub 发行页](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.0) 核对 SHA-256。
+任选一个地址下载同一份安装包，双击安装，首次启动时按向导配置自己的模型。此版本未签名，可在 [Gitee 发行页](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.1) 或 [GitHub 发行页](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.1) 核对 SHA-256。
+
+保留旧版 v0.8.0　[Gitee](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.0) · [GitHub](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.0)
 
 保留旧版 v0.7.0　[Gitee](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.7.0) · [GitHub](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.7.0)
 
@@ -17,6 +19,16 @@
 ![AURA AI 工作台操作实录，展示任务模式、智能体切换、工作流依赖图与深色主题](docs/screenshots/workbench/tour.gif)
 
 [浅色工作台原图](docs/screenshots/workbench/home.png) · [深色工作台原图](docs/screenshots/workbench/dark.png)
+
+## v0.8.1 本地账户与用户状态
+
+从左下角头像进入[登录与注册](#本地账户与数据)。第一位用户是本机超级管理员。多人共用同一工作区时，管理员可以在「用户状态管理 → 注册与邮件」开启「审核后登录」，再从「待审核」逐一处理申请。
+
+![用户状态管理，显示本机账户、待审核申请和有效会话](docs/screenshots/accounts-v081/admin.png)
+
+截图中的账户来自隔离测试环境。展开一位用户，可以查看最近登录、有效会话、邮箱验证与双重验证状态，也可以让对方下线、限时停用或恢复使用。管理范围仅限当前本地数据库。
+
+需要用邮箱找回密码时，由超级管理员配置发件邮箱，再由用户验证各自的收件地址。离线用户仍可使用一次性恢复码。详见[账户和邮件设置](docs/ACCOUNTS.md)。
 
 ## v0.8.0 多模型讨论室
 
@@ -130,11 +142,11 @@ npm.cmd --prefix apps/desktop run dev
 
 | 登录账户 | 创建本地账户 |
 | --- | --- |
-| [![登录弹窗与 Passkey 入口](docs/screenshots/workbench/login.png)](docs/screenshots/workbench/login.png) | [![本地注册弹窗，邮箱可选，密码至少 8 个字符](docs/screenshots/workbench/register.png)](docs/screenshots/workbench/register.png) |
+| [![登录弹窗与 Passkey 入口](docs/screenshots/accounts-v081/login.png)](docs/screenshots/accounts-v081/login.png) | [![本地注册弹窗，邮箱可选，密码至少 8 个字符](docs/screenshots/accounts-v081/register.png)](docs/screenshots/accounts-v081/register.png) |
 
-- **账户可选**。未登录也能使用本地工作台。首个注册账户为本机管理员，邮箱可选，密码长度为 **8–128 个字符**。请单独保管一次性恢复码。
+- **账户可选**。未登录也能使用本地工作台。首个注册账户为本机超级管理员，邮箱可选，密码长度为 **8–128 个字符**。请单独保管一次性恢复码。
 - **身份与权限**。从「设置」管理多因素验证、Passkey、设备会话和通知。授权用户还能管理角色、团队和项目访问权限。
-- **数据范围**。Windows 默认数据目录为 `%LOCALAPPDATA%\AURA-AI`。同一本地工作区的账户共享对话、任务和模型配置。需要隔离资料时，请分别使用独立的系统用户和数据目录。
+- **数据范围**。Windows 桌面版默认使用 `%LOCALAPPDATA%\com.aura.ai`，独立启动的后端默认使用 `%LOCALAPPDATA%\AURA-AI`。同一本地工作区的账户共享对话、任务和模型配置。需要隔离资料时，请分别使用独立的系统用户和数据目录。
 - **模型请求**。注册账户不会上传工作区。使用远程模型时，参与推理的内容会发送到所选服务。模型 API Key 存入系统凭据库。
 
 ## 开发与验证

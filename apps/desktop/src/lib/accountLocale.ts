@@ -13,6 +13,7 @@ const en: Record<string, string> = {
   登录账户: 'Sign in',
   个人资料: 'Profile',
   账户设置: 'Account',
+  用户状态管理: 'Account controls',
   用户与角色管理: 'Users & roles',
   角色与权限: 'Permissions',
   组织与团队: 'Teams',

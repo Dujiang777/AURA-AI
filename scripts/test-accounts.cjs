@@ -27,15 +27,20 @@ const backend = spawn(
 sys.path.insert(0,"tests")
 from conftest import MemoryKeyring
 keyring.set_keyring(MemoryKeyring())
+from app.api.routes import accounts
+# Test-only mail adapter. No SMTP connection or real mailbox.
+accounts.smtp = lambda *args: None
+accounts.send_mail = lambda a,s,body: print("TEST_OTP=" + body.split()[1][:6], flush=True)
 uvicorn.run("app.main:app",host="127.0.0.1",port=18765,log_level="warning")`,
   ],
-  { cwd: 'backend', env, stdio: 'inherit', windowsHide: true },
+  { cwd: 'backend', env, stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true },
 );
 const vite = spawn(
   process.execPath,
   [
     'node_modules/vite/bin/vite.js',
     'preview',
+    '--bypass-lock', // Separate build, data directory and strict port for this test.
     '--outDir',
     '../../.selftest/acct-build',
     '--port',
@@ -44,7 +49,18 @@ const vite = spawn(
   ],
   { cwd: 'apps/desktop', env, stdio: 'inherit', windowsHide: true },
 );
-let browser, page;
+let browser, page, mailCode;
+backend.stdout.on('data', chunk => {
+  const match = /TEST_OTP=(\d{6})/.exec(chunk.toString());
+  if (match) mailCode = match[1];
+});
+async function receive() {
+  for (let i = 0; i < 60 && !mailCode; i++) await new Promise(resolve => setTimeout(resolve, 100));
+  assert(mailCode);
+  const result = mailCode;
+  mailCode = undefined;
+  return result;
+}
 async function test() {
   for (let n = 0; n < 80 && !fs.existsSync(path.join(folder, 'runtime', 'auth_token')); n++)
     await new Promise((r) => setTimeout(r, 250));
@@ -181,6 +197,63 @@ async function test() {
     await find(name).waitFor();
   };
   await register('Aster');
+  const post = async (action, data) => {
+    const r = await page.request.post('http://localhost:15421/api/v1/account/' + action, { data });
+    assert.equal(r.status(), 200);
+    return r.json();
+  };
+  const create = username => post('register', { username, password: pw, agree: true });
+  const member = await create('Luna');
+  await create('Taylor');
+  await entry.click();
+  await click('用户状态管理');
+  await click('注册与邮件');
+  await click('审核后登录');
+  await fill('current', pw);
+  await click('保存注册方式');
+  await find('已更新').waitFor();
+  assert.equal((await create('Evan')).next, 'pending');
+  await click('用户状态');
+  await page.getByRole('button', { name: '刷新账户状态' }).click();
+  const row = name => page.locator('.id-row').filter({ hasText: name });
+  await row('Evan').waitFor();
+  await shot('admin');
+  await row('Evan').click();
+  const confirmAction = async name => {
+    await page.getByRole('button', { name, exact: true }).click();
+    await fill('current', pw);
+    await click('确认' + name);
+    await page.locator('.id-confirm').waitFor({state:'hidden'});
+  };
+  await confirmAction('批准注册');
+  await post('login', { username: 'Evan', password: pw });
+  await page.getByLabel('搜索用户').fill('Luna');
+  await row('Luna').click();
+  await confirmAction('强制下线');
+  const me = await page.request.get('http://localhost:15421/api/v1/account', {
+    headers: { 'X-Aura-Session': member.token },
+  });
+  assert.equal((await me.json()).user, null);
+  await confirmAction('限时停用');
+  await find('恢复使用').waitFor();
+  await confirmAction('恢复使用');
+  await click('操作记录');
+  await find('限时停用 24 小时').waitFor();
+  await click('注册与邮件');
+  await click('开放注册');
+  await fill('current', pw);
+  await click('保存注册方式');
+  await find('保存注册方式').waitFor({state:'hidden'});
+  await click('配置发件邮箱');
+  await page.locator('[name=authorization]').waitFor();
+  await shot('mail');
+  await fill('email', 'sender@example.org');
+  await fill('authorization', 'fixture-only');
+  await fill('current', pw);
+  await click('验证连接并保存');
+  await find('更换发件邮箱').waitFor();
+  await close();
+  console.log('PASS administrator review, suspension, revocation, logs and mail panel');
   await entry.click();
   await find('用户与权限管理').waitFor();
   await click('设置');
@@ -268,15 +341,39 @@ async function test() {
   await find('未登录用户').waitFor();
   await entry.click();
   await click('创建账号');
+  await fill('email', 'viewer@example.org');
   await register('MemberUser');
+  await click('发送验证码');
+  await fill('code', await receive());
+  await click('确认验证');
+  await page.locator('dialog.acct-dialog').waitFor({state:'hidden'});
   await entry.click();
   assert.equal(await find('用户与权限管理').count(), 0);
+  assert.equal(await find('用户状态管理').count(), 0);
   await click('设置');
   assert.equal(await find('角色与权限').count(), 0);
   await close();
   await entry.click();
   await click('退出登录');
   await find('未登录用户').waitFor();
+  await entry.click();
+  await click('登录账号');
+  await click('忘记密码？');
+  await click('邮箱验证码');
+  await fill('email', 'viewer@example.org');
+  await click('发送验证码');
+  await fill('code', await receive());
+  await fill('password', 'Updated-22!');
+  await fill('confirm', 'Updated-22!');
+  await click('重置密码');
+  await find('欢迎回来').waitFor();
+  await fill('password', 'Updated-22!');
+  await click('登录');
+  await find('MemberUser').waitFor();
+  await entry.click();
+  await click('退出登录');
+  await find('未登录用户').waitFor();
+  console.log('PASS signup verification and password reset using isolated mail adapter');
   assert.equal(page.url(), 'http://localhost:15421/');
   assert.deepEqual(errors, []);
   console.log('PASS account UI, roles, MFA, virtual passkey, device persistence, logout');

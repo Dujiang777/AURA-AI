@@ -13,6 +13,7 @@ export interface User {
   nickname: string;
   role: string;
   disabled: number;
+  managed?: number;
 }
 export interface Profile extends User {
   email: string | null;
@@ -23,7 +24,32 @@ export interface Profile extends User {
   mfa: boolean;
   prefs: Record<string, boolean>;
 }
+export type RegistrationMode = 'open' | 'review' | 'closed';
+export type AccountState = 'active' | 'pending' | 'suspended' | 'disabled';
+export interface ManagedUser {
+  id: string;
+  username: string;
+  nickname: string;
+  role: string;
+  state: AccountState;
+  version: string;
+  until_at: number;
+  sessions: number;
+  last_active: number;
+  last_login: number;
+  created: number;
+  verified: number;
+  mfa: number;
+}
+export interface Administration {
+  people: ManagedUser[];
+  events: { id: number; at: number; actor: string; subject: string; event: string }[];
+  mail: { provider: string | null; address: string | null; external: boolean | null };
+  providers: string[];
+}
 export interface Account {
+  registration: RegistrationMode;
+  admin?: Administration;
   first: boolean;
   mail: boolean;
   user: Profile | null;
@@ -40,6 +66,7 @@ export interface Account {
 }
 export type Result = {
   error?: boolean;
+  sessionOnly?: boolean;
   user?: Profile;
   next?: string;
   token?: string;
@@ -53,7 +80,7 @@ export const endpoint = '/api/v1/account';
 export async function snapshot() {
   const before = await sessionToken();
   const data = await request<Account>('GET', endpoint);
-  if (before && !data.user && before === (await sessionToken())) await saveSession();
+  if (before && !data.user && before === (await sessionToken())) await saveSession().catch(() => {});
   return data;
 }
 export const act: Run = async (action, body = {}) => {
@@ -75,8 +102,13 @@ export const act: Run = async (action, body = {}) => {
     body = { ticket, credential, origin, remember: body.remember };
     action += 'Finish';
   }
+  if (action === 'refreshAccount') return {};
   const result = await post(action, body);
-  if (result.token) await saveSession(result.token, body.remember === true && !result.user?.prefs.short);
-  if (['logout', 'password', 'delete'].includes(action)) await saveSession();
+  // A blocked IndexedDB must not swallow a successful signup's one-time recovery code.
+  if (result.token) {
+    await saveSession(result.token, body.remember === true && !result.user?.prefs.short)
+      .catch(() => { result.sessionOnly = true; });
+  }
+  if (['logout', 'password', 'delete'].includes(action)) await saveSession().catch(() => {});
   return result;
 };

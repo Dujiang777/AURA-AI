@@ -24,7 +24,7 @@ import httpx
 logger = logging.getLogger("aura.mcp.client")
 
 MCP_PROTOCOL_VERSION = "2025-03-26"
-CLIENT_INFO = {"name": "aura-ai", "version": "0.8.0"}
+CLIENT_INFO = {"name": "aura-ai", "version": "0.8.1"}
 DEFAULT_TIMEOUT = 20.0
 _MAX_LINE_BYTES = 4 * 1024 * 1024
 _MAX_TOOLS = 200

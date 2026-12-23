@@ -39,6 +39,7 @@ from ...security.credentials import (
     get_secret,
     set_secret,
 )
+from . import account_control as control
 
 router = APIRouter(prefix="/account", tags=["account"])
 hasher = PasswordHasher()
@@ -163,7 +164,8 @@ def username(body):
 def email(body):
     value = field(body, "email", 254, False).lower()
     check(
-        not value or re.fullmatch(r"[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+", value),
+        not value
+        or re.fullmatch(r"[\w.!#$%&'*+/=?^_\x60{|}~-]+@[\w-]+(?:\.[\w-]+)+", value),
         "邮箱格式不正确",
         400,
     )
@@ -257,6 +259,13 @@ def consume(db, body, kind):
 
 
 def revoke(db, ident):
+    for (ref,) in db.execute(
+        "SELECT value FROM account_challenges WHERE uid=? AND kind='setup'", (ident,)
+    ):
+        try:
+            delete_secret(ref)
+        except CredentialError:
+            pass
     db.execute("DELETE FROM account_sessions WHERE uid=?", (ident,))
     db.execute("DELETE FROM account_challenges WHERE uid=?", (ident,))
 
@@ -287,6 +296,7 @@ def issue(db, u, req, body, method):
 
 
 def factor_or_login(db, u, req, body, method):
+    check(u and not u["disabled"], "账户不可用", 401)
     if u["mfa"]:
         return {"next": "mfa", "ticket": challenge(db, u, "mfa", method)}
     return issue(db, u, req, body, method)
@@ -329,31 +339,248 @@ def create_user(db, b, role):
     return user(db, ident), recovery
 
 
+SMTP_SERVICES = {
+    "QQ 邮箱": "smtp.qq.com",
+    "网易 163": "smtp.163.com",
+    "网易 126": "smtp.126.com",
+    "Gmail": "smtp.gmail.com",
+}
+
+
+def mail_profile():
+    # Namespace configuration by the actual local workspace, including desktop vs preview.
+    path = os.path.normcase(str(get_settings().data_dir.resolve()))
+    return "account:mail-profile:" + digest(path)
+
+
+def mail_settings():
+    if os.getenv("AURA_SMTP_HOST") and os.getenv("AURA_SMTP_FROM"):
+        return {
+            "external": True,
+            "host": os.environ["AURA_SMTP_HOST"],
+            "port": os.getenv("AURA_SMTP_PORT", "465"),
+            "address": os.environ["AURA_SMTP_FROM"],
+            "user": os.getenv("AURA_SMTP_USER"),
+            "ref": "account:smtp",
+        }
+    try:
+        config = json.loads(get_secret(mail_profile()) or "{}")
+    except (CredentialError, ValueError):
+        return {}
+    if (
+        not isinstance(config, dict)
+        or not isinstance(config.get("provider"), str)
+        or config.get("provider") not in SMTP_SERVICES
+        or not re.fullmatch("account:smtp:[0-9a-f]{32}", str(config.get("ref", "")))
+        or not config.get("address")
+    ):
+        return {}
+    return {
+        **config,
+        "host": SMTP_SERVICES[config["provider"]],
+        "port": 465,
+        "user": config["address"],
+        "external": False,
+    }
+
+
 def smtp_ready():
-    return bool(os.getenv("AURA_SMTP_HOST") and os.getenv("AURA_SMTP_FROM"))
+    return bool(mail_settings())
 
 
-def send_mail(address, subject, text):
-    check(smtp_ready(), "本机未配置邮件服务，可使用本地恢复码", 409)
-    msg = EmailMessage()
-    msg["From"] = os.environ["AURA_SMTP_FROM"]
-    msg["To"] = address
-    msg["Subject"] = "AURA AI · " + subject
-    msg.set_content(text)
+def smtp(config, secret, message=None):
     try:
         with smtplib.SMTP_SSL(
-            os.environ["AURA_SMTP_HOST"],
-            int(os.getenv("AURA_SMTP_PORT", "465")),
+            config["host"],
+            int(config["port"]),
             timeout=6,
             context=ssl.create_default_context(),
         ) as server:
-            if os.getenv("AURA_SMTP_USER"):
-                server.login(
-                    os.environ["AURA_SMTP_USER"], get_secret("account:smtp") or ""
-                )
-            server.send_message(msg)
+            if config["user"]:
+                check(secret, "请重新配置邮件服务的授权码", 409)
+                if config["host"].lower() == "smtp.qq.com":
+                    # QQ Mail expects the username and app password in separate LOGIN prompts.
+                    server.ehlo()
+                    server.user, server.password = config["user"], secret
+                    server.auth("LOGIN", server.auth_login, initial_response_ok=False)
+                else:
+                    server.login(config["user"], secret)
+            if message is not None:
+                server.send_message(message)
+    except smtplib.SMTPAuthenticationError:
+        raise HTTPException(409, "邮箱认证失败，请核对发件邮箱与专用授权码") from None
     except (OSError, smtplib.SMTPException, ValueError):
-        raise HTTPException(503, "邮件发送失败，请检查本机 SMTP 配置") from None
+        raise HTTPException(
+            503, "邮件连接或认证失败，请检查网络、邮箱和授权码"
+        ) from None
+
+
+def send_mail(address, subject, text):
+    config = mail_settings()
+    check(config, "本机未配置邮件服务，可使用本地恢复码", 409)
+    try:
+        msg = EmailMessage()
+        msg["From"] = config["address"]
+        msg["To"] = address
+        msg["Subject"] = "AURA AI · " + subject
+        msg.set_content(text)
+        smtp(config, get_secret(config["ref"]) if config["user"] else None, msg)
+    except (TypeError, ValueError):
+        raise HTTPException(503, "邮件地址配置有误") from None
+
+
+def setup_mail(db, u, b, action):
+    previous = mail_settings()
+    check(not previous.get("external"), "邮件服务由环境变量管理", 409)
+    if action == "mailConfigure":
+        provider = field(b, "provider")
+        check(provider in SMTP_SERVICES, "请选择可用的邮件服务", 400)
+        address = email(b)
+        check(address and address.isascii(), "请填写发件邮箱", 400)
+        secret = field(b, "authorization", 256)
+        check(secret.isascii() and secret.isprintable(), "请检查授权码格式", 400)
+        smtp({"host": SMTP_SERVICES[provider], "port": 465, "user": address}, secret)
+        ref = "account:smtp:" + uid()
+        set_secret(ref, secret)
+        try:
+            set_secret(
+                mail_profile(),
+                json.dumps({"provider": provider, "address": address, "ref": ref}),
+            )
+        except CredentialError:
+            delete_secret(ref)
+            raise
+    else:
+        delete_secret(mail_profile())
+    if previous:
+        delete_secret(previous["ref"])
+    control.audit(
+        db,
+        now(),
+        u["username"],
+        "邮件服务",
+        "配置并验证" if action == "mailConfigure" else "移除配置",
+    )
+
+
+def send_reset_code(address, code):
+    try:
+        send_mail(
+            address,
+            "找回密码",
+            f"验证码 {code}，10 分钟内有效。请勿转发，若非本人申请请忽略。",
+        )
+    except (HTTPException, CredentialError):
+        # Public recovery must not reveal whether a mailbox is registered or reachable.
+        return
+
+
+def start_email_reset(db, b, tasks):
+    check(smtp_ready(), "本机未配置邮件服务，请使用本地恢复码", 409)
+    address = email(b)
+    check(address, "请填写已验证邮箱", 400)
+    throttle(db, "reset-send:" + address, 1, 60)
+    throttle(db, "reset-send", 12, 600)
+    target = one(
+        db,
+        "SELECT * FROM accounts WHERE email=? AND verified=1 AND disabled=0",
+        address,
+    )
+    code = f"{secrets.randbelow(1000000):06d}"
+    salt = secrets.token_hex(12)
+    value = salt + hasher.hash(salt + code)
+    if not target:
+        return {"ticket": secrets.token_urlsafe(32)}
+    db.execute(
+        "DELETE FROM account_challenges WHERE uid=? AND kind='recover-email'",
+        (target["id"],),
+    )
+    ticket = challenge(db, target, "recover-email", value, 600)
+    tasks.add_task(send_reset_code, address, code)
+    return {"ticket": ticket}
+
+
+def finish_email_reset(db, b, request):
+    throttle(db, "reset-verify:" + field(b, "ticket"), 5, 600)
+    record = consume(db, b, "recover-email")
+    target = user(db, record["uid"])
+    val = record["value"]
+    check(
+        target
+        and not target["disabled"]
+        and target["verified"]
+        and matches({"password": val[24:]}, val[:24] + field(b, "code", 6)),
+        "验证码错误或已过期",
+        400,
+    )
+    db.execute(
+        "UPDATE accounts SET password=?,recovery=NULL WHERE id=?",
+        (password(b), target["id"]),
+    )
+    revoke(db, target["id"])
+    history(db, target, request, "邮箱重置密码")
+    return {}
+
+
+ROOT_ACTIONS = {
+    "userStatus",
+    "userSignOut",
+    "registrationPolicy",
+    "mailConfigure",
+    "mailRemove",
+}
+
+
+def root_action(db, u, b, action):
+    check(u["role"] == ROOT, "仅限超级管理员")
+    check(matches(u, field(b, "current", 128)), "当前管理员密码不正确", 400)
+    db.execute(
+        "DELETE FROM account_challenges WHERE kind=?",
+        ("rate:" + digest("admin:" + u["id"]),),
+    )
+    if action == "registrationPolicy":
+        mode = field(b, "mode")
+        labels = {
+            "open": "开放注册",
+            "review": "开启注册审核",
+            "closed": "关闭自主注册",
+        }
+        check(mode in labels, "无效的注册策略", 400)
+        control.save_policy(db, "registration", mode)
+        control.audit(db, now(), u["username"], "注册策略", labels[mode])
+        return {}
+    if action in {"mailConfigure", "mailRemove"}:
+        setup_mail(db, u, b, action)
+        return {}
+    target = user(db, field(b, "id"))
+    check(target and target["id"] != u["id"], "不能在此修改当前账户")
+    previous = control.restriction(db, target)
+    check(b.get("version") == previous["version"], "账户状态已变化，请刷新后重试", 409)
+    if action == "userSignOut":
+        label = "强制下线"
+    else:
+        state = field(b, "state")
+        check(state in {"active", "suspended", "disabled"}, "无效的账户状态", 400)
+        check(state != previous["state"], "账户已处于该状态", 409)
+        until = 0
+        if state == "suspended":
+            hours = b.get("hours")
+            check(type(hours) is int and hours in {1, 24, 168}, "请指定有效时长", 400)
+            until = now() + hours * 3600
+            label = f"限时停用 {hours} 小时"
+        elif state == "active":
+            label = "批准注册" if previous["state"] == "pending" else "恢复使用"
+        else:
+            label = "拒绝注册" if previous["state"] == "pending" else "停用账户"
+        check(
+            previous["state"] != "pending" or state != "suspended",
+            "请先完成注册审核",
+            409,
+        )
+        control.set_state(db, target["id"], state, until)
+    revoke(db, target["id"])
+    control.audit(db, now(), u["username"], target["username"], label)
+    return {}
 
 
 def passkey(db, req, u, b, action):
@@ -449,9 +676,11 @@ def passkey(db, req, u, b, action):
 
 
 def snapshot(db, u, s):
+    cfg = mail_settings()
     info = {
         "first": not one(db, "SELECT 1 FROM accounts LIMIT 1"),
-        "mail": smtp_ready(),
+        "registration": control.policy(db, "registration", "open"),
+        "mail": bool(cfg),
         "user": None,
         "permissions": [],
     }
@@ -486,9 +715,16 @@ def snapshot(db, u, s):
     if set(caps) & {"users", "security", "teams", "roles"}:
         info["users"] = rows(
             db,
-            "SELECT id,username,nickname,role,disabled FROM accounts ORDER BY created",
+            """SELECT a.id,a.username,a.nickname,a.role,a.disabled,r.uid IS NOT NULL AS managed
+               FROM accounts a LEFT JOIN account_restrictions r ON r.uid=a.id ORDER BY a.created""",
         )
         info["roles"] = rows(db, "SELECT * FROM account_roles")
+    if u["role"] == ROOT:
+        info["admin"] = {
+            **control.overview(db, now()),
+            "mail": {k: cfg.get(k) for k in ("provider", "address", "external")},
+            "providers": list(SMTP_SERVICES),
+        }
     if "teams" in caps:
         info["members"] = rows(db, "SELECT * FROM account_members")
     if "projects" in caps:
@@ -503,6 +739,7 @@ def snapshot(db, u, s):
 def get_account(request: Request, response: Response):
     response.headers["Cache-Control"] = "no-store"
     with database() as db:
+        control.expire(db, now())
         return snapshot(db, *session(db, request))
 
 
@@ -532,6 +769,7 @@ def change(
         db.execute("DELETE FROM account_challenges WHERE expires<=?", (now(),))
         db.execute("DELETE FROM account_invites WHERE expires<=?", (now(),))
         db.execute("DELETE FROM account_sessions WHERE expires<=?", (now(),))
+        control.expire(db, now())
         if action in {
             "login",
             "reset",
@@ -557,13 +795,31 @@ def change(
                 else action,
                 12,
             )
-        if action == "emailStart":
-            throttle(db, "emailStart", 3, 600)
+        if action == "resetEmailStart":
+            return start_email_reset(db, b, tasks)
+        if action == "resetEmail":
+            return finish_email_reset(db, b, request)
+        if action in ROOT_ACTIONS or action == "emailStart":
+            # throttle() commits the rate counter. Re-read the session after acquiring the lock again.
+            actor, _ = session(db, request)
+            check(actor, "登录已失效，请重新登录", 401)
+            if action in ROOT_ACTIONS:
+                check(actor["role"] == ROOT, "仅限超级管理员")
+                throttle(db, "admin:" + actor["id"], 12, 300)
+            else:
+                throttle(db, "email-gap:" + actor["id"], 1, 60)
+                throttle(db, "emailStart:" + actor["id"], 3, 600)
         u, s = session(db, request)
         if action == "register":
             check(b.get("agree") is True, "请先同意用户协议", 400)
             first = not one(db, "SELECT 1 FROM accounts LIMIT 1")
+            policy = control.policy(db, "registration", "open")
+            check(first or policy != "closed", "本机已关闭自主注册，请联系管理员")
             account, recovery = create_user(db, b, ROOT if first else "Member")
+            if not first and policy == "review":
+                control.set_state(db, account["id"], "pending")
+                control.audit(db, now(), account["username"], "注册申请", "等待审核")
+                return {"next": "pending", "recovery": recovery}
             return {**issue(db, account, request, b, "注册"), "recovery": recovery}
         if action in {"login", "reset"}:
             name = field(b, "username", 254)
@@ -591,11 +847,7 @@ def change(
                 revoke(db, target["id"])
                 history(db, target, request, "恢复码重置密码")
                 return {}
-            if (
-                not target
-                or target["disabled"]
-                or not matches(target, field(b, "password", 128))
-            ):
+            if not target or not matches(target, field(b, "password", 128)):
                 if target:
                     history(db, target, request, "登录失败")
                     db.commit()
@@ -607,6 +859,15 @@ def change(
                         }
                     }
                 raise HTTPException(401, "账号或密码错误，或账号已停用。邮箱需先验证")
+            if target["disabled"]:
+                state = control.restriction(db, target)
+                reason = {
+                    "pending": "注册申请等待超级管理员审核",
+                    "suspended": "账户已限时停用，期满后可重新登录",
+                }
+                raise HTTPException(
+                    401, reason.get(state["state"], "账户已停用，请联系管理员")
+                )
             return factor_or_login(db, target, request, b, "密码登录")
         if action == "mfa":
             ticket = consume(db, b, "mfa")
@@ -618,6 +879,8 @@ def change(
             return passkey(db, request, u, b, action)
         check(u, "登录已失效，请重新登录", 401)
         ident = u["id"]
+        if action in ROOT_ACTIONS:
+            return root_action(db, u, b, action)
         if action in {
             "password",
             "delete",
@@ -667,10 +930,12 @@ def change(
                 "UPDATE accounts SET email=?,verified=0 WHERE id=?", (email(b), ident)
             )
             db.execute(
-                "DELETE FROM account_challenges WHERE uid=? AND kind='email'", (ident,)
+                "DELETE FROM account_challenges WHERE uid=? AND kind IN ('email','recover-email')",
+                (ident,),
             )
         elif action == "emailStart":
             check(u["email"], "请先添加邮箱", 400)
+            check(not u["verified"], "当前邮箱已经验证", 409)
             code = f"{secrets.randbelow(1000000):06d}"
             salt = secrets.token_hex(12)
             db.execute(
@@ -804,17 +1069,32 @@ def manage(db, u, b, action):
 
     if action == "createUser":
         require("users")
-        create_user(db, b, role(field(b, "role"))["name"])
+        account, _ = create_user(db, b, role(field(b, "role"))["name"])
+        control.audit(db, now(), u["username"], account["username"], "创建用户")
     elif action in {"editUser", "deleteUser", "resetUser", "disableUser"}:
         require("security" if action == "disableUser" else "users")
         target = user(db, field(b, "id"))
         check(target and target["id"] != u["id"], "不能在此修改当前账户")
         role(target["role"])
+        prior = control.restriction(db, target)
+        check(
+            not prior["version"] or prior["state"] == "active" or u["role"] == ROOT,
+            "此账户的状态由超级管理员管理",
+        )
+        event = {
+            "deleteUser": "删除用户",
+            "editUser": "更新资料与角色",
+            "resetUser": "重置密码",
+        }.get(action)
         if action == "deleteUser":
             remove_user(db, target)
         elif action == "disableUser":
+            check(not prior["version"], "请在用户状态管理中操作", 409)
+            disabled = not target["disabled"]
+            event = "停用账户" if disabled else "恢复使用"
             db.execute(
-                "UPDATE accounts SET disabled=1-disabled WHERE id=?", (target["id"],)
+                "UPDATE accounts SET disabled=? WHERE id=?",
+                (int(disabled), target["id"]),
             )
         elif action == "editUser":
             r = role(field(b, "role"))
@@ -828,6 +1108,7 @@ def manage(db, u, b, action):
                 (password(b), target["id"]),
             )
         revoke(db, target["id"])
+        control.audit(db, now(), u["username"], target["username"], event)
     elif action in {"saveRole", "deleteRole"}:
         require("roles")
         old = field(b, "old", 50, False)

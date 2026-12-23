@@ -2,6 +2,7 @@ import { useState, type ReactNode, type FormEvent } from 'react';
 import {
   UserRound,
   ShieldCheck,
+  ShieldEllipsis,
   Users,
   KeyRound,
   Network,
@@ -24,12 +25,14 @@ import { exportData } from '../lib/api';
 import { Avatar, type AppearanceProps } from './AccountEntry';
 import { Password, terms } from './AuthDialog';
 import { LogoMark } from './Logo';
+import AccountAdmin from './AccountAdmin';
 import Management from './AccountManagement';
 
 const sections = {
   个人资料: UserRound,
   账户设置: IdCard,
   安全与隐私: ShieldCheck,
+  用户状态管理: ShieldEllipsis,
   用户与角色管理: Users,
   角色与权限: KeyRound,
   组织与团队: Network,
@@ -467,7 +470,7 @@ export default function AccountSettings({ data, tab, select, run, login, version
     [note, info] = useState('');
   const caps = data?.permissions || [];
   const tabs = Object.keys(sections).filter((t) =>
-    t === '用户与角色管理'
+    t === '用户状态管理' ? !!data?.admin : t === '用户与角色管理'
       ? caps.includes('users') || caps.includes('security')
       : t === '角色与权限'
         ? caps.includes('roles')
@@ -489,7 +492,8 @@ export default function AccountSettings({ data, tab, select, run, login, version
           ? '一次性邀请码（24 小时有效） ' + result.invite
           : result.recovery
             ? '请立即保存新恢复码 ' + result.recovery
-            : '已更新',
+            : a === 'mailConfigure' ? '邮件服务已验证，授权码已保存到系统凭据库'
+            : a === 'refreshAccount' ? '已刷新' : '已更新',
       );
       return result;
     } catch (e) {
@@ -538,12 +542,12 @@ export default function AccountSettings({ data, tab, select, run, login, version
                 <div>
                   <strong>AURA AI</strong>
                   <small>
-                    v{version || '0.8.0'} · {navigator.platform}
+                    v{version || '0.8.1'} · {navigator.platform}
                   </small>
                 </div>
               </div>
               <Card title="版本更新">
-                <p>0.8.0 · 新版讨论室、全局搜索与专注模式。可通过新版安装包手动更新。</p>
+                <p>0.8.1 · 优化账户验证、找回密码与用户状态管理。可通过新版安装包手动更新。</p>
                 <p>{navigator.userAgent}</p>
               </Card>
               <Card title="开源许可">
@@ -594,6 +598,8 @@ export default function AccountSettings({ data, tab, select, run, login, version
               ))}
               <p>邮件通知需要本机 SMTP 服务和已验证邮箱。</p>
             </Card>
+          ) : tab === '用户状态管理' && data.admin ? (
+            <AccountAdmin admin={data.admin} registration={data.registration} self={u.id} run={perform} />
           ) : tabs.includes(tab) ? (
             <Management data={data} tab={tab} run={perform} />
           ) : (
