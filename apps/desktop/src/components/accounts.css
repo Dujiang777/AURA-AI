@@ -574,9 +574,17 @@
 .acct-dialog .acct-close:hover {color:var(--accent);border-color:var(--id-border)}
 .acct-body:has(.acct-auth:is([data-mode="saved"],[aria-busy="true"])) .acct-close {display:none}
 .acct-auth {isolation:isolate;padding:31px 35px 22px}
-.id-orbit {position:absolute;inset:0 0 auto;height:140px;z-index:-1;overflow:hidden;pointer-events:none;background:radial-gradient(ellipse 80% 95% at 50% -10%,color-mix(in srgb,var(--accent) 13%,transparent),transparent)}
-.id-orbit svg {width:100%;height:105px;fill:none;stroke:var(--accent);stroke-width:.7;opacity:.21;mask-image:linear-gradient(90deg,black,transparent 32%,transparent 68%,black)}
-.acct-auth header {margin-bottom:23px}
+.acct-auth .horizon {height:153px;mask-image:linear-gradient(black 37%,transparent)}
+.acct-auth .horizon .sun-disc {width:36px}
+.acct-auth header {margin-bottom:23px;text-align:left}
+.acct-auth header .acct-brand {justify-content:flex-start;margin-bottom:30px}
+.acct-auth header h2 {font-size:26px;letter-spacing:-.03em}
+.acct-auth header p {font-size:13px}
+@media(max-height:780px) {
+ .acct-auth .horizon {height:117px}
+ .acct-auth header .acct-brand {margin-bottom:15px}
+ .acct-auth header h2 {font-size:22px}
+}
 .acct-brand {gap:10px;font-size:17px;font-weight:720;letter-spacing:-.04em}
 .acct-auth h2 {font-size:25px;line-height:1.35;font-weight:660;letter-spacing:-.03em;margin:20px 0 6px}
 .acct-auth header p {font-size:13px}
@@ -622,9 +630,21 @@
 .acct-auth .id-mismatch {margin-top:-10px}
 .acct-dialog .id-hint {margin-top:-8px}
 .acct-center nav button {border-radius:10px;padding-block:min(11px,var(--row-pad));margin-bottom:5px}
-.acct-center nav button[aria-current] {color:var(--accent);box-shadow:0 1px 4px #151c4d0a,inset 0 0 0 1px var(--id-border)}
-.acct-title h2 {font-size:20px;letter-spacing:-.03em}
-.acct-title {padding:21px 26px}
+.acct-center nav button[aria-current] {
+  color:white;background:var(--action-fill);box-shadow:var(--action-shadow)
+}
+.acct-center nav button[aria-current] svg {color:inherit}
+.acct-title h2 {font-size:22px;letter-spacing:-.03em}
+.acct-title {
+  padding:22px 26px;
+  background:linear-gradient(118deg,var(--id-soft),var(--bg-elev));
+  position:relative;isolation:isolate;
+}
+.acct-title::before {
+  content:'';position:absolute;inset:0 0 0 30%;opacity:.2;z-index:-1;
+  background:linear-gradient(90deg,transparent,var(--accent));
+  mask:url('../contours.svg') center/100% 100%;
+}
 .acct-card {border-radius:var(--radius);background:var(--bg-elev);padding:var(--inset);box-shadow:var(--shadow)}
 .display-choice {
   display: flex;

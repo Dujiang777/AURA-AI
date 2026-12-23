@@ -1178,6 +1178,8 @@ export default function DebateView({
 
         <div className="db-studio">
           <div className="db-editor">
+            <div className="db-compose">
+            <h2 className="db-heading"><span>01</span>讨论方向</h2>
             <div className="db-kind" role="group" aria-label="讨论方向">
               {strategies.map(({ id, label, icon: Icon, hint }) => (
                 <button key={id} type="button" data-kind={id} aria-pressed={direction.id === id}
@@ -1188,7 +1190,7 @@ export default function DebateView({
             </div>
             <section className="db-pad">
               <div className="db-caption">
-                <label htmlFor="debate-topic">讨论议题</label>
+                <label className="db-heading" htmlFor="debate-topic"><span aria-hidden="true">02</span>讨论议题</label>
                 <span>{goal.length.toLocaleString()} / 4,000</span>
               </div>
               <textarea id="debate-topic" ref={topicField} value={goal} maxLength={4000}
@@ -1218,8 +1220,9 @@ export default function DebateView({
               </div>
             </section>
 
+            </div>
             <div className="db-caption db-roster">
-              <h2>参与模型 <em>{selectedModels.length} / {maxParticipants}</em></h2>
+              <h2 className="db-heading"><span>03</span>参与模型 <em>{selectedModels.length} / {maxParticipants}</em></h2>
               {pickables.length > 4 && <input type="search" placeholder="查找模型或供应商" aria-label="查找模型或供应商" className="field"
                 value={modelFilter} onChange={e => setModelFilter(e.target.value)} />}
             </div>
@@ -1255,6 +1258,22 @@ export default function DebateView({
               </div>
               <ModuleArt scene="debate" />
             </div>
+            {selectedModels.length > 0 && (
+              <ol className="db-lineup" aria-label="已选模型">
+                {selectedModels.map((model, index) => (
+                  <li key={model.key}>
+                    <div className="db-logo"><ProviderMark vendor={model.vendor} /></div>
+                    <div>
+                      <strong title={model.model}>{model.model}</strong>
+                      <small>P{index + 1} · {model.providerName}{model.key === reviewerKey && ' · 评审'}</small>
+                    </div>
+                    <button type="button" className="icon-btn" disabled={creating}
+                      aria-label={'移除参与模型 ' + model.model} title="从本次讨论中移除"
+                      onClick={() => togglePick(model.key)}><X size={14} /></button>
+                  </li>
+                ))}
+              </ol>
+            )}
             <div className="db-config">
               <div className="db-caption">
                 <h2>讨论轮数</h2>

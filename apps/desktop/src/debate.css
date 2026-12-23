@@ -6,35 +6,59 @@
 }
 .db-studio {display:grid;grid-template-columns:minmax(0,1fr) clamp(274px,28cqw,326px);gap:clamp(20px,2.4cqw,32px);align-items:start;margin-top:var(--space)}
 .db-editor {min-width:0}
-.db-kind {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:var(--space)}
+.db-compose {
+  background:var(--bg-elev);border:1px solid var(--line);
+  border-radius:20px;padding:var(--inset);box-shadow:var(--shadow);
+}
+.db-heading,.db-caption :is(h2,label).db-heading {
+  display:flex;align-items:center;gap:9px;font-weight:630;font-size:16px;
+}
+.db-heading > span:first-child,.db-pad .db-heading > span:first-child {
+  display:grid;place-items:center;color:var(--accent);background:var(--accent-soft);
+  border-radius:8px;width:29px;height:26px;font:600 12px var(--font-sans);
+}
+.db-lineup {
+  max-height:210px;overflow:auto;overscroll-behavior:contain;
+  border-bottom:1px solid var(--line);padding:5px var(--inset);
+}
+.db-lineup li {display:flex;align-items:center;gap:10px;padding:9px 0}
+.db-lineup li + li {border-top:1px solid var(--line)}
+.db-lineup li > div:nth-child(2) {flex:1;min-width:0}
+.db-lineup li :is(strong,small) {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.db-lineup strong {font-size:13px;font-weight:600}
+.db-lineup small {font-size:12px;color:var(--muted);margin-top:3px}
+.db-lineup button:hover {color:var(--danger);background:var(--danger-soft)}
+.db-kind {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:15px 0 var(--space)}
 .db-kind button,.db-grid button,.db-empty {display:flex;gap:9px;align-items:center;text-align:left;border:1px solid var(--line);border-radius:var(--radius);background:var(--bg-elev);padding:var(--row-pad) 13px;box-shadow:var(--shadow);transition:background .18s,border-color .18s,box-shadow .18s}
-.db-kind button {--kind:var(--accent);display:grid;grid-template-columns:auto 1fr;gap:8px;font-size:14px;font-weight:600;position:relative}
+.db-kind button {--kind:var(--accent);display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:min(14px,var(--inset)) 11px;font-size:14px;font-weight:600;position:relative;box-shadow:none}
 .db-kind button[data-kind=decision] {--kind:light-dark(#2464a9,#8ac2ff)}
 .db-kind button[data-kind=risk] {--kind:light-dark(#087769,#6bd6bb)}
 .db-kind button[data-kind=writing] {--kind:light-dark(#8848b9,#c898fa)}
 .db-kind button svg {color:var(--kind)}
 .db-kind small,.db-grid small,.db-empty small,.db-map small {display:block;color:var(--muted);font-size:12px;font-weight:400}
-.db-kind small {grid-column:1/-1}
+.db-kind button[aria-pressed=true]::after {
+  content:'';width:10px;height:10px;border-radius:50%;position:absolute;
+  right:10px;top:12px;background:var(--kind);box-shadow:0 0 0 3px color-mix(in srgb,var(--kind) 14%,transparent);
+}
 .db-kind button:hover,.db-grid button:hover {border-color:var(--line-strong);box-shadow:var(--db-elevation)}
 .db-kind [aria-pressed=true] {border-color:color-mix(in srgb,var(--kind) 62%,var(--line));background:linear-gradient(120deg,color-mix(in srgb,var(--kind) 10%,var(--bg-elev)),color-mix(in srgb,var(--kind) 3%,var(--bg-elev)));box-shadow:0 2px 6px color-mix(in srgb,var(--kind) 9%,transparent)}
 .db-kind [aria-pressed=true] span {color:var(--kind)}
-@container workspace (min-width:1020px) {
- .db-kind button {grid-template-columns:auto minmax(0,1fr)}
- .db-kind button > svg {
-   width:31px;height:31px;padding:7px;grid-row:1/3;border-radius:10px;
-   background:color-mix(in srgb,var(--kind) 10%,var(--bg-elev));
+@container workspace (min-width:931px) {
+ .db-kind button > svg {width:22px;height:22px;margin-bottom:5px;stroke-width:1.7}
+ .db-kind button[aria-pressed=true] {
+   background:linear-gradient(132deg,color-mix(in srgb,var(--kind) 9%,var(--bg-elev)),color-mix(in srgb,var(--kind) 17%,var(--bg-elev)));
  }
- .db-kind small {grid-column:2}
- .db-kind [aria-pressed=true] > svg {background:color-mix(in srgb,var(--kind) 16%,var(--bg-elev))}
 }
-.db-pad {border-radius:18px;background:var(--bg-elev);border:1px solid var(--line-strong);overflow:hidden;box-shadow:var(--db-elevation);transition:border-color .2s,box-shadow .2s}
-.db-pad:focus-within {border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft),var(--db-elevation)}
+.db-pad {border-top:1px solid var(--line)}
+.db-pad:focus-within .db-caption label {color:var(--accent)}
 .db-caption {display:flex;align-items:center;justify-content:space-between;gap:10px}
 .db-caption :is(h2,label),.db-config>label {font-size:14px;font-weight:600;color:var(--text)}
-.db-pad>.db-caption {padding:15px 17px 6px}
+.db-pad>.db-caption {padding:var(--space) 0 12px}
 .db-pad .db-caption span,.db-roster em {font:500 11.5px var(--font-mono,monospace);color:var(--faint)}
-.db-studio .db-pad textarea {background:transparent;display:block;width:100%;resize:vertical;height:clamp(115px,16vh,190px);min-height:84px;font-size:15px;line-height:1.85;padding:5px 17px;border:0;box-shadow:none;outline:none}
+.db-studio .db-pad textarea {background:transparent;display:block;width:100%;resize:vertical;height:clamp(109px,14vh,180px);min-height:84px;font-size:15px;line-height:1.85;padding:12px 14px;border:1px solid var(--line);background:var(--bg);border-radius:13px;outline:none}
 .db-pad textarea::placeholder {color:var(--faint)}
+.db-studio .db-pad textarea:focus {background:var(--bg-elev);border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.db-compose .db-pad-foot {background:none;border:0;padding:13px 0 0}
 .db-pad-foot {display:flex;align-items:center;gap:12px;justify-content:space-between;border-top:1px solid var(--line);background:var(--db-wash);padding:11px 16px;font-size:11.5px;color:var(--muted)}
 .db-pad-foot button,.db-tune :is(small,span),.db-scope>div {display:flex;align-items:center;gap:6px}
 .db-pad-foot button,.db-filters button {color:var(--accent);font-size:12px;font-weight:550;flex-shrink:0}
@@ -55,10 +79,10 @@
 .db-grid button[aria-pressed=true]>span,.db-rounds [aria-pressed=true] {color:white;background:var(--action)}
 .db-empty {padding:19px 16px;border-style:dashed;background:var(--panel);gap:12px}
 .db-options {border:1px solid var(--db-rule);border-radius:18px;overflow:hidden;box-shadow:var(--db-elevation);background:var(--bg-elev);min-width:0}
-.db-options .db-map {--tone:#6153db;--glint:#54adc5;position:relative;isolation:isolate;overflow:hidden;padding:19px;min-height:90px;display:flex;align-items:center;border-bottom:1px solid var(--db-rule);background:radial-gradient(ellipse 80% 120% at 95% 100%,color-mix(in srgb,var(--tone) 12%,transparent),transparent),var(--db-wash)}
+.db-options .db-map {--tone:#eae7ff;--glint:#73eced;position:relative;isolation:isolate;overflow:hidden;padding:var(--inset);min-height:106px;color:white;display:flex;align-items:center;border-bottom:1px solid var(--db-rule);background:linear-gradient(130deg,#494194,#6355c8 55%,#4b80bb)}
 .db-map:before {content:'';position:absolute;inset:0;z-index:-1;mask-image:linear-gradient(90deg,transparent 20%,black);background:radial-gradient(var(--line-strong) 1px,transparent 1px) 0 0/12px 12px}
-.db-map strong {font-size:18px;letter-spacing:-.03em;font-weight:640}
-.db-map small {margin-top:5px}
+.db-map strong {font-size:21px;letter-spacing:-.03em;font-weight:640}
+.db-map small {margin-top:6px;color:#f5f4ff;font-size:13px}
 .db-map .module-art {width:45%;right:0}
 .db-config {display:flex;flex-direction:column;gap:var(--space);padding:var(--inset)}
 .db-rounds {display:flex;gap:3px;border-radius:9px;background:var(--panel);padding:3px;border:1px solid var(--line)}
@@ -125,7 +149,8 @@
 .db-room .db-compare .db-copy {float:right}
 @container (max-width:930px) {
  .db-kind {grid-template-columns:repeat(2,1fr)}
- .db-kind button {display:flex;align-items:center;justify-content:center;padding:10px 6px}
+ .db-kind button {flex-direction:row;align-items:center;justify-content:center;padding:11px 6px}
+ .db-kind button[aria-pressed=true]::after {display:none}
  .db-kind small {display:none}
  .db-room .debate-live {grid-template-columns:1fr}
  .db-room .debate-live>aside {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));position:static}

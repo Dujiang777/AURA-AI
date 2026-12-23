@@ -1,0 +1,316 @@
+/* Theme picker shared by the title bar and account settings. */
+.app-bar .icon-btn.theme-trigger {width:auto;padding:0 9px;white-space:nowrap;font-size:12px}
+@container workspace (max-width:1160px) {
+  .app-bar .icon-btn.theme-trigger {width:30px;padding:0}
+  .theme-trigger span {display:none}
+  .app-bar .open-finder kbd {display:none}
+}
+@container workspace (min-width:900px) and (max-width:1030px) {
+  .app-bar .open-finder span {display:none}
+  .app-bar .icon-btn[aria-pressed] span {display:none}
+}
+.theme-dialog {
+  margin:auto;
+  width:min(660px, var(--window-width) - 36px);
+  max-height:calc(var(--window-height) - 36px);
+  overflow:auto;
+  border-radius:22px;
+  color:var(--text);
+  background:var(--bg-elev);
+  border:1px solid var(--line);
+  box-shadow:var(--float-shadow);
+}
+.theme-dialog::backdrop {backdrop-filter:blur(8px);background:light-dark(#12182d35,#0205108c)}
+.theme-dialog section {padding:22px 26px 19px}
+.theme-dialog header,.theme-dialog footer,.theme-dialog footer div,.theme-dialog footer button,.theme-caption {
+  display:flex;align-items:center;
+}
+.theme-dialog header {margin-bottom:19px;justify-content:space-between}
+.theme-dialog header h2 {font-size:19px;font-weight:650;letter-spacing:-.025em}
+.theme-dialog footer {
+  margin-top:22px;justify-content:space-between;flex-wrap:wrap;gap:8px;color:var(--muted);
+  border-top:1px solid var(--line);padding-top:17px;font-size:13px;
+}
+.theme-dialog footer div {gap:3px;border-radius:11px;background:var(--panel);padding:4px}
+.theme-dialog footer button {font-size:12px;gap:6px;padding:7px 12px;border-radius:8px}
+.theme-dialog footer button:hover {color:var(--text)}
+.theme-dialog footer button[aria-pressed=true] {color:var(--accent);background:var(--bg-elev);box-shadow:var(--shadow)}
+.theme-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.theme-grid button {
+  min-width:0;
+  background:var(--bg-elev);
+  box-shadow:inset 0 0 0 1px var(--line);
+  border-radius:13px;
+  overflow:hidden;
+  text-align:left;
+  transition:box-shadow .18s,transform .18s;
+}
+.theme-grid button:hover {transform:translateY(-2px);box-shadow:0 0 0 1px var(--line-strong),var(--lift)}
+.theme-grid button[aria-pressed=true] {box-shadow:0 0 0 2px var(--accent);background:var(--accent-soft);color:var(--accent)}
+.theme-caption {padding:11px 13px;font-size:13px;font-weight:570;gap:6px}
+.theme-caption small {font-size:10.5px;color:var(--faint);font-weight:400}
+.theme-caption svg {margin-left:auto}
+.theme-thumb {
+  display:block;
+  position:relative;
+  overflow:hidden;
+  isolation:isolate;
+  aspect-ratio:1.76;
+  container-type:inline-size;
+  background:linear-gradient(135deg,#e6eaff,#eee8fd 70%,#f9fbff);
+  background-size:cover;
+  box-shadow:inset 0 0 0 1px #00000008;
+}
+.theme-thumb .horizon {height:100%;mask-image:none;color-scheme:light}
+.theme-thumb .horizon .sun-disc {width:11%;top:31%}
+.theme-thumb .horizon .sky-flight {display:block}
+.theme-thumb .aura-symbol {width:100%;height:100%}
+[data-preview=space] .theme-thumb {background-image:url('/aura-orbit.png')}
+[data-preview=ink] .theme-thumb {background-image:url('/aura-ink.png')}
+[data-preview=aurora] .theme-thumb {background-image:url('/aura-aurora.png')}
+[data-preview=plain] .theme-thumb {background:linear-gradient(140deg,#e2e6eb,#f2f4f7)}
+.theme-paper {
+  position:absolute;
+  inset:17% 14% -4%;
+  border-radius:8px 8px 0 0;
+  background:linear-gradient(90deg,#f5f6f7 23%,#e0e2e5 23% 24%,white 24%);
+  box-shadow:0 2px 15px #1318251a;
+}
+.theme-paper::after {
+  position:absolute;
+  inset:20% 10% 19% 33%;
+  content:'';
+  background:linear-gradient(#3e4758 0 0) top left / 55% 14% no-repeat,
+    repeating-linear-gradient(#e1e4e9 0 2px,transparent 2px 8px) bottom left / 100% 57% no-repeat;
+}
+.acct-dialog .theme-grid {gap:11px}
+.acct-dialog .theme-caption {padding:8px 9px;font-size:12px}
+@media(max-width:800px) {
+  .acct-dialog .theme-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:540px) {
+  .theme-dialog .theme-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+/* Classic keeps the inset canvas, ribbon and horizontal starter row. */
+.aura-shell[data-scene=classic] {
+  --bar-height:59px;
+  background:linear-gradient(150deg,color-mix(in srgb,var(--accent) 3%,var(--rail)),var(--rail) 55%);
+  & .workspace-shell {
+    margin:9px 9px 9px 0;
+    border-radius:17px;
+    border:none;
+    box-shadow:0 0 0 1px color-mix(in srgb,var(--line) 85%,var(--line-strong)),0 3px 12px #121b3506;
+  }
+  & .workspace-shell > main:has(.launch) {
+    background:radial-gradient(ellipse 65% 380px at 65% 0,color-mix(in srgb,var(--accent) 6%,transparent),transparent),
+      linear-gradient(to bottom,var(--bg-elev),transparent 560px);
+  }
+  & .side-rail {background:transparent}
+  & .side-brand {margin-top:4px}
+  & .side-brand strong {font-size:18px}
+  & .side-brand .aura-mark {width:28px;height:28px}
+  & .side-rail .side-new {
+    height:36px;border-radius:10px;color:white;
+    background:linear-gradient(120deg,#2f3544,#1d2130 80%,color-mix(in srgb,var(--action) 25%,#191c29));
+    box-shadow:inset 0 1px #ffffff26,0 2px 5px #191c3724;
+    border:1px solid #19204035;font-size:13.5px;
+  }
+  & .side-rail .side-new:hover:not(:disabled) {background:color-mix(in srgb,var(--action) 30%,#222735)}
+  & .side-rail .side-new svg {color:white}
+  & .side-nav .nav-item {gap:10px;padding-inline:12px}
+  & .side-nav .nav-item svg {color:inherit;width:16px;height:16px}
+  & .side-nav .nav-item.active {color:var(--accent)}
+  & .side-nav .nav-item.active::before {
+    background:color-mix(in srgb,var(--accent) 10%,var(--bg-elev));
+    box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 6%,transparent);
+  }
+  & .side-rail:not(.is-collapsed) .nav-item.active::after {width:3px;height:46%;position:absolute;left:0;border-radius:4px}
+  & .side-rail .local-state {border:0}
+  & .side-rail .acct-trigger {background:color-mix(in srgb,var(--bg-elev) 75%,transparent);box-shadow:var(--shadow)}
+  & .side-rail .acct-trigger:hover {background:var(--bg-elev)}
+  & .app-bar .top-actions {border-left:0;padding-left:0}
+  & .app-bar .workspace-mode {height:33px}
+  & .app-bar .workspace-mode .segmented-item {height:auto}
+}
+[data-theme=dark] .aura-shell[data-scene=classic] .side-rail .side-new {background:var(--action-fill)}
+[data-density=compact] .aura-shell[data-scene=classic] {--bar-height:51px}
+.aura-shell[data-scene=classic][data-focus] .workspace-shell {margin:0;border-radius:0;box-shadow:none}
+.launch[data-scene=classic] {
+  max-width:950px;
+  margin:auto;
+  padding:0 clamp(18px,3.6cqw,42px) 36px;
+  & .launch-hero {padding-top:clamp(22px,5.5vh,78px)}
+  & .launch-intro {min-height:clamp(120px,17vh,182px);margin-bottom:10px;isolation:isolate}
+  & .launch-intro h1 {font-size:clamp(26px,4.1cqw,36px);font-weight:650;line-height:1.32}
+  & .launch-title {padding-left:4px}
+  & .launch-date {font-size:13px;letter-spacing:.025em;margin-bottom:12px}
+  & .quick-composer {
+    padding:20px 18px 15px;
+    border-radius:20px;
+    background:linear-gradient(var(--bg-elev),var(--bg-elev)) padding-box,
+      linear-gradient(115deg,color-mix(in srgb,var(--accent) 35%,var(--line)),var(--line-strong) 40%,color-mix(in srgb,var(--accent) 18%,var(--line))) border-box;
+    border-color:transparent;box-shadow:0 16px 42px -16px #27346724,0 2px 4px #17172c05;
+  }
+  & .quick-composer:focus-within {border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+  & .quick-input {min-height:86px}
+  & .launch-body {grid-template-columns:minmax(0,1fr);gap:clamp(28px,4.7vh,54px);margin-top:18px}
+  & .launch-shortcuts {grid-row:1}
+  & .launch-shortcuts h2 {display:none}
+  & .starter-grid {grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+  & .launch-starter {padding:var(--row-pad) 12px;gap:9px;min-height:calc(52px + var(--row-pad) * 2)}
+  & .launch-starter strong {font-size:14px}
+  & .launch-starter .starter-figure {opacity:.32;right:-15px;bottom:-12px}
+  & .launch-starter i {height:34px;width:34px;border-radius:10px}
+  & .launch-starter small {display:block;font-size:11.5px}
+}
+@container launch (max-width:805px) {
+  .launch[data-scene=classic] .launch-starter :is(small,.starter-arrow) {display:none}
+}
+@container launch (max-width:610px) {
+  .launch[data-scene=classic] .starter-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-height:785px) {
+  .launch[data-scene=classic] {
+    & .launch-hero {padding-top:9px}
+    & .launch-intro {min-height:108px;margin-bottom:7px}
+    & .launch-intro h1 {font-size:26px}
+    & .quick-input {min-height:66px}
+    & .quick-composer {padding:14px}
+    & .launch-starter {padding:10px;min-height:65px}
+    & .launch-body {gap:28px}
+  }
+}
+[data-density=compact] .launch[data-scene=classic] {
+  & .launch-hero {padding-top:12px}
+  & .launch-intro {min-height:104px;margin-bottom:8px}
+  & .launch-intro h1 {font-size:clamp(22px,3.5cqw,28px)}
+  & .quick-input {min-height:60px}
+  & .launch-body {gap:24px;margin-top:12px}
+}
+
+/* Paper, mineral pigments, evergreen accents. */
+html[data-scene=ink] {
+  --bg:light-dark(#f6f1e8,#151f1e);
+  --bg-elev:light-dark(#fffdf7,#202d2b);
+  --rail:light-dark(#f1ece3,#121a19);
+  --panel:light-dark(#f6f2e8,#243330);
+  --panel-strong:light-dark(#ede7db,#30413b);
+  --line:light-dark(#dfdacf,#394843);
+  --line-strong:light-dark(#ccc5b7,#536860);
+  --text:light-dark(#1d302d,#faf6ea);
+  --muted:light-dark(#4c5e56,#ccd7ce);
+  --faint:light-dark(#647168,#a8b5ac);
+  --wash:light-dark(#f9f0dc22,#0b1c1ae8);
+  --ink-image:url('/aura-ink.png');
+  --ink-font:'STSong','Songti SC','SimSun','Noto Serif SC',serif;
+  --shadow:0 4px 16px -9px #2c30291f;
+}
+html[data-scene=ink][data-accent=jade] {--action:light-dark(#336454,#2b7164);--accent:light-dark(#305f52,#a3dbbc)}
+.aura-shell[data-scene=ink] {
+  --section:var(--action);
+  background:var(--bg);
+  & .side-rail {background:var(--rail)}
+  & .side-rail .side-new {color:white;background:var(--action-fill);border-color:var(--action-line)}
+  & .side-rail .side-new svg {color:white}
+  & .side-nav .nav-item.active {color:var(--accent)}
+  & .side-nav .nav-item.active::before {background:var(--accent-soft);box-shadow:inset 0 0 0 1px #506c561f}
+  & .side-nav .nav-item.active::after {background:#cb734c}
+  & .app-bar {background:var(--bg-elev)}
+  & .workspace-shell main:has(.module-header,.ct-head,.sk-header) {
+    background:linear-gradient(var(--wash),var(--bg) 310px),
+      var(--ink-image) center top / 100% auto no-repeat;
+    background-attachment:local;
+  }
+  & .workspace-shell main:has(.module-header,.ct-head,.sk-header)::before {display:none}
+  & .launch::before {
+    content:'';
+    position:absolute;
+    inset:0;
+    z-index:-1;
+    pointer-events:none;
+    height:min(100%, max(510px, 66cqw));
+    background:linear-gradient(var(--wash),transparent 37%,var(--bg) 98%),
+      var(--ink-image) center top / cover no-repeat;
+  }
+  & .launch {--head:clamp(166px,24vh,263px)}
+  & .launch .quick-composer, & .conversation-list, & .launch-starter {
+    background:color-mix(in srgb,var(--bg-elev) 87%,transparent);
+    border:1px solid color-mix(in srgb,var(--line) 85%,var(--accent));
+    backdrop-filter:blur(17px);
+    box-shadow:inset 0 1px #ffffff14,0 7px 20px -10px #19291917;
+  }
+  & .launch .quick-composer:focus-within {border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+  & .launch-starter:hover {background:var(--bg-elev);border-color:var(--accent)}
+  & .launch-intro h1 {font-family:var(--ink-font);letter-spacing:.04em}
+  & .launch-date svg {color:light-dark(#b5563b,#efa182)}
+  & .launch .launch-shortcuts h2,& .launch .recent-head {
+    color:var(--text);
+    text-shadow:0 1px 6px var(--bg-elev);
+  }
+  & :is(.ct-utilization,.sk-banner,.db-map) {background:linear-gradient(125deg,#35574d,#417969);color:white}
+  & .launch-starter {--tint:var(--accent)}
+}
+[data-theme=dark] .aura-shell[data-scene=ink] .launch::before {
+  background:linear-gradient(105deg,#0a1616ed,#183d3496),var(--ink-image) center top / cover;
+  mask-image:linear-gradient(black 20%,transparent 95%);
+}
+@media(max-height:760px) {
+  .aura-shell[data-scene=ink] .launch {--head:148px}
+}
+[data-density=compact] .aura-shell[data-scene=ink] .launch {--head:145px}
+html[data-scene=ink] .acct-auth .horizon {
+  background:linear-gradient(var(--wash),var(--wash)),var(--ink-image) center top / cover no-repeat;
+}
+html[data-scene=ink] .acct-auth .horizon > *,
+html[data-scene=ink] .acct-auth .horizon::before {display:none}
+
+/* Clean, compact monochrome workspace. */
+html[data-scene=plain] {
+  --bg:light-dark(white,#17191c);
+  --bg-elev:light-dark(white,#1d1f22);
+  --panel:light-dark(#f6f6f7,#272a2e);
+  --line:light-dark(#e5e6e7,#34363b);
+  --shadow:none;
+  --lift:none;
+  --action-fill:var(--action);
+  --radius:9px;
+  --action-shadow:none;
+}
+.aura-shell[data-scene=plain] {
+  --section:var(--action);
+  & .side-rail {background:var(--panel)}
+  & .side-nav .nav-item.active::before {background:var(--action);box-shadow:none}
+  & .side-nav .nav-item.active::after, & .starter-figure, & .db-map svg, & .launch-date,
+  & .workspace-shell main:has(.module-header,.ct-head,.sk-header)::before {display:none}
+  & .workspace-shell main {background:var(--bg)}
+  & .sk-root .sk-banner {background:var(--action);min-height:auto;padding-block:18px}
+  & .launch {--head:clamp(86px,13vh,152px);max-width:1240px;margin:auto}
+  & .launch-intro h1 {font-size:clamp(22px,3.2cqw,30px);font-weight:600}
+  & .quick-composer {border:1px solid var(--line-strong);box-shadow:none;border-radius:14px}
+  & .quick-composer:focus-within {border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+  & .launch-starter {--tint:var(--accent);background:var(--bg-elev);min-height:68px;padding:13px}
+  & .launch-starter:hover {background:var(--panel)}
+  & .launch .conversation-list {border:none}
+  & .launch .conv-card {border-radius:0;padding-inline:4px}
+  & .conversation-list, & .workspace-shell :is(.module-header,.ct-head,.sk-header) {border-radius:0}
+  & :is(.db-map,.ct-utilization) {background:var(--action);color:white}
+  & .sk-root .sk-card {--skill-color:var(--accent);background:var(--bg-elev)}
+}
+html[data-scene=plain] .acct-auth .horizon {display:none}
+
+/* Lavender dusk. */
+html[data-scene=range] {
+  --bg:light-dark(#f5f5fc,#19182a);
+  --bg-elev:light-dark(#fff,#24223a);
+  --rail:light-dark(#f2f0fc,#151424);
+  --panel:light-dark(#f0eff9,#292841);
+  --panel-strong:light-dark(#e9e7f7,#363450);
+  --line:light-dark(#e2e0f2,#3e3a5b);
+}
+.aura-shell[data-scene=range] .side-rail {background:var(--rail)}
+.aura-shell[data-scene=range] .workspace-shell main:has(.module-header,.ct-head,.sk-header) {
+  background:radial-gradient(ellipse 48% 166px at 84% 86px,light-dark(#ffddd9,#584265),transparent),
+    linear-gradient(170deg,light-dark(#e1eaff,#332e50),transparent 310px);
+  background-attachment:local;
+}

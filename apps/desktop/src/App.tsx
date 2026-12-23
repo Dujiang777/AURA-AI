@@ -1,3 +1,4 @@
+import { ThemeContext, useWorkspaceTheme } from './components/Themes';
 import {
   lazy,
   Suspense,
@@ -41,21 +42,9 @@ const ProjectsView = lazy(() => import('./views/ProjectsView'));
 const ToolsView = lazy(() => import('./views/ToolsView'));
 const WorkflowsView = lazy(() => import('./views/WorkflowsView'));
 
-type Theme = 'dark' | 'light';
-const THEME_KEY = 'aura.theme';
 /** 在线时低频心跳；离线时快速重试，后端（sidecar）刚启动的那几秒能自动恢复 */
 const POLL_ONLINE_MS = 15_000;
 const POLL_OFFLINE_MS = 2_500;
-
-function readTheme(): Theme {
-  try {
-    const saved = window.localStorage.getItem(THEME_KEY);
-    if (saved === 'light' || saved === 'dark') return saved;
-  } catch {
-    /* 存储不可用时回退到浅色 */
-  }
-  return 'light';
-}
 
 function locate(view: ViewKey): { group: string; label: string } {
   for (const g of NAV_GROUPS) {
@@ -65,22 +54,23 @@ function locate(view: ViewKey): { group: string; label: string } {
   return { group: '工作台', label: '最近对话' };
 }
 
+// Fixed points keep the sky still when the dashboard or a streamed reply updates.
+const stars = (
+  <svg className="space-stars" aria-hidden="true">
+    {Array.from({ length: 38 }, (_, i) => (
+      <circle key={i}
+        cx={((i * 67.635 + 12) % 100) + '%'}
+        cy={((i * i * 37.892 + 4) % 85) + '%'}
+        r={i % 3 * .34 + .57}
+        style={{ animationDelay: -(i * 1.146 % 9) + 's' }}
+      />
+    ))}
+  </svg>
+);
+
 export default function App() {
-  const [theme, setTheme] = useState<Theme>(readTheme);
-  const [autoTheme, setAutoTheme] = useState(() => localStorage.getItem('aura.autoTheme') === '1');
-  function appearance(mode: Theme | 'system') {
-    localStorage.setItem('aura.autoTheme', mode === 'system' ? '1' : '0');
-    setAutoTheme(mode === 'system');
-    if (mode !== 'system') setTheme(mode);
-  }
-  useEffect(() => {
-    if (!autoTheme) return;
-    const media = matchMedia('(prefers-color-scheme: dark)');
-    const sync = () => setTheme(media.matches ? 'dark' : 'light');
-    sync();
-    media.addEventListener('change', sync);
-    return () => media.removeEventListener('change', sync);
-  }, [autoTheme]);
+  const preferences = useWorkspaceTheme();
+  const { theme, scene, appearance } = preferences;
   const [view, setView] = useState<ViewKey>('recent');
   const [taskEntry, setTaskEntry] = useState(false);
   const [finderOpen, setFinderOpen] = useState(false);
@@ -260,18 +250,6 @@ export default function App() {
     const timer = window.setTimeout(() => setNotice(null), 6000);
     return () => window.clearTimeout(timer);
   }, [notice]);
-
-  // ------------------------------------------------------------------ 主题
-
-  useLayoutEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    document.documentElement.style.colorScheme = theme;
-    try {
-      window.localStorage.setItem(THEME_KEY, theme);
-    } catch {
-      /* ignore */
-    }
-  }, [theme]);
 
   // ------------------------------------------------------------------ 对话操作
 
@@ -578,7 +556,7 @@ export default function App() {
     content = <TowerView onNavigate={navigate} openConversation={openConversation} />;
   } else if (view === 'recent') {
     content = inChat ? null : (
-      <RecentView
+      <RecentView scene={scene}
         taskEntry={taskEntry}
         status={status}
         loading={loading}
@@ -652,7 +630,7 @@ export default function App() {
     content = <PlannedView module={moduleInfo} onBack={() => setView('recent')} />;
   } else {
     content = (
-      <RecentView
+      <RecentView scene={scene}
         status={status}
         loading={loading}
         error={error}
@@ -677,13 +655,16 @@ export default function App() {
   }
 
   return (
+    <ThemeContext.Provider value={preferences}>
     <div
       className="aura-shell relative flex h-full w-full overflow-hidden"
+      data-scene={scene}
       data-focus={focusMode || undefined}
       data-view={inChat ? 'chat' : view}
     >
+      {scene === 'space' && theme === 'dark' && stars}
       <Sidebar
-        appearance={autoTheme ? 'system' : theme}
+        appearance={preferences.mode}
         onAppearance={appearance}
         view={view}
         collapsed={collapsed || focusMode}
@@ -790,5 +771,6 @@ export default function App() {
         />
       )}
     </div>
+    </ThemeContext.Provider>
   );
 }

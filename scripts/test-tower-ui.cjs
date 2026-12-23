@@ -107,6 +107,12 @@ async function main() {
   await page.locator('.ct-rule').waitFor({ state: 'detached' });
   await nav('AI 技能中心');
   const search = page.getByPlaceholder('搜索技能、作者或关键词');
+  const categories = page.locator('.sk-categories button');
+  await categories.filter({ hasText: '网站开发' }).click();
+  assert.equal(await page.locator('.sk-card').count(), 1);
+  await page.locator('.sk-card').getByText('网站开发').first().waitFor();
+  await categories.filter({ hasText: '全部' }).click();
+  assert(await page.locator('.sk-card').count() >= 5);
   await search.fill('Python');
   assert.equal(await page.locator('.sk-card').count(), 1);
   await press('安装');

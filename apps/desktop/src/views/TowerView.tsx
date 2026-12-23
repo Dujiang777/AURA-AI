@@ -16,7 +16,6 @@ import {
   Plus,
   Trash2,
   ArrowUpRight,
-  Radio,
   Wallet,
   PanelsTopLeft,
   ScrollText,
@@ -138,9 +137,9 @@ function Actions({ job, ask, agent }: { job: Job; ask: Ask; agent?: Agent }) {
 }
 
 function Meter({ data, select }: { data: Snapshot; select: (tab: Tab, group?: string) => void }) {
+  const { agents, running_agents: active } = data.counts;
+  const share = agents > 0 ? Math.min(active / agents, 1) : null;
   const cards = [
-    ['Agent 总数', data.counts.agents, Bot, 'agents', ''],
-    ['活跃 Agent', data.counts.running_agents, Radio, 'agents', ''],
     ['等待审批', data.counts.waiting, ShieldCheck, 'tasks', '待审批'],
     ['运行任务', data.counts.running, Play, 'tasks', '运行中'],
     ['已完成', data.counts.completed, CircleCheck, 'tasks', '已完成'],
@@ -150,8 +149,30 @@ function Meter({ data, select }: { data: Snapshot; select: (tab: Tab, group?: st
   ] as const;
   return (
     <div className="ct-counters">
+      <section className="ct-utilization" aria-label="Agent 活跃占比">
+        <div className="ct-gauge">
+          <svg viewBox="0 0 110 110" aria-hidden="true">
+            <circle cx="55" cy="55" r="52" strokeDasharray="1 4.445" strokeWidth="4" />
+            <circle cx="55" cy="55" r="44" strokeWidth="8" />
+            {share !== null && share > 0 && (
+              <circle className="ct-share" cx="55" cy="55" r="44" strokeWidth="8"
+                pathLength="1" strokeDasharray={share + ' 1'} transform="rotate(-90 55 55)" />
+            )}
+          </svg>
+          <strong>{share === null ? '—' : Math.round(share * 100) + '%'}</strong>
+          <span>活跃占比</span>
+        </div>
+        <div className="ct-agent-counts">
+          <button type="button" onClick={() => select('agents')}>
+            <span>Agent 总数</span><strong>{agents}</strong><ArrowUpRight size={15}/>
+          </button>
+          <button type="button" onClick={() => select('agents')}>
+            <span>活跃 Agent</span><strong>{active}</strong><ArrowUpRight size={15}/>
+          </button>
+        </div>
+      </section>
       {cards.map(([title, value, Icon, key, group]) => (
-        <button key={title} data-attention={group && Number(value) > 0 ? group : undefined} onClick={() => select(key, group)}>
+        <button key={title} type="button" className="ct-metric" data-attention={group && Number(value) > 0 ? group : undefined} onClick={() => select(key, group)}>
           <span>{title}</span>
           <Icon className="ct-metric-icon" aria-hidden="true" />
           <strong title={String(value)}>{value}</strong>

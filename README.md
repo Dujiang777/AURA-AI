@@ -4,11 +4,13 @@
 
 在一个窗口里与模型对话、检索项目资料、组织多个智能体评审方案。需要操作本机文件或运行命令时，你可以先检查执行计划，再决定是否批准。
 
-**下载 AURA AI v0.8.5**　Windows 10 / 11 x64 · EXE · 70.9 MiB
+**下载 AURA AI v0.8.6**　Windows 10 / 11 x64 · EXE · 76.2 MiB
 
-**[从 Gitee 下载](https://gitee.com/du-jiangjiang/aura-ai/releases/download/v0.8.5/AURA-AI-0.8.5-x64-setup.exe)**　·　**[从 GitHub 下载](https://github.com/Dujiang777/AURA-AI/releases/download/v0.8.5/AURA-AI-0.8.5-x64-setup.exe)**
+**[从 Gitee 下载](https://gitee.com/du-jiangjiang/aura-ai/releases/download/v0.8.6/AURA-AI-0.8.6-x64-setup.exe)**　·　**[从 GitHub 下载](https://github.com/Dujiang777/AURA-AI/releases/download/v0.8.6/AURA-AI-0.8.6-x64-setup.exe)**
 
-任选一个地址下载同一份安装包，双击安装，首次启动时按向导配置自己的模型。此版本未签名，可在 [Gitee 发行页](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.5) 或 [GitHub 发行页](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.5) 核对 SHA-256。
+任选一个地址下载同一份安装包，双击安装，首次启动时按向导配置自己的模型。此版本未签名，可在 [Gitee 发行页](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.6) 或 [GitHub 发行页](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.6) 核对 SHA-256。
+
+保留旧版 v0.8.5　[Gitee](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.5) · [GitHub](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.5)
 
 保留旧版 v0.8.4　[Gitee](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.4) · [GitHub](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.4)
 
@@ -24,7 +26,23 @@
 
 [快速开始](#快速开始) · [AI 技能中心](docs/SKILLS.md) · [AI 控制塔](docs/CONTROL_TOWER.md) · [用户手册](docs/user-guide.md) · [账户与权限](docs/ACCOUNTS.md) · [GitHub](https://github.com/Dujiang777/AURA-AI) · [Gitee](https://gitee.com/du-jiangjiang/aura-ai)
 
-![AURA AI v0.8.5 浅色工作台，使用隔离测试数据](docs/screenshots/workbench/home-v085.png)
+## v0.8.6 工作台主题
+
+点击顶栏右侧的 **调色盘 → 工作台主题**，选一张卡片立即切换。也可以从 **左下角头像 → 设置 → 外观与偏好** 进入。首次使用默认为经典浅色，升级后经典主题沿用原来的明暗偏好。
+
+![六套工作台主题的选择窗口](docs/screenshots/workbench/picker-v086.png)
+
+| 经典 · 浅灰侧栏与动态光带 | 星空 · 行星弧光与深色玻璃 |
+| --- | --- |
+| ![经典工作台](docs/screenshots/workbench/home-v086.png) | ![星空工作台](docs/screenshots/workbench/space-v086.png) |
+| **水墨 · 暖纸与青绿山水** | **极光 · 翡翠色夜空与雪峰** |
+| ![水墨工作台](docs/screenshots/workbench/ink-v086.png) | ![极光工作台](docs/screenshots/workbench/aurora-v086.png) |
+| **远山 · 淡紫色山峦与落日** | **极简 · 留白与紧凑列表** |
+| ![远山工作台](docs/screenshots/workbench/range-v086.png) | ![极简工作台](docs/screenshots/workbench/plain-v086.png) |
+
+每套主题单独记住浅色、深色或跟随系统。顶栏的太阳或月亮按钮可以快速切换当前主题的明暗。背景随安装包提供，离线可用。切换时保留当前页面、草稿和讨论室的参会模型。
+
+本版还增加了「数据分析」快捷入口。[多模型讨论室](docs/screenshots/workbench/discussion-v086.png) 可在侧栏移除参与模型，[技能中心](docs/screenshots/workbench/skills-v086.png) 可按分类和数量浏览，[控制塔](docs/screenshots/workbench/tower-v086.png) 在总览中显示活跃 Agent 占比。截图取自独立测试工作区。
 
 ## v0.8.5 工作台与外观
 
@@ -38,7 +56,7 @@
 
 最近对话按列表显示摘要、模型、消息数和最近更新时间。控制塔把八项运行指标集中到一个面板，点击各项可进入对应分区。讨论室把讨论方向、参与模型和发送范围分开显示，工作流与智能体团队共用列表和详情布局。
 
-[外观设置预览](docs/screenshots/workbench/appearance-v085.png) · [深色紧凑模式下的控制塔](docs/screenshots/workbench/tower-v085.png) · [旧版工作台操作实录](docs/screenshots/workbench/tour.gif)
+[v0.8.5 工作台](docs/screenshots/workbench/home-v085.png) · [外观设置预览](docs/screenshots/workbench/appearance-v085.png) · [深色紧凑模式下的控制塔](docs/screenshots/workbench/tower-v085.png) · [旧版工作台操作实录](docs/screenshots/workbench/tour.gif)
 
 ## v0.8.4 任务面板实时同步
 

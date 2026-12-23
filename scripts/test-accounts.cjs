@@ -111,6 +111,37 @@ async function test() {
   // Verify the host workspace and account entry survive narrow and wide layouts.
   const draft = page.getByLabel('输入你的问题或任务目标');
   await draft.fill('我的草稿');
+  const themeButton = page.getByRole('button', { name: '工作台主题', exact: true });
+  const choose = async (scene, scheme) => {
+    await themeButton.click();
+    await page.locator('.theme-dialog [data-preview=' + scene + ']').click();
+    await page.locator('.theme-dialog').waitFor({ state: 'detached' });
+    await page.locator('html[data-theme=' + scheme + '][data-scene=' + scene + ']').waitFor();
+    assert.equal(await draft.inputValue(), '我的草稿');
+  };
+  await page.locator('html[data-theme=light] .aura-shell[data-scene=classic] .launch-art').waitFor({ state: 'attached' });
+  await choose('range', 'light');
+  await page.locator('.launch .horizon').waitFor();
+  await choose('plain', 'light');
+  assert.equal(await page.locator('.launch .launch-art, .launch .horizon, .space-stars').count(), 0);
+  await choose('ink', 'light');
+  await choose('aurora', 'dark');
+  await choose('space', 'dark');
+  await page.locator('.space-stars').waitFor();
+  const toggle = page.getByRole('button', { name: '切换主题', exact: true });
+  await toggle.click();
+  await page.locator('html[data-theme=light]').waitFor();
+  await choose('classic', 'light');
+  await choose('space', 'light');
+  await toggle.click();
+  await page.locator('.space-stars').waitFor();
+  await choose('classic', 'light');
+  await themeButton.click();
+  await close();
+  await page.locator('.theme-dialog').waitFor({ state: 'detached' });
+  await click('数据分析');
+  assert.match(await draft.inputValue(), /分析下面的数据[^]*\n我的草稿$/);
+  console.log('PASS six themes, theme toggle, data analysis starter and draft retention');
   await click('任务规划');
   assert.match(await draft.inputValue(), /里程碑.*我的草稿/);
   assert(await page.getByRole('button', { name: '发起任务' }).isVisible());
@@ -290,6 +321,12 @@ async function test() {
   try {
     await mirror.goto(page.url());
     await mirror.locator('.local-state').waitFor();
+    await page.locator('.acct-dialog [data-preview=space]').click();
+    await mirror.locator('html[data-scene=space][data-theme=dark]').waitFor();
+    await mirror.reload();
+    await mirror.locator('html[data-scene=space][data-theme=dark]').waitFor();
+    await page.locator('.acct-dialog [data-preview=classic]').click();
+    await mirror.locator('html[data-scene=classic][data-theme=light]').waitFor();
     const palette = new Set();
     for (const [label, id] of [['海洋蓝', 'ocean'], ['石墨灰', 'graphite'], ['鸢尾紫', 'iris'], ['松石绿', 'jade']]) {
       await click(label);

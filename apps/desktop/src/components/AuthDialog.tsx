@@ -1,3 +1,4 @@
+import { Horizon } from './Horizon';
 import { useEffect, useRef, useState } from 'react';
 import {
   Eye,
@@ -222,13 +223,7 @@ export default function AuthDialog({ initial, first, mail, registration, ticket,
   return (
     <div className="acct-auth" data-mode={mode} aria-busy={busy}>
       <header>
-        <div className="id-orbit" aria-hidden="true">
-          <svg viewBox="0 0 440 104" preserveAspectRatio="none">
-            {Array.from({length: 15}, (_, i) => (
-              <path key={i} d={`M-20 ${i * 4} C82 ${110 - i * 5} 116 ${-25 + i * 6} 221 39 S370 ${132 - i * 6} 465 ${7 + 2 * i}`} />
-            ))}
-          </svg>
-        </div>
+        <Horizon />
         <div className="acct-brand"><LogoMark size={28} />AURA <span>AI</span></div>
         <h2>{t(titles[mode])}</h2>
         <p>{description[mode]}</p>

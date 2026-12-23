@@ -1,3 +1,4 @@
+import { ThemeButton } from './Themes';
 import { flushSync } from 'react-dom';
 import {
   ChevronLeft,
@@ -146,6 +147,7 @@ export default function TopBar({
           title={(focusMode ? '退出专注模式' : '专注模式') + ' (Ctrl + Shift + F)'} onClick={onFocusMode}>
           {focusMode ? <Minimize size={16} /> : <Maximize size={15} />}
         </button>
+        <ThemeButton />
         <button
           type="button"
           className="icon-btn"

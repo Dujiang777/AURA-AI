@@ -75,7 +75,7 @@ export default function Sidebar({
       <div className="side-brand">
         {!collapsed && (
           <>
-            <LogoMark size={28} />
+            <LogoMark size={32} />
             <strong>
               AURA <span>AI</span>
             </strong>
@@ -101,7 +101,7 @@ export default function Sidebar({
           title={online ? '新建对话' : '本地服务离线，暂不能新建对话'}
           className="primary-btn w-full side-new"
           aria-label="新建对话"
-          style={{ height: 36, padding: collapsed ? 0 : '0 12px', opacity: newChatDisabled ? 0.55 : 1 }}
+          style={{ padding: collapsed ? 0 : '0 12px', opacity: newChatDisabled ? 0.55 : 1 }}
         >
           {creating ? <RefreshCw size={15} className="animate-spin" /> : <SquarePen size={16} />}
           {!collapsed && <span>{creating ? '创建中…' : '新建对话'}</span>}
@@ -138,7 +138,7 @@ export default function Sidebar({
                     onClick={() => onNavigate(item.key)}
                     className={`nav-item ${active ? 'active' : ''} ${collapsed ? 'justify-center px-0' : ''}`}
                   >
-                    <Icon size={16} strokeWidth={1.75} className="shrink-0" />
+                    <Icon size={18} strokeWidth={1.75} className="shrink-0" />
                     {!collapsed && <span className="truncate">{item.label}</span>}
                   </button>
                 );
@@ -154,7 +154,7 @@ export default function Sidebar({
             className={`pulse-dot h-1.5 w-1.5 shrink-0 rounded-full ${online ? 'bg-ok text-ok' : loading ? 'bg-warn text-warn' : 'bg-danger text-danger'}`}
           />
           <span>{loading ? '正在连接本地服务…' : online ? '本地服务在线' : '本地服务离线'}</span>
-          <span className="mono ml-auto text-[10px] text-faint">v{version || '0.8.5'}</span>
+          <span className="mono ml-auto text-[10px] text-faint">v{version || '0.8.6'}</span>
         </button>
       )}
       <AccountEntry {...{ collapsed, online, version, appearance, onAppearance }} />

@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, type ReactNode } from 'react';
+import { useEffect, useState, useRef, type CSSProperties, type ReactNode } from 'react';
 import {
   Blocks,
   LayoutGrid,
@@ -77,9 +77,11 @@ const marks: Record<string, [LucideIcon, string]> = {
   'PPT 制作': [Presentation, '#cc6238'],
   文档处理: [FileText, '#4873b7'],
 };
+function skillMark(p: Skill): [LucideIcon, string] {
+  return p.name === 'quality-check' ? [ShieldCheck, '#238679'] : marks[p.category] || [Blocks, '#635bcb'];
+}
 function Mark({ p }: { p: Skill }) {
-  const [Icon, color] =
-    p.name === 'quality-check' ? [ShieldCheck, '#238679'] : marks[p.category] || [Blocks, '#635bcb'];
+  const [Icon, color] = skillMark(p);
   return (
     <span className="sk-mark" style={{ color }}>
       <Icon size={22} strokeWidth={1.7} />
@@ -557,6 +559,8 @@ function Center({ providers, navigate }: Props) {
   const selected = item ?? all[0],
     entry = find(selected.name);
   const pool = tab === 0 ? data.catalog : data.installed.map((x) => x.bundle);
+  const available = new Map<string, number>();
+  for (const p of pool) available.set(p.category, (available.get(p.category) || 0) + 1);
   const filtered = pool.filter(
     (p) =>
       (!onlyFavorites || favorites.includes(p.name)) &&
@@ -807,6 +811,17 @@ function Center({ providers, navigate }: Props) {
               </button>
             )}
           </div>
+          {available.size > 1 && (
+            <div className="sk-categories" role="group" aria-label="按技能分类浏览">
+              <button type="button" aria-pressed={!cat} onClick={() => category('')}>全部 <span>{pool.length}</span></button>
+              {Array.from(available, ([name, count]) => (
+                <button type="button" key={name} aria-pressed={cat === name}
+                  onClick={() => category(cat === name ? '' : name)}>
+                  {name} <span>{count}</span>
+                </button>
+              ))}
+            </div>
+          )}
           {!filtered.length && (
             <div className="sk-empty">
               <Blocks size={26} />
@@ -820,7 +835,7 @@ function Center({ providers, navigate }: Props) {
             {filtered.map((p) => {
               const it = find(p.name);
               return (
-                <article key={p.name} className="sk-card">
+                <article key={p.name} className="sk-card" style={{ '--skill-color': skillMark(p)[1] } as CSSProperties}>
                   <div className="sk-between">
                     <Mark p={p} />
                     <button type="button" className="sk-fav" aria-label={'收藏 ' + p.title}

@@ -4,6 +4,8 @@ import App from './App';
 import './styles.css';
 import { applyDisplay } from './components/AccountSettings';
 import './desktop.css';
+import './space.css';
+import './themes.css';
 
 applyDisplay();
 window.addEventListener('storage', ({ key }) => {

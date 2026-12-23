@@ -1,3 +1,4 @@
+import type { Scene } from '../components/Themes';
 import PromptLibrary from '../components/PromptLibrary';
 import { LaunchModel } from '../components/LaunchModel';
 import { buildModelOptions, type ModelOption } from '../lib/types';
@@ -6,7 +7,7 @@ import { useLocalSearch } from '../lib/useLocalSearch';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUp, ChevronLeft, ChevronRight, CornerUpLeft, X,
-  ArrowUpRight, CalendarDays,
+  ArrowUpRight, CalendarDays, ChartNoAxesCombined, WandSparkles,
   ChevronDown,
   Activity,
   PenLine,
@@ -27,6 +28,7 @@ import {
 import type { ConversationSummary, Provider, SystemStatus } from '../lib/types';
 import { PHASES } from '../lib/nav';
 
+import { Horizon } from '../components/Horizon';
 import { AuraSymbol } from '../components/AuraSymbol';
 
 const dateFormat = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric' });
@@ -76,9 +78,18 @@ const starters = [
     mode: 'task',
     text: '请把以下目标拆成可执行的步骤，标注里程碑和验收标准。目标是',
   },
+  {
+    title: '数据分析',
+    subtitle: '提取趋势与异常值',
+    icon: ChartNoAxesCombined,
+    mode: 'chat',
+    text: '分析下面的数据，先核对字段、单位和缺失项，再总结趋势、异常值与可验证的结论。不要补造数据。\n',
+  },
 ] as const;
 
+
 interface Props {
+  scene: Scene;
   taskEntry?: boolean;
   status: SystemStatus | null;
   loading: boolean;
@@ -119,6 +130,7 @@ function formatTime(ts: number): string {
 }
 
 export default function RecentView({
+  scene,
   taskEntry = false,
   status,
   loading,
@@ -191,7 +203,8 @@ export default function RecentView({
   };
 
   return (
-    <div className="launch">
+    <div className="launch" data-scene={scene}>
+      {scene === 'range' && <Horizon />}
       <section className="launch-hero fade-up">
         <div className="launch-intro">
           <div className="launch-title">
@@ -200,7 +213,7 @@ export default function RecentView({
               {mode === 'task' ? '想让团队完成什么？' : '今天想完成什么？'}
             </h1>
           </div>
-          <div className="launch-art" aria-hidden="true">
+          {scene === 'classic' && <div className="launch-art" aria-hidden="true">
             <svg className="launch-waves" viewBox="0 0 600 160" fill="none">
               {Array.from({ length: 22 }, (_, i) => (
                 <path key={i} d={`M0 ${95 + i * 1.9} C130 ${-15 + i * 7} 168 ${210 - i * 6} 305 ${82 - i * 1.6}
@@ -208,7 +221,7 @@ export default function RecentView({
               ))}
             </svg>
             <AuraSymbol task={mode === 'task'} />
-          </div>
+          </div>}
         </div>
         {resume && (
           <button type="button" className="resume-chat" onClick={() => onOpenConversation(resume.id)}>
@@ -292,43 +305,6 @@ export default function RecentView({
             </button>
           </div>
         </div>
-        <div className="starter-grid">
-          {starters.map(({ title, subtitle, icon: Icon, text, mode: next }, index) => (
-            <button
-              key={title}
-              type="button"
-              className="launch-starter"
-              disabled={!online || creating || creatingTask}
-              title={subtitle + ' · ' + text}
-              onClick={() => {
-                setMode(next);
-                setPrompt((current) => {
-                  const prefix = starters.find((s) => current.startsWith(s.text))?.text;
-                  return text + (prefix ? current.slice(prefix.length) : current);
-                });
-                input.current?.focus();
-              }}
-            >
-              <i>
-                <Icon size={18} strokeWidth={1.75} />
-              </i>
-              <span>
-                <strong>{title}</strong>
-                <small>{subtitle}</small>
-              </span>
-              <svg className="starter-figure" viewBox="0 0 84 76" aria-hidden="true">
-                {Array.from({length: 18}, (_,i) => {
-                  if (index === 0) return <ellipse key={i} cx="46" cy="49" rx="33" ry={7+i*.65}
-                    transform={`rotate(${i*6 - 83} 46 49)`}/>;
-                  if (index === 1) return <path key={i} d={`M${12+i*2.4} 75 l-10 -23 29 -26 10 23 -29 26Z`}/>;
-                  return <rect key={i} x={7+i*1.55} y={44-i*1.5} width="45" height="28" rx="6"
-                    transform={`rotate(${-18+i*.68} 41 42)`}/>;
-                })}
-              </svg>
-              <ArrowUpRight className="starter-arrow" size={15} aria-hidden="true" />
-            </button>
-          ))}
-        </div>
       </section>
 
       {error && (
@@ -351,6 +327,7 @@ export default function RecentView({
         </div>
       )}
 
+      <div className="launch-body">
       <section ref={list} className="launch-recent fade-up">
         <div className="recent-head">
           <h2>
@@ -453,12 +430,12 @@ export default function RecentView({
                     <span className="conv-meta">
                       <span className="truncate">{c.model_name || '未指定模型'}</span>
                       <span>{c.message_count ?? 0} 条消息</span>
-                      <time>{formatTime(c.updated_at)}</time>
                     </span>
                   </span>
                 </button>
 
-                <div className="flex shrink-0 flex-col items-end justify-center gap-1.5">
+                <div className="conv-actions flex shrink-0 flex-col items-end justify-center gap-1.5">
+                  <time>{formatTime(c.updated_at)}</time>
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
@@ -523,6 +500,48 @@ export default function RecentView({
           <button type="button" aria-label="下一页" disabled={page + 1 >= pages} onClick={() => turn(page + 1)}><ChevronRight size={15} /></button>
         </div>}
       </section>
+      <aside className="launch-shortcuts fade-up">
+        <h2><WandSparkles size={18} />快速开始</h2>
+        <div className="starter-grid">
+          {starters.map(({ title, subtitle, icon: Icon, text, mode: next }, index) => (
+            <button
+              key={title}
+              type="button"
+              className="launch-starter"
+              disabled={!online || creating || creatingTask}
+              title={subtitle + ' · ' + text}
+              onClick={() => {
+                setMode(next);
+                setPrompt((current) => {
+                  const prefix = starters.find((s) => current.startsWith(s.text))?.text;
+                  return text + (prefix ? current.slice(prefix.length) : current);
+                });
+                input.current?.focus();
+              }}
+            >
+              <i>
+                <Icon size={18} strokeWidth={1.75} />
+              </i>
+              <span>
+                <strong>{title}</strong>
+                <small>{subtitle}</small>
+              </span>
+              <svg className="starter-figure" viewBox="0 0 84 76" aria-hidden="true">
+                {Array.from({length: 18}, (_,i) => {
+                  if (index === 0) return <ellipse key={i} cx="46" cy="49" rx="33" ry={7+i*.65}
+                    transform={`rotate(${i*6 - 83} 46 49)`}/>;
+                  if (index === 1) return <path key={i} d={`M${12+i*2.4} 75 l-10 -23 29 -26 10 23 -29 26Z`}/>;
+                  if (index === 3) return <path key={i} d={`M0 ${60+i} Q20 ${68+i} 31 ${40+i} T84 ${21+i*2}`}/>;
+                  return <rect key={i} x={7+i*1.55} y={44-i*1.5} width="45" height="28" rx="6"
+                    transform={`rotate(${-18+i*.68} 41 42)`}/>;
+                })}
+              </svg>
+              <ArrowUpRight className="starter-arrow" size={15} aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+      </aside>
+      </div>
       <details className="launch-info">
         <summary>
           <Activity size={14} />

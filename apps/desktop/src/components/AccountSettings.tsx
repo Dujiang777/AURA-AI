@@ -1,3 +1,4 @@
+import { accents, applyAccent, ThemeGrid } from './Themes';
 import { useState, useSyncExternalStore, type ReactNode, type FormEvent } from 'react';
 import {
   UserRound,
@@ -105,7 +106,6 @@ export function Card({ title, children }: { title: string; children: ReactNode }
     </section>
   );
 }
-const accents = { iris: '鸢尾紫', ocean: '海洋蓝', jade: '松石绿', graphite: '石墨灰' };
 const densities = { normal: '舒适', compact: '紧凑' };
 
 function subscribeDisplay(update: () => void) {
@@ -143,6 +143,9 @@ function Preferences({ appearance, onAppearance }: AppearanceProps) {
   const [font, change] = useState(localStorage.getItem('aura.font') || 'inherit');
   return (
     <>
+      <Card title="工作台主题">
+        <ThemeGrid />
+      </Card>
       <Card title="外观">
         <div className="acct-themes">
           {(
@@ -231,13 +234,11 @@ function Preferences({ appearance, onAppearance }: AppearanceProps) {
 }
 export function applyDisplay() {
   const root = document.documentElement;
-  const accent = localStorage.getItem('aura.accent') || '';
-  root.dataset.accent = Object.hasOwn(accents, accent) ? accent : 'iris';
   root.dataset.density = localStorage.getItem('aura.density') === 'compact' ? 'compact' : 'normal';
   const scale = localStorage.getItem('aura.scale') || '1';
   root.style.zoom = scale;
   root.style.setProperty('--ui-scale', scale);
-  window.dispatchEvent(new Event('aura-display'));
+  applyAccent();
   const font = localStorage.getItem('aura.font');
   if (font && font !== 'inherit') root.style.setProperty('--font-sans', font);
   else root.style.removeProperty('--font-sans');
