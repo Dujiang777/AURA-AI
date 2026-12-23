@@ -1,6 +1,6 @@
 [project]
 name = "aura-backend"
-version = "0.8.1"
+version = "0.8.2"
 description = "AURA AI local backend: FastAPI + SQLAlchemy async + LangGraph orchestration"
 requires-python = ">=3.12"
 dependencies = [

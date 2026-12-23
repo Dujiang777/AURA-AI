@@ -1,4 +1,6 @@
-import { ProviderMark } from '../components/ModuleArt';
+import PromptLibrary from '../components/PromptLibrary';
+import { LaunchModel } from '../components/LaunchModel';
+import { buildModelOptions, type ModelOption } from '../lib/types';
 import { useDraft } from '../lib/useDraft';
 import { useLocalSearch } from '../lib/useLocalSearch';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -12,7 +14,6 @@ import {
   ListChecks,
   MessagesSquare,
   Check,
-  Cpu,
   MessageSquare,
   RefreshCw,
   Search,
@@ -31,21 +32,21 @@ import { AuraSymbol } from '../components/AuraSymbol';
 const starters = [
   {
     title: '内容创作',
-    subtitle: '灵感、大纲与文案',
+    subtitle: '从想法整理成大纲',
     icon: PenLine,
     mode: 'chat',
     text: '帮我拟一份文章大纲，列出核心观点和适合的案例。主题是',
   },
   {
     title: '代码助手',
-    subtitle: '编写、解释与调试',
+    subtitle: '解释代码并给出改法',
     icon: Code2,
     mode: 'chat',
     text: '请帮我分析这段代码，解释它的作用，指出可以改进的地方，并给出示例。\n',
   },
   {
     title: '任务规划',
-    subtitle: '拆分目标，规划步骤',
+    subtitle: '拆解目标与验收标准',
     icon: ListChecks,
     mode: 'task',
     text: '请把以下目标拆成可执行的步骤，标注里程碑和验收标准。目标是',
@@ -66,7 +67,7 @@ interface Props {
   creating: boolean;
   creatingTask: boolean;
   onRetry: () => void;
-  onNewChat: (prompt?: string) => Promise<void> | void;
+  onNewChat: (prompt?: string, option?: ModelOption) => Promise<void> | void;
   onNewTask: (goal: string) => Promise<void> | void;
   onOpenConversation: (id: string, summary?: ConversationSummary, query?: string) => void;
   onDeleteConversation: (id: string) => Promise<void> | void;
@@ -132,12 +133,14 @@ export default function RecentView({
   const readyCount = status ? status.features.filter((f) => f.status === 'ready').length : 0;
   const donePhases = PHASES.filter((p) => p.status === 'done').length;
 
-  const defaultProvider = useMemo(() => {
-    const enabled = providers.filter((p) => p.enabled);
-    return enabled.find((p) => p.is_default) ?? enabled[0] ?? null;
-  }, [providers]);
-  const enabledProviders = providers.filter((p) => p.enabled);
+  const [chosen, choose] = useDraft('home-model');
+  const models = useMemo(() => buildModelOptions(providers.filter(p => p.enabled)), [providers]);
+  const modelKey = (o: ModelOption) => JSON.stringify([o.providerId, o.model]);
+  const selected = chosen ? models.find(o => modelKey(o) === chosen) : models[0];
+  const enabledProviders = providers.filter(p => p.enabled);
   const hasProvider = enabledProviders.length > 0;
+  const limit = mode === 'task' ? 4000 : 32000;
+  const over = prompt.trim().length - limit;
   const online = Boolean(status) && !error;
 
   const remote = !!(query.trim() || kind || onlyPinned || page);
@@ -153,13 +156,13 @@ export default function RecentView({
     list.current?.scrollIntoView({ block: 'start' });
   };
 
-  const canSend = online && hasProvider && !creating && !creatingTask && prompt.trim().length > 0;
+  const canSend = online && hasProvider && (mode === 'task' || !!selected) && over <= 0 && !creating && !creatingTask && prompt.trim().length > 0;
 
   const submit = () => {
     if (!canSend) return;
     const text = prompt.trim();
     if (mode === 'task') void onNewTask(text);
-    else void onNewChat(text);
+    else void onNewChat(text, selected);
   };
 
   return (
@@ -209,7 +212,8 @@ export default function RecentView({
           />
           {prompt.length > 0 && (
             <div className="draft-hint">
-              <span>{prompt.length} 字符</span>
+              {over > 0 ? <span className="text-danger" role="alert">超出 {over} 字符</span> :
+                <span>{prompt.length.toLocaleString()} 字符</span>}
               <span>{online && !hasProvider ? '配置模型后即可发送，草稿会在本次使用中保留' : 'Shift + Enter 换行'}</span>
             </div>
           )}
@@ -238,24 +242,10 @@ export default function RecentView({
                 任务 · 多智能体
               </button>
             </div>
-            <button
-              className="model-quick"
-              type="button"
-              onClick={onOpenModels}
-              title={
-                hasProvider
-                  ? `默认模型 · ${defaultProvider?.name} / ${defaultProvider?.default_model}，前往模型中心`
-                  : '尚未配置模型服务，前往模型中心添加'
-              }
-            >
-              {hasProvider && defaultProvider ? (
-                <span className="h-4 w-4 shrink-0"><ProviderMark vendor={defaultProvider.vendor || defaultProvider.kind} /></span>
-              ) : <Cpu size={15} />}
-              <span className="truncate">
-                {hasProvider ? defaultProvider?.default_model || defaultProvider?.name : '配置模型'}
-              </span>
-              <ArrowUpRight size={13} />
-            </button>
+            <PromptLibrary input={input} draft={prompt} surface={mode === 'task' ? 'task' : 'chat'}
+              limit={limit} onInsert={setPrompt} disabled={creating || creatingTask} />
+            <LaunchModel options={models} current={selected} task={mode === 'task'} disabled={creating || creatingTask}
+              choose={option => { choose(modelKey(option)); input.current?.focus(); }} manage={onOpenModels}/>
             <button
               type="button"
               className="primary-btn quick-submit"
@@ -273,7 +263,7 @@ export default function RecentView({
           </div>
         </div>
         <div className="starter-grid">
-          {starters.map(({ title, subtitle, icon: Icon, text, mode: next }) => (
+          {starters.map(({ title, subtitle, icon: Icon, text, mode: next }, index) => (
             <button
               key={title}
               type="button"
@@ -296,6 +286,15 @@ export default function RecentView({
                 <strong>{title}</strong>
                 <small>{subtitle}</small>
               </span>
+              <svg className="starter-figure" viewBox="0 0 84 76" aria-hidden="true">
+                {Array.from({length: 18}, (_,i) => {
+                  if (index === 0) return <ellipse key={i} cx="46" cy="49" rx="33" ry={7+i*.65}
+                    transform={`rotate(${i*6 - 83} 46 49)`}/>;
+                  if (index === 1) return <path key={i} d={`M${12+i*2.4} 75 l-10 -23 29 -26 10 23 -29 26Z`}/>;
+                  return <rect key={i} x={7+i*1.55} y={44-i*1.5} width="45" height="28" rx="6"
+                    transform={`rotate(${-18+i*.68} 41 42)`}/>;
+                })}
+              </svg>
               <ArrowUpRight className="starter-arrow" size={15} aria-hidden="true" />
             </button>
           ))}
@@ -326,7 +325,7 @@ export default function RecentView({
         <div className="recent-head">
           <h2>
             <button type="button" aria-pressed={!onlyPinned} onClick={() => { setOnlyPinned(false); setPage(0); }}>
-              最近对话
+              最近对话 {total > 0 && <span className="recent-count" aria-hidden="true">{total}</span>}
             </button>
           </h2>
           <button type="button" aria-pressed={onlyPinned} onClick={() => { setOnlyPinned(true); setPage(0); }}>

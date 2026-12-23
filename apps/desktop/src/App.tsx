@@ -20,16 +20,16 @@ import Sidebar from './components/Sidebar';
 import TopBar, { type AppMode } from './components/TopBar';
 import { ApiError, apiDelete, apiGet, apiPatch, apiPost, fetchSystemStatus } from './lib/api';
 import { MODULES, NAV_GROUPS, type ViewKey } from './lib/nav';
-import type { ConversationSummary, Provider, SystemStatus, TaskInfo, TaskViewState } from './lib/types';
+import type { ConversationSummary, ModelOption, Provider, SystemStatus, TaskInfo, TaskViewState } from './lib/types';
 import AgentsView from './views/AgentsView';
 import ChatView from './views/ChatView';
-import ModelCenterView from './views/ModelCenterView';
 import PlannedView from './views/PlannedView';
 import RecentView from './views/RecentView';
 import SettingsView from './views/SettingsView';
 import WorkspaceView from './views/WorkspaceView';
 
 const DebateView = lazy(() => import('./views/DebateView'));
+const ModelCenterView = lazy(() => import('./views/ModelCenterView'));
 const HistoryView = lazy(() => import('./views/HistoryView'));
 const KnowledgeView = lazy(() => import('./views/KnowledgeView'));
 const SkillsView = lazy(() => import('./views/SkillsView'));
@@ -264,7 +264,7 @@ export default function App() {
 
   // ------------------------------------------------------------------ 对话操作
 
-  const startNewChat = async (prompt?: string) => {
+  const startNewChat = async (prompt?: string, option?: ModelOption) => {
     if (creatingChat) return;
     if (providers.filter((p) => p.enabled).length === 0) {
       setMode('collab');
@@ -275,8 +275,10 @@ export default function App() {
     }
     setCreatingChat(true);
     try {
-      const res = await apiPost<{ conversation: ConversationSummary }>('/api/v1/conversations', {}, 20000);
+      const res = await apiPost<{ conversation: ConversationSummary }>('/api/v1/conversations',
+        option ? { provider_id: option.providerId, model: option.model } : {}, 20000);
       if (prompt) forgetDraft('home');
+      forgetDraft('home-model');
       setPendingPrompt(prompt && prompt.trim() ? prompt.trim() : null);
       setTaskView(null);
       setMessageSearch(null);
@@ -539,7 +541,7 @@ export default function App() {
         creating={creatingChat}
         creatingTask={creatingTask}
         onRetry={() => void load(true)}
-        onNewChat={(prompt) => startNewChat(prompt)}
+        onNewChat={startNewChat}
         onNewTask={(goal) => startNewTask(goal)}
         onOpenConversation={openConversation}
         onDeleteConversation={(id) => deleteConversation(id)}
@@ -611,7 +613,7 @@ export default function App() {
         creating={creatingChat}
         creatingTask={creatingTask}
         onRetry={() => void load(true)}
-        onNewChat={(prompt) => startNewChat(prompt)}
+        onNewChat={startNewChat}
         onNewTask={(goal) => startNewTask(goal)}
         onOpenConversation={openConversation}
         onDeleteConversation={(id) => deleteConversation(id)}

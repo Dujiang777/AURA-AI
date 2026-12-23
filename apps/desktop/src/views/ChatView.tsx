@@ -1,9 +1,11 @@
 import { useDraft } from '../lib/useDraft';
+import PromptLibrary from '../components/PromptLibrary';
 import { ProviderMark } from '../components/ModuleArt';
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
   CodeXml, ListChecks, GitCompare, PanelsTopLeft, Route, Database,
   ArrowLeft,
+  CornerDownLeft,
   Check,
   ChevronDown,
   ChevronRight,
@@ -697,6 +699,11 @@ export default function ChatView({
     const attText = attachmentBlock(attachments);
     const content = [text, attText].filter(Boolean).join('\n\n');
     if (!content || streaming || creatingTask || (!conv && !opts?.ready)) return;
+    const limit = mode === 'task' ? 4000 : 32000;
+    if (content.length > limit) {
+      setActionError(`输入内容和附件合计超过上限 ${content.length - limit} 个字符，请精简后再发送。`);
+      return;
+    }
     if (mode === 'task') {
       if (!raw) setInput('');
       if (!task) void sendTask(content);
@@ -1113,7 +1120,14 @@ export default function ChatView({
           {visibleMessages.map((m) => {
             if (m.role === 'user') {
               return (
-                <div key={m.id} className="fade-up flex justify-end">
+                <div key={m.id} className="user-turn fade-up flex items-center justify-end gap-2">
+                  {!isTaskConv && <button type="button" className="icon-btn reuse-turn"
+                    aria-label="复用这条提问" title="追加到输入框，编辑后再发送"
+                    disabled={creatingTask}
+                    onClick={() => {
+                      setInput(old => old.trim() ? old.trimEnd() + '\n\n' + m.content : m.content);
+                      textareaRef.current?.focus();
+                    }}><CornerDownLeft size={15}/></button>}
                   <div className="user-bubble max-w-[78%] whitespace-pre-wrap break-words text-[13.5px] leading-[1.75]">{m.content}</div>
                 </div>
               );
@@ -1368,6 +1382,9 @@ export default function ChatView({
               </button>
             </div>
 
+            <PromptLibrary input={textareaRef} draft={input} onInsert={setInput} surface={mode}
+              limit={(mode === 'task' ? 4000 : 32000) - (attachments.length ? attachmentBlock(attachments).length + 2 : 0)}
+              disabled={loading || creatingTask || !!loadError}/>
             <input
               ref={attachInputRef}
               type="file"

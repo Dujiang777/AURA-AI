@@ -16,6 +16,7 @@ from sqlalchemy import JSON, BigInteger, Boolean, Float, ForeignKey, Index, Inte
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from .account_tables import register_accounts_v1
 from .account_control_tables import register_account_controls
+from .prompt_tables import register_prompts
 from .skill_tables import register_skills_v1
 from .tower_tables import register_tower_v1
 
@@ -42,6 +43,7 @@ class Base(DeclarativeBase):
 
 register_accounts_v1(Base.metadata)
 register_account_controls(Base.metadata)
+register_prompts(Base.metadata)
 register_tower_v1(Base.metadata)
 register_skills_v1(Base.metadata)
 

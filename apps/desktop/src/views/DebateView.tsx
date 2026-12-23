@@ -1,5 +1,6 @@
 import '../debate.css';
 import { useDraft } from '../lib/useDraft';
+import PromptLibrary from '../components/PromptLibrary';
 import { ModuleArt, ProviderMark } from '../components/ModuleArt';
 import ModuleHeader from '../components/ModuleHeader';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -1196,6 +1197,8 @@ export default function DebateView({
                   }
                 }} placeholder={direction.placeholder} />
               <div className="db-pad-foot">
+                <PromptLibrary input={topicField} draft={goal} surface="debate" limit={4000} disabled={creating}
+                  onInsert={value => { setGoal(value); setFormError(null); }}/>
                 {!goal.trim() ? (
                   <button type="button" onClick={() => { setGoal(direction.example); topicField.current?.focus(); }}>
                     <Sparkles size={13} />填入示例

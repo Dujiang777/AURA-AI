@@ -132,6 +132,15 @@ export default function AccountEntry({ collapsed, online, version, ...appearance
     if (id === generation.current) set(state);
   }, []);
   useEffect(() => {
+    const requestLogin = () => {
+      if (auth || tab || !online) return;
+      open(false);
+      void refresh().then(() => show('login')).catch(() => notify('无法连接本地账户服务'));
+    };
+    window.addEventListener('aura-open-login', requestLogin);
+    return () => window.removeEventListener('aura-open-login', requestLogin);
+  }, [auth, tab, online, refresh]);
+  useEffect(() => {
     if (!online) return;
     const sync = () => void refresh().catch(() => {});
     sync();

@@ -375,6 +375,7 @@ async function test() {
   await find('未登录用户').waitFor();
   console.log('PASS signup verification and password reset using isolated mail adapter');
   assert.equal(page.url(), 'http://localhost:15421/');
+  await require('./check-prompt-ui.cjs')(page);
   assert.deepEqual(errors, []);
   console.log('PASS account UI, roles, MFA, virtual passkey, device persistence, logout');
 }

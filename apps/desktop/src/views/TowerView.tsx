@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import WorkspaceAccess from '../components/WorkspaceAccess';
 import {
   Radar,
   RefreshCw,
@@ -1135,7 +1136,7 @@ export default function TowerView({ onNavigate, openConversation }: Props) {
           <RefreshCw size={14} />
         </button>
       </div>
-      {problem && (
+      {!data && state === '未授权' ? <WorkspaceAccess tower retry={refresh}/> : problem && (
         <div className="ct-error">
           {problem} {data && '下方为上次快照。'}
         </div>

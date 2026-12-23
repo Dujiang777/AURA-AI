@@ -37,7 +37,8 @@ import {
 } from 'lucide-react';
 import type { Provider } from '../lib/types';
 import type { ViewKey } from '../lib/nav';
-import { apiGet, apiPost } from '../lib/api';
+import { apiGet, apiPost, ApiError } from '../lib/api';
+import WorkspaceAccess from '../components/WorkspaceAccess';
 import { Dialog } from '../components/TowerParts';
 import {
   api,
@@ -435,9 +436,16 @@ function Center({ providers, navigate }: Props) {
   const picker = useRef<HTMLInputElement>(null),
     directory = useRef<HTMLInputElement>(null),
     root = useRef<HTMLDivElement>(null);
+  const [denied, setDenied] = useState(false);
   async function refresh() {
-    const d = await apiGet<Store>(api, 20000);
-    set(d);
+    try {
+      const d = await apiGet<Store>(api, 20000);
+      setDenied(false);
+      set(d);
+    } catch (e) {
+      setDenied(e instanceof ApiError && e.status === 403);
+      throw e;
+    }
   }
   useEffect(() => {
     void refresh().catch((e) => fail(e.message));
@@ -522,6 +530,8 @@ function Center({ providers, navigate }: Props) {
       );
     });
   }
+  if (denied) return <div className="sk-root fade-up"><h1>AI 技能中心</h1>
+    <WorkspaceAccess retry={() => void work(refresh)} /></div>;
   if (!state)
     return (
       <div className="sk-root fade-up">

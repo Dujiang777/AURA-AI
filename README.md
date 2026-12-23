@@ -4,11 +4,13 @@
 
 在一个窗口里与模型对话、检索项目资料、组织多个智能体评审方案。需要操作本机文件或运行命令时，你可以先检查执行计划，再决定是否批准。
 
-**下载 AURA AI v0.8.1**　Windows 10 / 11 x64 · EXE · 70.9 MiB
+**下载 AURA AI v0.8.2**　Windows 10 / 11 x64 · EXE · 70.9 MiB
 
-**[从 Gitee 下载](https://gitee.com/du-jiangjiang/aura-ai/releases/download/v0.8.1/AURA-AI-0.8.1-x64-setup.exe)**　·　**[从 GitHub 下载](https://github.com/Dujiang777/AURA-AI/releases/download/v0.8.1/AURA-AI-0.8.1-x64-setup.exe)**
+**[从 Gitee 下载](https://gitee.com/du-jiangjiang/aura-ai/releases/download/v0.8.2/AURA-AI-0.8.2-x64-setup.exe)**　·　**[从 GitHub 下载](https://github.com/Dujiang777/AURA-AI/releases/download/v0.8.2/AURA-AI-0.8.2-x64-setup.exe)**
 
-任选一个地址下载同一份安装包，双击安装，首次启动时按向导配置自己的模型。此版本未签名，可在 [Gitee 发行页](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.1) 或 [GitHub 发行页](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.1) 核对 SHA-256。
+任选一个地址下载同一份安装包，双击安装，首次启动时按向导配置自己的模型。此版本未签名，可在 [Gitee 发行页](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.2) 或 [GitHub 发行页](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.2) 核对 SHA-256。
+
+保留旧版 v0.8.1　[Gitee](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.1) · [GitHub](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.1)
 
 保留旧版 v0.8.0　[Gitee](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.0) · [GitHub](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.0)
 
@@ -19,6 +21,20 @@
 ![AURA AI 工作台操作实录，展示任务模式、智能体切换、工作流依赖图与深色主题](docs/screenshots/workbench/tour.gif)
 
 [浅色工作台原图](docs/screenshots/workbench/home.png) · [深色工作台原图](docs/screenshots/workbench/dark.png)
+
+## v0.8.2 提示词库与模型快选
+
+在工作台、对话或讨论室按 `Ctrl + /` 打开提示词库。用内置的 11 个模板起步，也可以把正在写的内容存成自己的模板。
+
+| 工作台 | 填写变量与预览 |
+| --- | --- |
+| [![快捷卡片与提示词库入口](docs/screenshots/prompts-v082/home.png)](docs/screenshots/prompts-v082/home.png) | [![从模板生成产品方案提示词](docs/screenshots/prompts-v082/library.png)](docs/screenshots/prompts-v082/library.png) |
+
+- 把「请给 {{读者}} 写一份关于 {{主题}} 的简报」保存一次，每次只填写读者和主题。支持按名称或正文查找、收藏、复制和另存为新模板。
+- 用 `Ctrl + Enter` 将预览插入草稿。已有内容时默认追加，可手动选择替换。检查后再发送。访客共用本机模板，登录后使用各自的个人模板库。
+- 在普通对话的首页直接搜索和选择模型，只影响即将创建的对话。多智能体任务沿用团队配置。把指针移到之前的提问上，可将原文追加到输入框继续编辑。
+
+[提示词库操作说明](docs/PROMPTS.md) · [深色预览](docs/screenshots/prompts-v082/dark.png)
 
 ## v0.8.1 本地账户与用户状态
 

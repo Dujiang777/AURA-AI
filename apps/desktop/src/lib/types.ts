@@ -240,7 +240,8 @@ export function buildModelOptions(providers: Provider[]): ModelOption[] {
   const sorted = [...providers].sort((a, b) => Number(b.is_default) - Number(a.is_default) || a.created_at - b.created_at);
   for (const p of sorted) {
     const catalog = (p.models ?? []).filter((m) => m.enabled !== false).map((m) => m.model_id);
-    const models = [p.default_model, ...p.fallback_models, ...catalog].filter(Boolean);
+    const disabled = new Set((p.models ?? []).filter(m => m.enabled === false).map(m => m.model_id));
+    const models = [p.default_model, ...p.fallback_models, ...catalog].filter(m => m && !disabled.has(m));
     for (const model of Array.from(new Set(models))) {
       out.push({ providerId: p.id, providerName: p.name, vendor: p.vendor || p.kind, model, isDefaultProvider: p.is_default, enabled: p.enabled });
     }
