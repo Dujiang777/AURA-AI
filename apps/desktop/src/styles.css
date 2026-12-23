@@ -6,55 +6,88 @@
 @import './surfaces.css';
 
 /* Shared surfaces, controls and typography */
+:root, [data-accent='iris'] {
+  --accent: light-dark(#534ece, #acaaff);
+  --action: light-dark(#534ece, #5d56ce);
+}
 :root {
   --accent-soft: color-mix(in srgb, var(--accent) 9%, transparent);
+  --action-fill: linear-gradient(160deg, color-mix(in srgb, var(--action) 90%, white), var(--action) 85%);
+  --action-line: color-mix(in srgb, var(--action) 87%, black);
+  --action-shadow: inset 0 1px #ffffff24, 0 2px 4px color-mix(in srgb, var(--action) 15%, transparent);
   --ok-soft: color-mix(in srgb, var(--ok) 8%, transparent);
   --danger-soft: color-mix(in srgb, var(--danger) 8%, transparent);
-  --action: var(--accent);
   --spectrum: var(--accent);
   --glass: var(--bg-elev);
+  /* CSS zoom scales viewport units inside native dialogs. */
+  --window-width: calc(100vw / var(--ui-scale, 1));
+  --window-height: calc(100dvh / var(--ui-scale, 1));
+  --radius: 15px;
+  --inset: 20px;
+  --space: 20px;
+  --row-pad: 15px;
+  --control: 35px;
+  accent-color: var(--action);
+}
+[data-accent='ocean'] {
+  --accent: light-dark(#1962bc, #86baff);
+  --action: light-dark(#185fae, #2066b7);
+}
+[data-accent='jade'] {
+  --accent: light-dark(#087568, #64d9bf);
+  --action: light-dark(#057267, #097468);
+}
+[data-accent='graphite'] {
+  --accent: light-dark(#384453, #d0d7e3);
+  --action: light-dark(#333f52, #506078);
+}
+[data-density='compact'] {
+  --inset: 14px;
+  --space: 14px;
+  --row-pad: 9px;
+  --control: 31px;
+  --radius: 12px;
 }
 [data-theme='light'] {
   color-scheme: light;
-  --bg: #fff;
+  --bg: #f7f8fa;
   --bg-elev: #fff;
-  --rail: #f7f8fa;
-  --panel: #f7f8fa;
-  --panel-strong: #eff0f3;
-  --line: #e6e7eb;
-  --line-strong: #d3d5db;
-  --text: #1b1c21;
-  --muted: #525660;
-  --faint: #737782;
-  --accent: #565ac8;
-  --accent2: #416896;
+  --rail: #eef0f4;
+  --panel: #f4f5f8;
+  --panel-strong: #ebedf3;
+  --line: #e1e4eb;
+  --line-strong: #ccd1db;
+  --text: #191e2a;
+  --muted: #4e5668;
+  --faint: #656e81;
+  --accent2: #36669e;
   --amber: #956311;
-  --ok: #247956;
+  --ok: #127757;
   --warn: #936020;
   --danger: #bf3b3c;
-  --shadow: 0 1px 2px #13151d08;
-  --float-shadow: 0 0 0 1px #1719250a, 0 15px 48px -9px #171a292b, 0 4px 14px #17192508;
+  --shadow: 0 1px 2px #171f3207, 0 3px 8px -6px #171f3212;
+  --lift: 0 8px 24px -10px #222d5629, 0 2px 5px #22295107;
+  --float-shadow: 0 0 0 1px #17192508, 0 22px 64px -14px #15193233, 0 6px 14px #17192509;
 }
 [data-theme='dark'] {
   color-scheme: dark;
-  --bg: #191a1e;
-  --bg-elev: #1f2025;
-  --rail: #151619;
-  --panel: #232429;
-  --panel-strong: #2d2e35;
-  --line: #303137;
-  --line-strong: #43454d;
-  --text: #f2f2f4;
-  --muted: #b9bcc5;
-  --faint: #979ba8;
-  --accent: #a2a7ff;
-  --action: #5f63d7;
-  --accent2: #9bb8e4;
+  --bg: #15171d;
+  --bg-elev: #20232b;
+  --rail: #101217;
+  --panel: #252831;
+  --panel-strong: #303541;
+  --line: #323743;
+  --line-strong: #494f5d;
+  --text: #f0f2f6;
+  --muted: #bec4d0;
+  --faint: #9ca6b7;
+  --accent2: #99bfea;
   --amber: #f2c27e;
-  --ok: #6ac9a1;
+  --ok: #68d6ad;
   --warn: #edb877;
-  --danger: #ff8f8f;
-  --shadow: 0 1px 3px #0001;
+  --danger: #ff969a;
+  --shadow: 0 1px 3px #0002;
+  --lift: 0 8px 24px -8px #05060b80;
   --float-shadow: 0 18px 56px #0006;
 }
 @theme inline {
@@ -357,11 +390,6 @@ select.field option {
   color: var(--faint);
 }
 
-/* 会话卡片 */
-.conv-card:hover {
-  box-shadow: 0 12px 32px color-mix(in srgb, var(--accent) 9%, transparent);
-  border-color: var(--line-strong) !important;
-}
 
 /* 对话消息 */
 .user-bubble {
@@ -682,24 +710,27 @@ ol.md-list {
 }
 .md-table-wrap {
   overflow-x: auto;
-  margin: 10px 0;
+  margin: 14px 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg-elev);
 }
 .md-table {
   border-collapse: collapse;
   width: 100%;
-  font-size: 12.5px;
+  font-size: 13.5px;
+  line-height: 1.7;
 }
 .md-table th,
 .md-table td {
-  border: 1px solid var(--line);
-  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+  padding: 9px 13px;
   text-align: left;
+  vertical-align: top;
 }
-.md-table th {
-  background: var(--panel-strong);
-  font-weight: 600;
-}
-
+.md-table th {background: var(--panel); font-weight: 600}
+.md-table tbody tr:last-child td {border-bottom: 0}
+.md-table tbody tr:hover {background: color-mix(in srgb, var(--accent) 4%, var(--bg-elev))}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

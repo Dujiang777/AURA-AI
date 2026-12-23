@@ -4,11 +4,13 @@
 
 在一个窗口里与模型对话、检索项目资料、组织多个智能体评审方案。需要操作本机文件或运行命令时，你可以先检查执行计划，再决定是否批准。
 
-**下载 AURA AI v0.8.4**　Windows 10 / 11 x64 · EXE · 70.9 MiB
+**下载 AURA AI v0.8.5**　Windows 10 / 11 x64 · EXE · 70.9 MiB
 
-**[从 Gitee 下载](https://gitee.com/du-jiangjiang/aura-ai/releases/download/v0.8.4/AURA-AI-0.8.4-x64-setup.exe)**　·　**[从 GitHub 下载](https://github.com/Dujiang777/AURA-AI/releases/download/v0.8.4/AURA-AI-0.8.4-x64-setup.exe)**
+**[从 Gitee 下载](https://gitee.com/du-jiangjiang/aura-ai/releases/download/v0.8.5/AURA-AI-0.8.5-x64-setup.exe)**　·　**[从 GitHub 下载](https://github.com/Dujiang777/AURA-AI/releases/download/v0.8.5/AURA-AI-0.8.5-x64-setup.exe)**
 
-任选一个地址下载同一份安装包，双击安装，首次启动时按向导配置自己的模型。此版本未签名，可在 [Gitee 发行页](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.4) 或 [GitHub 发行页](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.4) 核对 SHA-256。
+任选一个地址下载同一份安装包，双击安装，首次启动时按向导配置自己的模型。此版本未签名，可在 [Gitee 发行页](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.5) 或 [GitHub 发行页](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.5) 核对 SHA-256。
+
+保留旧版 v0.8.4　[Gitee](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.4) · [GitHub](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.4)
 
 保留旧版 v0.8.3　[Gitee](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.3) · [GitHub](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.3)
 
@@ -22,9 +24,21 @@
 
 [快速开始](#快速开始) · [AI 技能中心](docs/SKILLS.md) · [AI 控制塔](docs/CONTROL_TOWER.md) · [用户手册](docs/user-guide.md) · [账户与权限](docs/ACCOUNTS.md) · [GitHub](https://github.com/Dujiang777/AURA-AI) · [Gitee](https://gitee.com/du-jiangjiang/aura-ai)
 
-![AURA AI 工作台操作实录，展示任务模式、智能体切换、工作流依赖图与深色主题](docs/screenshots/workbench/tour.gif)
+![AURA AI v0.8.5 浅色工作台，使用隔离测试数据](docs/screenshots/workbench/home-v085.png)
 
-[浅色工作台原图](docs/screenshots/workbench/home.png) · [深色工作台原图](docs/screenshots/workbench/dark.png)
+## v0.8.5 工作台与外观
+
+从左下角头像打开 **设置 → 外观与偏好**。未登录时也可以调整。选择会立即生效，关掉应用后仍保留在本机。
+
+| 想要的效果 | 调整方式 |
+| --- | --- |
+| 让更多任务和对话出现在首屏 | 把界面间距改为「紧凑」。字号和缩放保持原值。 |
+| 调整按钮、选中项和输入框的强调色 | 选择鸢尾紫、海洋蓝、松石绿或石墨灰。风险和错误仍使用独立颜色。 |
+| 晚上阅读长回复 | 选择深色或跟随系统。需要更大文字时，可把界面缩放调至 105% 或 110%。 |
+
+最近对话按列表显示摘要、模型、消息数和最近更新时间。控制塔把八项运行指标集中到一个面板，点击各项可进入对应分区。讨论室把讨论方向、参与模型和发送范围分开显示，工作流与智能体团队共用列表和详情布局。
+
+[外观设置预览](docs/screenshots/workbench/appearance-v085.png) · [深色紧凑模式下的控制塔](docs/screenshots/workbench/tower-v085.png) · [旧版工作台操作实录](docs/screenshots/workbench/tour.gif)
 
 ## v0.8.4 任务面板实时同步
 

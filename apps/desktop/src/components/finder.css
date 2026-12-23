@@ -34,7 +34,7 @@
 }
 .finder {
   width: min(90vw, 560px);
-  margin: clamp(56px, 15dvh, 164px) auto auto;
+  margin: clamp(56px, var(--window-height) * .15, 164px) auto auto;
   background: var(--bg-elev);
   color: var(--text);
   border: 1px solid var(--line);
@@ -68,7 +68,7 @@
 }
 .finder section {
   overflow: auto;
-  max-height: min(52dvh, 416px);
+  max-height: min(var(--window-height) * .52, 416px);
   padding: 10px;
   overscroll-behavior: contain;
   scroll-padding-block: 10px;

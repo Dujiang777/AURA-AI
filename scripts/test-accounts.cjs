@@ -71,7 +71,8 @@ async function test() {
     executablePath: process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe',
     headless: true,
   });
-  page = await browser.newPage({ viewport: { width: 1360, height: 860 } });
+  const context = await browser.newContext({ viewport: { width: 1360, height: 860 } });
+  page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('response', (res) => {
@@ -284,8 +285,38 @@ async function test() {
   await click('设备与会话');
   await find('当前设备').waitFor();
   await click('外观与偏好');
+  // Test the same installed display preferences in a second workspace window.
+  const mirror = await context.newPage();
+  try {
+    await mirror.goto(page.url());
+    await mirror.locator('.local-state').waitFor();
+    const palette = new Set();
+    for (const [label, id] of [['海洋蓝', 'ocean'], ['石墨灰', 'graphite'], ['鸢尾紫', 'iris'], ['松石绿', 'jade']]) {
+      await click(label);
+      await mirror.locator('html[data-accent="' + id + '"]').waitFor({ state: 'attached', timeout: 4500 });
+      palette.add(await page.locator('html').evaluate((el) => getComputedStyle(el).getPropertyValue('--accent')));
+    }
+    assert.equal(palette.size, 4);
+    await click('紧凑');
+    await mirror.locator('html[data-density="compact"]').waitFor({ state: 'attached', timeout: 4500 });
+    await mirror.reload();
+    await mirror.locator('html[data-density="compact"][data-accent="jade"]').waitFor({ state: 'attached', timeout: 4500 });
+  } finally {
+    await mirror.close();
+  }
   await click('深色');
+  await page.setViewportSize({ width: 1024, height: 680 });
+  const zoom = page.getByLabel('界面缩放');
+  await zoom.selectOption('1.1');
+  const dialogBox = await page.locator('.acct-dialog').boundingBox();
+  assert(dialogBox.x >= 0 && dialogBox.y >= 0);
+  assert(dialogBox.x + dialogBox.width <= 1024 && dialogBox.y + dialogBox.height <= 680);
+  await zoom.selectOption('1');
+  await page.setViewportSize({ width: 1360, height: 860 });
+  await click('鸢尾紫');
+  await click('舒适');
   await click('浅色');
+  console.log('PASS display preferences, second window, reload, 110% zoom in a small window');
   const language = page.getByLabel(/Language/);
   await language.selectOption('en-US');
   await find('Security & privacy').waitFor();

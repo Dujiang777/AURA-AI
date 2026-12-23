@@ -6,6 +6,9 @@ import { applyDisplay } from './components/AccountSettings';
 import './desktop.css';
 
 applyDisplay();
+window.addEventListener('storage', ({ key }) => {
+  if (!key || key === 'aura.accent' || key === 'aura.density') applyDisplay();
+});
 
 const container = document.getElementById('root');
 if (!container) throw new Error('未找到 #root 挂载点');

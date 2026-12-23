@@ -1,9 +1,4 @@
-/* Shared content frame. Width follows the workspace, not the native window. */
-.workspace-shell main > .mx-auto:has(.module-header) {
-  max-width: 1160px;
-  padding: clamp(28px, 4.1cqw, 52px) clamp(26px, 5.2cqw, 72px) 64px;
-  --section-gap: 28px;
-}
+/* Shared content frame. */
 main .glass:has(> .module-header) {
   padding: 0;
   border: 0;
@@ -154,7 +149,7 @@ main .glass:has(> .module-header) {
   display: flex;
   gap: 25px;
   border-bottom: 1px solid var(--line);
-  margin: 24px 0 22px;
+  margin: var(--space) 0;
   overflow: auto;
   scrollbar-width: thin;
 }
@@ -192,6 +187,11 @@ main .glass:has(> .module-header) {
   margin: 0 0 17px;
   flex-wrap: wrap;
 }
+.table-tools > div:has(> .filter-box) {
+  min-width: min(100%, 350px);
+  max-width: 100%;
+}
+.table-tools > div > .filter-box {flex: 1 1 150px}
 .table-tools select.field {
   width: auto;
   min-width: 124px;
@@ -395,17 +395,29 @@ main .glass:has(> .module-header) {
 /* Lists and detail panes */
 .module-split {
   display: grid;
-  grid-template-columns: clamp(207px, 23cqw, 267px) minmax(0, 1fr);
-  gap: clamp(24px, 3cqw, 40px);
-  padding-top: 26px;
-  border-top: 1px solid var(--line);
+  grid-template-columns: clamp(216px, 23cqw, 272px) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(20px, 2.3cqw, 34px);
 }
 .module-split > aside {
   min-width: 0;
-  padding-right: 20px;
-  border-right: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
+.module-split:not(.only-empty) > aside {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+  box-shadow: var(--shadow);
+  padding: var(--inset) 13px;
+}
+.module-split > aside :is(.member-link, .record-link)[aria-pressed=true] {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.module-split .record-link .mono {font-size: 12px; color: var(--faint)}
+.module-split .member-link, .module-split .record-link {border-radius: 10px; padding-block: min(var(--row-pad), 11px)}
+.module-split .member-link strong, .module-split .record-link .text-ink {font-size: 14px}
+.module-split > aside > h2 {padding-left: 6px}
 .module-split > aside > h2,
 .workspace-shell main .module-split > aside > div:first-child {
   font: 600 13px/1.6 var(--font-sans);
@@ -426,13 +438,16 @@ main .glass:has(> .module-header) {
   overflow-wrap: anywhere;
 }
 .module-split > section > div.flex > div.bg-panel {
-  background: transparent;
-  padding: 20px;
-  border-radius: 10px;
+  background: var(--bg-elev);
+  padding: var(--inset);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
 }
 .module-split > section > div.flex > div.bg-panel:first-child {
   padding: 0;
   border: 0;
+  box-shadow: none;
+  background: transparent;
 }
 .module-split > section > div.flex > div h2 {
   font-size: 18px;
@@ -480,10 +495,9 @@ main .glass:has(> .module-header) {
   display: block;
 }
 .module-split.first-project > aside {
-  width: min(100%, 460px);
+  width: min(100%, 480px);
   margin: 5vh auto 0;
-  border: 0;
-  padding: 0;
+  padding: calc(var(--inset) + 8px);
 }
 .module-split.first-project > aside > div:first-child {
   font-size: 17px;
@@ -504,9 +518,17 @@ main .glass:has(> .module-header) {
 .module-split.first-project > section {
   display: none;
 }
-.provider-card {
-  overflow-wrap: anywhere;
+.provider-card {overflow-wrap: anywhere; padding: var(--inset)}
+.provider-card > .bg-panel-strong {background: var(--panel); font-size: 12px}
+.provider-card .provider-mark {width: 26px; height: 26px}
+.provider-card, .agent-facts, .config-section > .grid, .tool-table,
+.knowledge-block div.bg-panel, .mcp-options > div > button, .file-list > ul {
+  background: var(--bg-elev);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
 }
+.provider-card:hover {border-color: var(--line-strong)}
+.provider-card, .module-scene {transition: box-shadow .15s, border-color .15s}
 .step-sequence {
   margin-top: 24px;
 }
@@ -720,7 +742,7 @@ main .glass:has(> .module-header) {
   margin: 20px 0 24px;
   padding: 14px 18px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius);
 }
 .agent-facts > div {
   display: flex;
@@ -773,13 +795,13 @@ main .glass:has(> .module-header) {
   display: block;
   margin-top: 13px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius);
   overflow: hidden;
 }
 .setting-entry {
   display: grid;
   grid-template-columns: minmax(145px, 24%) minmax(0, 1fr);
-  padding: 16px 19px;
+  padding: var(--row-pad) var(--inset);
   gap: 20px;
   align-items: baseline;
 }
@@ -791,10 +813,8 @@ main .glass:has(> .module-header) {
   font-size: 13px;
   font-weight: 500;
 }
-.setting-entry svg {
-  color: var(--faint);
-  stroke-width: 1.6;
-}
+.setting-entry svg {color: var(--accent); stroke-width: 1.7}
+.setting-entry:hover {background: color-mix(in srgb, var(--accent) 3%, var(--bg-elev))}
 .setting-entry > div + div {
   margin: 0;
   line-height: 1.7;
@@ -812,10 +832,7 @@ main .glass:has(> .module-header) {
 .knowledge-block > .flex:first-child {
   flex-wrap: wrap;
 }
-.knowledge-block div.bg-panel {
-  background: var(--panel);
-  padding: 18px;
-}
+.knowledge-block div.bg-panel {padding: var(--inset)}
 .knowledge-block .flex .text-faint {
   font-size: 12px;
 }
@@ -825,7 +842,6 @@ main .glass:has(> .module-header) {
 }
 .tool-table {
   border: 1px solid var(--line);
-  border-radius: 10px;
   overflow: hidden;
 }
 .tool-row {
@@ -833,8 +849,8 @@ main .glass:has(> .module-header) {
   align-items: center;
   gap: 16px;
   grid-template-columns: minmax(154px, 20%) minmax(0, 1fr) minmax(125px, 17%) 80px;
-  padding: 14px 18px;
-  font-size: 13px;
+  padding: var(--row-pad) var(--inset);
+  font-size: 13.5px;
   color: var(--muted);
 }
 .tool-row.table-columns {
@@ -1239,13 +1255,6 @@ main .glass:has(> .module-header) {
 }
 .aura-shell .md-inline-code {
   color: var(--text);
-}
-.aura-shell .md-table th,
-.aura-shell .md-table td {
-  padding: 9px 12px;
-}
-.aura-shell .md-table td {
-  border-width: 0 0 1px;
 }
 @container workspace (max-width:910px) {
   .debate-setup,

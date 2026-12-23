@@ -6,7 +6,7 @@ import { useLocalSearch } from '../lib/useLocalSearch';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUp, ChevronLeft, ChevronRight, CornerUpLeft, X,
-  ArrowUpRight,
+  ArrowUpRight, CalendarDays,
   ChevronDown,
   Activity,
   PenLine,
@@ -28,6 +28,31 @@ import type { ConversationSummary, Provider, SystemStatus } from '../lib/types';
 import { PHASES } from '../lib/nav';
 
 import { AuraSymbol } from '../components/AuraSymbol';
+
+const dateFormat = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric' });
+const weekdayFormat = new Intl.DateTimeFormat('zh-CN', { weekday: 'long' });
+const formatDate = (d = new Date()) => dateFormat.format(d) + '  ' + weekdayFormat.format(d);
+
+function Today() {
+  const [today, setToday] = useState(formatDate);
+  useEffect(() => {
+    let timer: number;
+    const refresh = () => {
+      window.clearTimeout(timer);
+      const now = new Date();
+      setToday(formatDate(now));
+      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      timer = window.setTimeout(refresh, midnight.getTime() - now.getTime());
+    };
+    refresh();
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.removeEventListener('focus', refresh);
+      window.clearTimeout(timer);
+    };
+  }, []);
+  return <span className="launch-date"><CalendarDays size={15} aria-hidden="true" />{today}</span>;
+}
 
 const starters = [
   {
@@ -169,16 +194,21 @@ export default function RecentView({
     <div className="launch">
       <section className="launch-hero fade-up">
         <div className="launch-intro">
-          <svg className="launch-waves" viewBox="0 0 1000 156" fill="none" aria-hidden="true">
-            {Array.from({ length: 16 }, (_, i) => (
-              <path key={i} d={`M0 ${90 - i * 3} C170 ${-22 + i * 4} 215 ${190 - i * 8} 380 ${74 + i}
-                S605 ${-10 + i * 9} 720 ${74 - i * 2} S910 ${159 - i * 7} 1000 ${57 + i * 3}`} />
-            ))}
-          </svg>
-          <AuraSymbol task={mode === 'task'} />
-          <h1 key={mode} className="fade-up">
-            {mode === 'task' ? '想让团队完成什么？' : '今天想完成什么？'}
-          </h1>
+          <div className="launch-title">
+            <Today />
+            <h1 key={mode} className="fade-up">
+              {mode === 'task' ? '想让团队完成什么？' : '今天想完成什么？'}
+            </h1>
+          </div>
+          <div className="launch-art" aria-hidden="true">
+            <svg className="launch-waves" viewBox="0 0 600 160" fill="none">
+              {Array.from({ length: 22 }, (_, i) => (
+                <path key={i} d={`M0 ${95 + i * 1.9} C130 ${-15 + i * 7} 168 ${210 - i * 6} 305 ${82 - i * 1.6}
+                  S491 ${177 - i * 7} 600 ${35 + i * 2.5}`} />
+              ))}
+            </svg>
+            <AuraSymbol task={mode === 'task'} />
+          </div>
         </div>
         {resume && (
           <button type="button" className="resume-chat" onClick={() => onOpenConversation(resume.id)}>
@@ -387,17 +417,10 @@ export default function RecentView({
             <button className="ml-2 text-accent" onClick={() => { setOnlyPinned(false); setKind(''); setQuery(''); setPage(0); }}>清除筛选</button>
           </div>
         ) : (
-          <ul className="flex flex-col gap-2.5">
+          <ul className="conversation-list">
             {filtered.map((c) => (
-              <li
-                key={c.id}
-                data-kind={c.mode}
-                className="conv-card group flex items-stretch gap-2 rounded-2xl border px-4 py-3.5 transition-colors"
-                style={{
-                  borderColor: c.pinned
-                    ? 'color-mix(in srgb, var(--accent) 30%, var(--line))'
-                    : 'var(--line)',
-                }}
+              <li key={c.id} data-kind={c.mode}
+                className="conv-card group flex items-stretch gap-2"
               >
                 <button
                   type="button"
@@ -419,34 +442,18 @@ export default function RecentView({
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-2">
                       {c.pinned && <Star size={11} fill="currentColor" style={{ color: 'var(--accent)' }} />}
-                      <span className="truncate text-[13.5px] font-medium text-ink">{c.title}</span>
-                      {c.mode === 'task' && (
-                        <span
-                          className="mono shrink-0 rounded-full px-1.5 py-0.5 text-[9px]"
-                          style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
-                        >
-                          多智能体任务
-                        </span>
-                      )}
-                      {c.mode === 'debate' && (
-                        <span
-                          className="mono shrink-0 rounded-full px-1.5 py-0.5 text-[9px]"
-                          style={{
-                            background: 'color-mix(in srgb, var(--accent2) 14%, transparent)',
-                            color: 'var(--accent2)',
-                          }}
-                        >
-                          多模型讨论
-                        </span>
+                      <span className="truncate text-[14px] font-semibold text-ink">{c.title}</span>
+                      {(c.mode === 'task' || c.mode === 'debate') && (
+                        <span className="conv-type">{c.mode === 'task' ? '多智能体任务' : '多模型讨论'}</span>
                       )}
                     </span>
-                    <span className="mt-1 block truncate text-[12px] text-muted">
+                    <span className="mt-1 block truncate text-[13px] text-muted">
                       {c.last_message_preview || '还没有消息，点击开始第一句。'}
                     </span>
-                    <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-faint">
-                      <span>{c.model_name || '未指定模型'}</span>
+                    <span className="conv-meta">
+                      <span className="truncate">{c.model_name || '未指定模型'}</span>
                       <span>{c.message_count ?? 0} 条消息</span>
-                      <span>{formatTime(c.updated_at)}</span>
+                      <time>{formatTime(c.updated_at)}</time>
                     </span>
                   </span>
                 </button>

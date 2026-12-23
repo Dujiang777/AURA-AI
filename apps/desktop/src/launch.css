@@ -1,45 +1,68 @@
 .launch {
-  max-width: 838px;
-  padding: 0 36px 32px;
+  max-width: 950px;
+  padding: 0 clamp(18px, 3.6cqw, 42px) 36px;
   margin: auto;
   container: launch / inline-size;
 }
-.launch-hero {
-  padding-top: clamp(26px, 5.2vh, 118px);
-}
+.launch-hero {padding-top: clamp(22px, 5.5vh, 78px)}
 .launch-intro {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  min-height: clamp(120px, 17vh, 182px);
+  position: relative;
+  isolation: isolate;
+  margin-bottom: 10px;
+}
+.launch-title {padding-left: 4px}
+.launch-date {
+  display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 27px;
-  position: relative;
-  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: .025em;
+  margin-bottom: 12px;
 }
-.aura-symbol {
-  width: 232px;
-  height: 164px;
-  display: block;
-}
-.launch-intro:before {
-  content: '';
-  position: absolute;
-  pointer-events: none;
-  inset: -12% 0 18%;
-  background:
-    radial-gradient(
-      ellipse closest-side at 42% 47%,
-      color-mix(in srgb, #68bcff 9%, transparent),
-      transparent
-    ),
-    radial-gradient(ellipse closest-side at 59% 48%, color-mix(in srgb, #9b78f0 9%, transparent), transparent);
-  z-index: -1;
-}
+.launch-date svg {color: var(--accent)}
 .launch-intro h1 {
-  font-size: clamp(26px, 4.25cqw, 32px);
-  font-weight: 600;
+  font-size: clamp(27px, 4.1cqw, 36px);
+  font-weight: 650;
   line-height: 1.32;
-  letter-spacing: -0.04em;
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+.launch-art {
+  position: absolute;
+  inset: -15% -3% -15% 41%;
+  pointer-events: none;
+  z-index: -1;
+  background: radial-gradient(ellipse closest-side at 66% 49%, var(--accent-soft), transparent);
+}
+.aura-symbol {width: 232px; height: 164px; display: block}
+.launch-art .aura-symbol {position: absolute; height: 96%; width: 60%; right: 5%; top: 2%}
+.launch-waves {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  color: var(--accent);
+  stroke: currentColor;
+  stroke-width: .8px;
+  opacity: .2;
+  mask-image: linear-gradient(to right, transparent, black 33%, transparent 53%, transparent 78%, black 93%, transparent);
+  transition: opacity .4s ease;
+}
+.launch-hero:focus-within .launch-waves {opacity: .4}
+@container launch (max-width: 630px) {
+  .launch-art {left: 54%}
+  .launch-art .aura-symbol {width: 85%;right: 1%}
+  .launch-waves {display: none}
+}
+@container launch (max-width: 470px) {
+  .launch-title {max-width: 70%}
+  .launch-art {left: 66%}
+  .launch-intro h1 {font-size: 22px}
 }
 .quick-composer {
   position: relative;
@@ -288,31 +311,43 @@
   margin-top: 2px;
   font-size: 12px;
 }
-.launch-recent ul {
-  gap: 0;
+.conversation-list {
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: clip;
 }
-.launch-recent .conv-card {
-  padding: 13px 8px;
-  border: 0;
-  border-bottom: 1px solid var(--line) !important;
-  border-radius: 0;
-  background: transparent;
+.conv-card {
+  --kind: var(--accent);
+  padding: var(--row-pad) var(--inset);
+  transition: background .16s;
+  position: relative;
 }
-.launch-recent .conv-card:hover {
-  background: var(--panel);
-  box-shadow: none;
+.conv-card + .conv-card::before {
+  content: '';
+  height: 1px;
+  position: absolute;
+  inset: 0 var(--inset) auto;
+  background: var(--line);
 }
-.conv-card [data-conversation-icon] {
-  color: var(--muted);
-  background: var(--panel);
-  border-radius: 9px;
-  width: 34px;
-  height: 34px;
+.conv-card:is(:hover, :focus-within) {background: color-mix(in srgb, var(--kind) 4%, var(--bg-elev))}
+.conv-card[data-kind=task] {--kind: light-dark(#09796f, #74d7c6)}
+.conv-card[data-kind=debate] {--kind: light-dark(#8349b5, #cc9aff)}
+.conv-card [data-conversation-icon], .conv-type {
+  color: var(--kind);
+  background: color-mix(in srgb, var(--kind) 9%, var(--bg-elev));
 }
-.conv-card[data-kind='task'] [data-conversation-icon],
-.conv-card[data-kind='debate'] [data-conversation-icon] {
-  color: var(--accent);
-  background: var(--accent-soft);
+.conv-card [data-conversation-icon] {border-radius: 12px; width: 39px; height: 39px}
+.conv-type {flex: none; font-size: 11px; padding: 2px 7px; border-radius: 6px}
+.conv-meta {display:flex; align-items:center; margin-top:5px; gap:9px; color:var(--faint); font-size:12px}
+.conv-meta > :not(:first-child) {flex:none; display:flex; align-items:center; gap:9px}
+.conv-meta > :not(:first-child)::before {content:''; width:3px; height:3px; border-radius:50%; background:var(--line-strong)}
+@container launch (max-width: 540px) {
+  .conv-card {padding-inline: 11px}
+  .conv-card [data-conversation-icon] {display:none}
+  .conv-meta {font-size:11px; gap:5px}
+  .conv-type {display: none}
 }
 .launch-info {
   margin-top: 18px;

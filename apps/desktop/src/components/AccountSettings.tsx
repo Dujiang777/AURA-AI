@@ -1,4 +1,4 @@
-import { useState, type ReactNode, type FormEvent } from 'react';
+import { useState, useSyncExternalStore, type ReactNode, type FormEvent } from 'react';
 import {
   UserRound,
   ShieldCheck,
@@ -105,6 +105,38 @@ export function Card({ title, children }: { title: string; children: ReactNode }
     </section>
   );
 }
+const accents = { iris: '鸢尾紫', ocean: '海洋蓝', jade: '松石绿', graphite: '石墨灰' };
+const densities = { normal: '舒适', compact: '紧凑' };
+
+function subscribeDisplay(update: () => void) {
+  window.addEventListener('aura-display', update);
+  return () => window.removeEventListener('aura-display', update);
+}
+
+function DisplayChoice({ setting, label, options }: {
+  setting: 'accent' | 'density';
+  label: string;
+  options: Record<string, string>;
+}) {
+  const value = useSyncExternalStore(subscribeDisplay, () => document.documentElement.dataset[setting]);
+  return (
+    <div className="display-choice" data-setting={setting} role="group" aria-label={tr(label)}>
+      <span>{tr(label)}</span>
+      {Object.entries(options).map(([id, name]) => (
+        <button type="button" key={id} aria-pressed={id === value} onClick={() => {
+          localStorage.setItem('aura.' + setting, id);
+          applyDisplay();
+        }}>
+          {setting === 'accent'
+            ? <i data-accent={id} aria-hidden="true">{id === value && <Check size={13} strokeWidth={3} />}</i>
+            : <i data-spacing={id} aria-hidden="true" />}
+          {tr(name)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function Preferences({ appearance, onAppearance }: AppearanceProps) {
   const [locale, language] = useState(localStorage.getItem('aura.locale') || 'zh-CN');
   const [size, scale] = useState(localStorage.getItem('aura.scale') || '1');
@@ -140,6 +172,8 @@ function Preferences({ appearance, onAppearance }: AppearanceProps) {
             </button>
           ))}
         </div>
+        <DisplayChoice setting="accent" label="强调色" options={accents} />
+        <DisplayChoice setting="density" label="界面间距" options={densities} />
       </Card>
       <Card title="显示偏好">
         <label>
@@ -197,7 +231,13 @@ function Preferences({ appearance, onAppearance }: AppearanceProps) {
 }
 export function applyDisplay() {
   const root = document.documentElement;
-  root.style.zoom = localStorage.getItem('aura.scale') || '1';
+  const accent = localStorage.getItem('aura.accent') || '';
+  root.dataset.accent = Object.hasOwn(accents, accent) ? accent : 'iris';
+  root.dataset.density = localStorage.getItem('aura.density') === 'compact' ? 'compact' : 'normal';
+  const scale = localStorage.getItem('aura.scale') || '1';
+  root.style.zoom = scale;
+  root.style.setProperty('--ui-scale', scale);
+  window.dispatchEvent(new Event('aura-display'));
   const font = localStorage.getItem('aura.font');
   if (font && font !== 'inherit') root.style.setProperty('--font-sans', font);
   else root.style.removeProperty('--font-sans');

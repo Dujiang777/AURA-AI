@@ -154,7 +154,7 @@ export default function Sidebar({
             className={`pulse-dot h-1.5 w-1.5 shrink-0 rounded-full ${online ? 'bg-ok text-ok' : loading ? 'bg-warn text-warn' : 'bg-danger text-danger'}`}
           />
           <span>{loading ? '正在连接本地服务…' : online ? '本地服务在线' : '本地服务离线'}</span>
-          <span className="mono ml-auto text-[10px] text-faint">v{version || '0.8.4'}</span>
+          <span className="mono ml-auto text-[10px] text-faint">v{version || '0.8.5'}</span>
         </button>
       )}
       <AccountEntry {...{ collapsed, online, version, appearance, onAppearance }} />

@@ -363,6 +363,7 @@
   width: 340px;
 }
 .rail-heading {
+  background: var(--bg-elev);
   padding: 0 14px 0 20px;
   gap: 9px;
   font-size: 13.5px;
@@ -380,7 +381,7 @@
   font-weight: 600;
 }
 .rail-body {
-  padding: 0 18px 22px;
+  padding: 0 15px 22px;
 }
 .waiting-task {
   display: grid;

@@ -12,9 +12,9 @@
 .db-pad-foot > span {text-align:right}
 .pl-dialog {
   position:fixed;inset:0;margin:auto;padding:0;border:0;
-  width:min(900px,94vw);height:min(672px,90dvh);
+  width:min(900px,var(--window-width) * .94);height:min(672px,var(--window-height) * .9);
   border-radius:20px;color:var(--text);font-size:13px;
-  box-shadow:0 26px 82px -18px #13183548,0 0 0 1px #161d3414;
+  box-shadow:var(--float-shadow);
   background:var(--bg-elev);overflow:hidden;
 }
 .pl-dialog::backdrop {background:#15193738;backdrop-filter:blur(6px)}
@@ -27,7 +27,7 @@
 .pl-shell header {padding:16px 20px 16px 24px;border-bottom:1px solid var(--line);gap:11px}
 .pl-logo {
   width:32px;height:32px;border-radius:10px;display:grid;place-items:center;color:white;
-  background:linear-gradient(140deg,#8b93f6,#6459d7 65%,#5743bb);
+  background:var(--action-fill);
   box-shadow:inset 0 1px #ffffff61,0 3px 7px #5855ce26;
 }
 .pl-shell header h2 {font-size:16px;font-weight:650;letter-spacing:-.02em}
@@ -123,7 +123,7 @@
   .pl-filters,.pl-search {margin-inline:9px}
 }
 @media(max-height:700px) {
-  .pl-dialog {height:95dvh}
+  .pl-dialog {height:calc(var(--window-height) * .95)}
   .pl-shell header {padding-block:11px}
   .pl-scroll {padding-block:16px}
   .pl-main h3 {font-size:20px;margin:4px 0 14px}
