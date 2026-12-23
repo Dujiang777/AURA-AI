@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..storage.db import get_sessionmaker
-from ..storage.models import Approval, ToolCall, now_ms
+from ..storage.models import Approval, Task, ToolCall, now_ms
 
 APPROVAL_TTL_MS = 15 * 60 * 1000
 
@@ -23,10 +23,30 @@ class ApprovalError(Exception):
 
 
 def is_expired(approval: Approval, *, now: int | None = None) -> bool:
-    if approval.status != "pending":
+    if approval.status != "pending" or approval.action == "plan.approve":
         return False
     current = now if now is not None else now_ms()
     return int(current) - int(approval.created_at) > APPROVAL_TTL_MS
+
+
+async def _close_waiting_task(session: AsyncSession, approval: Approval, now: int) -> None:
+    if not approval.task_id or not approval.tool_call_id:
+        return
+    task = await session.get(Task, approval.task_id)
+    if not task or task.status != "awaiting_tool_approval":
+        return
+    execution = dict((task.result or {}).get("execution") or {})
+    if execution.get("pending_approval_id") != approval.id:
+        return
+    task.status = "rejected" if approval.status == "rejected" else "failed"
+    task.error = "工具调用已拒绝" if approval.status == "rejected" else "工具审批已过期"
+    task.updated_at = now
+    execution.update(status=task.status, finished_at=now, pending_approval_id="", pending_tool_call_id="")
+    execution["steps"] = [
+        {**step, "status": "failed", "note": task.error} if step.get("status") == "awaiting_approval" else step
+        for step in execution.get("steps", [])
+    ]
+    task.result = {**task.result, "execution": execution}
 
 
 async def expire_stale(session: AsyncSession, *, task_id: str | None = None) -> int:
@@ -43,6 +63,7 @@ async def expire_stale(session: AsyncSession, *, task_id: str | None = None) -> 
             row.decision_note = "审批超时（15 分钟）自动过期"
             row.decided_at = now
             row.updated_at = now
+            await _close_waiting_task(session, row, now)
             n += 1
     if n:
         await session.commit()
@@ -87,6 +108,8 @@ async def decide_approval(
     row = await session.get(Approval, approval_id)
     if row is None:
         raise ApprovalError("not_found", "审批单不存在")
+    if row.action == "plan.approve":
+        raise ApprovalError("conflict", "请在任务面板核对方案后审批")
     if row.status != "pending":
         raise ApprovalError("conflict", f"审批单已处理（当前 {row.status}），不可重复决策")
     if is_expired(row):
@@ -94,6 +117,7 @@ async def decide_approval(
         row.decision_note = "审批超时（15 分钟）自动过期"
         row.decided_at = now_ms()
         row.updated_at = now_ms()
+        await _close_waiting_task(session, row, row.updated_at)
         await session.commit()
         raise ApprovalError("expired", "审批单已过期，请重新发起操作")
     now = now_ms()
@@ -102,6 +126,8 @@ async def decide_approval(
     row.decided_at = now
     row.decision_note = (note or "").strip()[:500]
     row.updated_at = now
+    if decision == "reject":
+        await _close_waiting_task(session, row, now)
     await session.commit()
     await session.refresh(row)
     return row

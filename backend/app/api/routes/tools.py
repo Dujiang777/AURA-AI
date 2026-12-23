@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
@@ -25,6 +25,7 @@ from ...tools.base import ToolContext
 from ...tools.gateway import GatewayError, execute as gateway_execute, execute_after_approval
 from ...tools.registry import describe_registry
 from ...core.config import get_settings
+from .task_panel import task_access, visible_tasks
 
 router = APIRouter(prefix="/tools", tags=["tools"])
 
@@ -80,6 +81,7 @@ async def list_calls(
     offset: int = Query(default=0, ge=0),
     task_id: str | None = None,
     status: str | None = None,
+    denied: set = Depends(task_access),
 ) -> dict[str, Any]:
     stmt = select(ToolCall).order_by(ToolCall.created_at.desc(), ToolCall.id.desc())
     if task_id:
@@ -87,6 +89,10 @@ async def list_calls(
     if status:
         stmt = stmt.where(ToolCall.status == status)
     total_stmt = select(func.count()).select_from(ToolCall)
+    if denied:
+        allowed = ToolCall.task_id.is_(None) | ToolCall.task_id.in_(visible_tasks(denied))
+        stmt = stmt.where(allowed)
+        total_stmt = total_stmt.where(allowed)
     if task_id:
         total_stmt = total_stmt.where(ToolCall.task_id == task_id)
     if status:
@@ -102,10 +108,13 @@ async def list_approvals(
     status: str | None = None,
     task_id: str | None = None,
     limit: int = Query(default=50, ge=1, le=200),
+    denied: set = Depends(task_access),
 ) -> dict[str, Any]:
     async with get_sessionmaker()() as session:
         await expire_stale(session, task_id=task_id)
-        stmt = select(Approval).order_by(Approval.created_at.desc()).limit(limit)
+        stmt = select(Approval).where(Approval.action != "plan.approve").order_by(Approval.created_at.desc()).limit(limit)
+        if denied:
+            stmt = stmt.where(Approval.task_id.is_(None) | Approval.task_id.in_(visible_tasks(denied)))
         if status:
             stmt = stmt.where(Approval.status == status)
         if task_id:
@@ -115,19 +124,25 @@ async def list_approvals(
 
 
 @router.get("/approvals/{approval_id}")
-async def get_approval(approval_id: str) -> dict[str, Any]:
+async def get_approval(approval_id: str, denied: set = Depends(task_access)) -> dict[str, Any]:
     async with get_sessionmaker()() as session:
         await expire_stale(session)
         row = await session.get(Approval, approval_id)
-        if row is None:
+        if row is None or (denied and row.task_id and not await session.scalar(
+            visible_tasks(denied).where(Task.id == row.task_id)
+        )):
             raise HTTPException(status_code=404, detail="审批单不存在")
     return approval_payload(row)
 
 
 @router.post("/approvals/{approval_id}/decide")
-async def decide(approval_id: str, payload: ApprovalDecision) -> dict[str, Any]:
+async def decide(approval_id: str, payload: ApprovalDecision, denied: set = Depends(task_access)) -> dict[str, Any]:
     async with get_sessionmaker()() as session:
         pending = await session.get(Approval, approval_id)
+        if denied and pending and pending.task_id and not await session.scalar(
+            visible_tasks(denied).where(Task.id == pending.task_id)
+        ):
+            raise HTTPException(404, "审批单不存在")
         if pending and pending.requested_by.startswith("skill:") and payload.decision == "approve":
             raise HTTPException(409, "请在技能实验室核对技能、版本和工具参数后审批")
     return await decide_checked(approval_id, payload)
@@ -221,7 +236,7 @@ async def manual_execute(payload: ManualExecute) -> dict[str, Any]:
     }
 
 
-@router.get("/tasks/{task_id}/execution")
+@router.get("/tasks/{task_id}/execution", dependencies=[Depends(task_access)])
 async def get_execution(task_id: str) -> dict[str, Any]:
     async with get_sessionmaker()() as session:
         task = await session.get(Task, task_id)

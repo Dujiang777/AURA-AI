@@ -31,7 +31,7 @@ function formatClock(ts: number): string {
   return d.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 }
 
-export default function TaskPanel({ view }: { view: TaskViewState }) {
+export default function TaskPanel({ view, onTools }: { view: TaskViewState; onTools: () => void }) {
   const { task, approval, decision, progress, log, deciding, onDecide, onPause, onResume, onCancel } = view;
   const [note, setNote] = useState('');
   const [controlBusy, setControlBusy] = useState(false);
@@ -122,7 +122,7 @@ export default function TaskPanel({ view }: { view: TaskViewState }) {
           </div>
         ) : (
           <div className="rounded-2xl border border-dashed border-line px-3.5 py-4 text-[12px] text-muted">
-            {task.status === 'queued' ? '排队中，等待总指挥分析需求…' : task.status === 'failed' ? '任务未完成分析。' : '总指挥正在分析需求…'}
+            {task.status === 'queued' ? '排队中，等待总指挥分析需求…' : task.status === 'analyzing' ? '总指挥正在分析需求…' : '暂无决策记录'}
           </div>
         )}
       </section>
@@ -141,7 +141,7 @@ export default function TaskPanel({ view }: { view: TaskViewState }) {
           </div>
           <ul className="flex flex-col gap-1.5">
             {seats.map((s) => {
-              const thinking = progress.activeAgent === s.key && (isActive || isPaused);
+              const thinking = progress.activeAgent === s.key && task.status === 'discussing';
               const spokenRound = progress.spoken[s.key] ?? 0;
               return (
                 <li
@@ -207,7 +207,7 @@ export default function TaskPanel({ view }: { view: TaskViewState }) {
       </section>
 
       {/* 控制按钮 */}
-      {(isActive || isPaused) && (
+      {((isActive && !toolWaiting) || isPaused) && (
         <section className="flex flex-wrap items-center gap-2">
           {isActive && (
             <button type="button" className="ghost-btn h-8 flex-1 justify-center text-[12px]" disabled={controlBusy} onClick={() => void act(onPause)}>
@@ -353,7 +353,7 @@ export default function TaskPanel({ view }: { view: TaskViewState }) {
                         <div className="flex items-center gap-1.5">
                           <span className="mono text-[9.5px] text-faint">{s.id}</span>
                           <span className="truncate text-[11.5px] text-ink">{s.title}</span>
-                          <span className="mono ml-auto text-[9px] text-faint">{s.status}</span>
+                          <span className="mono ml-auto text-[9px] text-faint">{TASK_STATUS_LABELS[s.status] ?? s.status}</span>
                         </div>
                         {s.note && <p className="mt-0.5 text-[10.5px] leading-relaxed text-muted">{s.note}</p>}
                         {s.tool_calls?.length > 0 && (
@@ -385,7 +385,8 @@ export default function TaskPanel({ view }: { view: TaskViewState }) {
                 className="mt-2.5 rounded-xl px-2.5 py-2 text-[11px] leading-relaxed"
                 style={{ background: 'color-mix(in srgb, var(--warn) 12%, transparent)', color: 'var(--warn)' }}
               >
-                有高风险工具在等待你批准。请到「工具中心 → 审批单」处理；批准后执行会从断点继续。
+                有高风险工具等待审批，批准后会从断点继续。
+                <button className="ghost-btn mt-2 w-full" type="button" onClick={onTools}>查看此任务的工具审批</button>
               </div>
             )}
           </div>
@@ -476,7 +477,7 @@ function awaitingOrDecided(status: string, approval: TaskViewState['approval']):
 function DecisionResult({ status, approval, note }: { status: string; approval: TaskViewState['approval']; note: string }) {
   const approved = approval?.status === 'approved' || status === 'approved' || status === 'executing' || status === 'awaiting_tool_approval' || status === 'completed';
   const tone = approved
-    ? { bg: 'var(--ok-soft)', fg: 'var(--ok)', label: '已批准 · 进入工具执行' }
+    ? { bg: 'var(--ok-soft)', fg: 'var(--ok)', label: '方案已批准' }
     : approval?.status === 'rejected' || status === 'rejected'
       ? { bg: 'var(--danger-soft)', fg: 'var(--danger)', label: '已拒绝' }
       : { bg: 'var(--panel-strong)', fg: 'var(--muted)', label: '已失效 · 已被新版方案替代' };

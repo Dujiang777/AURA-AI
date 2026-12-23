@@ -50,6 +50,25 @@ export function describeTaskEvent(ev: TaskEvent): string | null {
       return `任务失败：${p.message || p.code || '未知错误'}`;
     case 'task.approved':
       return '方案已批准';
+    case 'execution.started':
+      return `开始执行 · ${p.steps ?? 0} 步`;
+    case 'step.started':
+    case 'step.completed':
+    case 'step.skipped':
+    case 'step.failed':
+      return ({'step.started':'开始','step.completed':'完成','step.skipped':'跳过','step.failed':'失败'})[ev.type] + ' · ' + (p.title || p.step_id);
+    case 'tool.result':
+      return `${p.tool} · ${p.ok ? '成功' : '失败'} · ${fmtDuration(p.duration_ms)}`;
+    case 'approval.needed':
+      return `等待工具审批 · ${p.tool}`;
+    case 'approval.decided':
+      return p.status === 'approved' ? '工具已批准' : '工具已拒绝';
+    case 'execution.completed':
+      return '任务执行完成';
+    case 'execution.failed':
+      return p.status === 'cancelled' ? '执行已取消' : '执行失败';
+    case 'task.renamed':
+      return '任务目标已更新';
     case 'task.rejected':
       return '方案已拒绝';
     case 'task.rework':

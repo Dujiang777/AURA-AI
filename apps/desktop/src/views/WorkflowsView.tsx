@@ -161,7 +161,7 @@ function RunStepRow({ step }: { step: WorkflowRunStepInfo }) {
   );
 }
 
-export default function WorkflowsView({ onBack, initialId = '' }: { onBack: () => void; initialId?: string }) {
+export default function WorkflowsView({ onBack, initialId = '', initialRun = '' }: { onBack: () => void; initialId?: string; initialRun?:string }) {
   const [workflows, setWorkflows] = useState<WorkflowInfo[]>([]);
   const [runs, setRuns] = useState<WorkflowRunInfo[]>([]);
   const [listFilter,setListFilter]=useState('');
@@ -213,6 +213,7 @@ export default function WorkflowsView({ onBack, initialId = '' }: { onBack: () =
     if (initialRequest.current) return;
     initialRequest.current = true;
     void load();
+    if (initialRun) void openRun(initialRun);
   }, [load]);
 
   // 运行中轮询：运行未到终态时每 1.2s 拉一次步骤明细

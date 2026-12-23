@@ -25,6 +25,7 @@ interface Props {
   port: number | null;
   theme: 'dark' | 'light';
   panelOpen: boolean;
+  taskCounts: { waiting:number; open:number };
   onModeChange: (mode: AppMode) => void;
   onToggleTheme: () => void;
   onTogglePanel: () => void;
@@ -46,6 +47,7 @@ export default function TopBar({
   port,
   theme,
   panelOpen,
+  taskCounts,
   onModeChange,
   onToggleTheme,
   onTogglePanel,
@@ -155,15 +157,15 @@ export default function TopBar({
         </button>
         <button
           type="button"
-          disabled={mode === 'debate'}
           aria-pressed={panelOpen}
-          className={`icon-btn ${panelOpen ? 'border-line bg-panel-strong text-ink' : ''}`}
+          className={`icon-btn relative ${panelOpen ? 'border-line bg-panel-strong text-ink' : ''}`}
           onClick={onTogglePanel}
-          title={mode === 'debate' ? '讨论室内使用独立讨论面板' : panelOpen ? '收起任务面板' : '展开任务面板'}
+          title={taskCounts.open ? `当前 ${taskCounts.open} 项，待审批 ${taskCounts.waiting} 项` : panelOpen ? '收起任务面板' : '展开任务面板'}
           aria-label="任务面板"
         >
           <PanelRight size={16} />
           <span>任务面板</span>
+          {taskCounts.open>0 && <b className="tq-badge" data-waiting={!!taskCounts.waiting}>{taskCounts.waiting || taskCounts.open}</b>}
         </button>
       </div>
     </header>

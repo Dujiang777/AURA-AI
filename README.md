@@ -4,11 +4,13 @@
 
 在一个窗口里与模型对话、检索项目资料、组织多个智能体评审方案。需要操作本机文件或运行命令时，你可以先检查执行计划，再决定是否批准。
 
-**下载 AURA AI v0.8.3**　Windows 10 / 11 x64 · EXE · 70.9 MiB
+**下载 AURA AI v0.8.4**　Windows 10 / 11 x64 · EXE · 70.9 MiB
 
-**[从 Gitee 下载](https://gitee.com/du-jiangjiang/aura-ai/releases/download/v0.8.3/AURA-AI-0.8.3-x64-setup.exe)**　·　**[从 GitHub 下载](https://github.com/Dujiang777/AURA-AI/releases/download/v0.8.3/AURA-AI-0.8.3-x64-setup.exe)**
+**[从 Gitee 下载](https://gitee.com/du-jiangjiang/aura-ai/releases/download/v0.8.4/AURA-AI-0.8.4-x64-setup.exe)**　·　**[从 GitHub 下载](https://github.com/Dujiang777/AURA-AI/releases/download/v0.8.4/AURA-AI-0.8.4-x64-setup.exe)**
 
-任选一个地址下载同一份安装包，双击安装，首次启动时按向导配置自己的模型。此版本未签名，可在 [Gitee 发行页](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.3) 或 [GitHub 发行页](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.3) 核对 SHA-256。
+任选一个地址下载同一份安装包，双击安装，首次启动时按向导配置自己的模型。此版本未签名，可在 [Gitee 发行页](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.4) 或 [GitHub 发行页](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.4) 核对 SHA-256。
+
+保留旧版 v0.8.3　[Gitee](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.3) · [GitHub](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.3)
 
 保留旧版 v0.8.2　[Gitee](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.2) · [GitHub](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.2)
 
@@ -23,6 +25,21 @@
 ![AURA AI 工作台操作实录，展示任务模式、智能体切换、工作流依赖图与深色主题](docs/screenshots/workbench/tour.gif)
 
 [浅色工作台原图](docs/screenshots/workbench/home.png) · [深色工作台原图](docs/screenshots/workbench/dark.png)
+
+## v0.8.4 任务面板实时同步
+
+从右上角打开**任务面板**。即使已经离开任务对话，也能看到同一本地服务中的协作任务、多模型讨论和工作流。橙色角标显示等待你审批的数量，没有待审批项目时蓝色角标显示当前任务数。
+
+![任务历史与右侧面板同步显示两个待审批任务，使用隔离环境的测试数据](docs/screenshots/task-panel-v084.png)
+
+| 想做什么 | 操作 |
+| --- | --- |
+| 查看正在进行的任务 | 打开「当前」，依次查看待审批、运行中和暂停的项目。点卡片进入对应的任务、讨论或工作流。 |
+| 核对方案和工具权限 | 打开「待审批」。在任务详情查看方案和风险。需要单独确认工具时，点「查看此任务的工具审批」进入对应的审批单。 |
+| 检查执行结果 | 在任务详情点「任务树」，或选择「最近」查看最近结束的五条记录。更早的协作任务从「任务历史」查看。 |
+| 恢复中断的连接 | 面板会自动重连，按事件序号补齐当前任务的日志。也可以点「实时同步」旁的刷新按钮手动重连。 |
+
+同步范围限于同一个本地服务和当前账户可访问的项目。关闭面板不会暂停后台任务。重连会恢复状态和日志，不会自动批准或重新执行任务。
 
 ## v0.8.3 摘录库与对话分支
 

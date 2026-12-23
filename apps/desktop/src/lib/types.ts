@@ -494,6 +494,7 @@ export interface TaskLogEntry {
 
 /** 右侧任务面板需要的任务视图（由 ChatView 组装并上抛，回调直接指向当前会话的操作）。 */
 export interface TaskViewState {
+  syncError: boolean;
   task: TaskInfo;
   approval: ApprovalInfo | null;
   decision: SupervisorDecision | null;
@@ -526,6 +527,12 @@ export const PERMISSION_LABELS: Record<string, string> = {
   mcp: 'MCP 工具',
 };
 export const TASK_STATUS_LABELS: Record<string, string> = {
+  pending: '待执行',
+  running: '运行中',
+  skipped: '已跳过',
+  success: '成功',
+  blocked: '已拦截',
+  expired: '已过期',
   queued: '排队中',
   analyzing: '总指挥分析中',
   discussing: '讨论室讨论中',

@@ -3,7 +3,8 @@
  * - 开发环境：请求同源 /api，由 Vite 代理注入令牌（页面里没有令牌）
  * - Tauri 环境：动态 import @tauri-apps/api，经 IPC 取端口与令牌后直连 127.0.0.1
  */
-import type { ChatEvent, DebateEvent, SystemStatus, TaskEvent } from './types';
+import type { ChatEvent, DebateEvent, SystemStatus } from './types';
+import type { PanelFrame } from './useTaskPanel';
 import { sessionToken } from './accountSession';
 
 export type { SystemStatus } from './types';
@@ -199,23 +200,9 @@ export async function streamChat(
   await pumpSSE<ChatEvent>(res, onEvent);
 }
 
-/**
- * 订阅任务事件流（GET SSE，带 seq 可续传：after 之后只收新事件）。
- * 流在任务到达待审批 / 终态后由后端主动结束。
- */
-export async function streamTaskEvents(
-  taskId: string,
-  after: number,
-  onEvent: (ev: TaskEvent) => void,
-  signal?: AbortSignal,
-): Promise<void> {
-  const res = await openSSE(`/api/v1/tasks/${taskId}/events?after=${Math.max(0, Math.floor(after))}`, { method: 'GET' }, signal);
-  await pumpSSE<TaskEvent>(res, event => {
-    onEvent(event);
-    if (['execution.completed', 'task.failed', 'task.cancelled'].includes(event.type)) {
-      window.dispatchEvent(new CustomEvent('aura-task-result', { detail: event.type }));
-    }
-  });
+export async function streamPanel(watch: string, onEvent: (event: PanelFrame) => void, signal: AbortSignal) {
+  const res = await openSSE('/api/v1/task-panel/stream?watch=' + encodeURIComponent(watch), { method:'GET' }, signal);
+  await pumpSSE<PanelFrame>(res, onEvent);
 }
 
 /**
@@ -243,9 +230,11 @@ export function fetchToolCalls(limit = 50): Promise<{ items: import('./types').T
   return apiGet(`/api/v1/tools/calls?limit=${limit}`);
 }
 
-export function fetchToolApprovals(status?: string): Promise<{ items: import('./types').ToolApprovalRecord[]; ttl_minutes: number }> {
-  const q = status ? `?status=${encodeURIComponent(status)}` : '';
-  return apiGet(`/api/v1/tools/approvals${q}`);
+export function fetchToolApprovals(status?: string, taskId?:string): Promise<{ items: import('./types').ToolApprovalRecord[]; ttl_minutes: number }> {
+  const q = new URLSearchParams();
+  if (status) q.set('status',status);
+  if (taskId) q.set('task_id',taskId);
+  return apiGet('/api/v1/tools/approvals?' + q);
 }
 
 export function decideToolApproval(

@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { forgetDraft } from './lib/useDraft';
 import { useNavigation } from './lib/useNavigation';
+import { itemStamp, useTaskPanel, type PanelItem } from './lib/useTaskPanel';
 import type { Resource } from './lib/useLocalSearch';
 import { X } from 'lucide-react';
 import AgentPanel from './components/AgentPanel';
@@ -137,6 +138,11 @@ export default function App() {
   const [pendingPrompt, setPendingPrompt] = useState<string | null>(null);
   const [creatingChat, setCreatingChat] = useState(false);
   const [taskView, setTaskView] = useState<TaskViewState | null>(null);
+  const watch = taskView?.task.id ?? '';
+  const feed = useTaskPanel(watch);
+  const watched = feed.items.find(item => item.kind === 'task' && item.id === watch);
+  const [approvalTask, setApprovalTask] = useState('');
+  const [workflowRun, setWorkflowRun] = useState('');
   const [creatingTask, setCreatingTask] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [wizardOpen, setWizardOpen] = useState(() => !isWizardDone());
@@ -232,6 +238,10 @@ export default function App() {
     const reset = () => {
       setFinderOpen(false);
       setConversations([]);
+      setTaskView(null);
+      setApprovalTask('');
+      setWorkflowRun('');
+      setDrawerOpen(false);
       setConversationTotal(0);
       setActiveChatId(null);
       setMessageSearch(null);
@@ -426,6 +436,8 @@ export default function App() {
   };
 
   const navigate = (v: ViewKey, startTask = false, target?: Resource) => {
+    setApprovalTask('');
+    setWorkflowRun('');
     setResource(target ?? null);
     setDrawerOpen(false);
     setTaskEntry(startTask);
@@ -458,7 +470,8 @@ export default function App() {
   const moduleInfo = MODULES[view];
   const inChat = view === 'recent' && showChat && Boolean(activeChatId);
   const inDebate = view === 'debate';
-  const panelOpen = !focusMode && (compact ? drawerOpen : inChat ? docked : inspector);
+  const useDrawer = compact || inDebate;
+  const panelOpen = !focusMode && (useDrawer ? drawerOpen : inChat ? docked : inspector);
   const currentResource = resource?.view === view ? resource : undefined;
   const navigation = useNavigation({
     view,
@@ -494,7 +507,36 @@ export default function App() {
     window.addEventListener('keydown', keys);
     return () => window.removeEventListener('keydown', keys);
   });
-  const setPanelOpen = compact ? setDrawerOpen : inChat ? setDocked : setInspector;
+  const setPanelOpen = useDrawer ? setDrawerOpen : inChat ? setDocked : setInspector;
+  const showHistory = (id?: string) => {
+    setInspector(false);
+    navigate('history', false, id ? {view:'history',id,name:''} : undefined);
+  };
+  const showTask = (item: PanelItem) => {
+    setInspector(false);
+    setDrawerOpen(false);
+    if (item.kind === 'debate') {
+      setActiveDebateId(item.id);
+      navigate('debate');
+    } else if (item.kind === 'workflow' && item.workflow_id) {
+      navigate('workflows',false,{view:'workflows',id:item.workflow_id,name:''});
+      setWorkflowRun(item.id);
+    } else if (item.conversation_id) {
+      void openConversation(item.conversation_id);
+      if (compact) setDrawerOpen(true);
+      else setDocked(true);
+    } else showHistory(item.id);
+  };
+  useEffect(() => {
+    if (!watch || (feed.connection !== 'revoked' &&
+      (feed.connection !== 'live' || feed.watch !== watch || watched))) return;
+    setTaskView(null);
+    setActiveChatId(null);
+    setShowChat(false);
+    setDrawerOpen(false);
+    setNotice('任务已移除或当前账户无权查看');
+    void loadConversations();
+  }, [watch, feed.watch, feed.connection, watched, loadConversations]);
   const quest = inDebate
     ? activeDebateId
       ? '多模型讨论'
@@ -520,6 +562,8 @@ export default function App() {
         onConversationsChanged={() => void loadConversations()}
         onTitleChange={(t) => setChatTitle(t)}
         onTaskView={setTaskView}
+        taskStamp={feed.generation+'-'+itemStamp(watched)}
+        onShowTask={() => {setFocusMode(false);setPanelOpen(true);}}
       />
   ) : null;
   let content: ReactNode;
@@ -590,7 +634,7 @@ export default function App() {
       <SettingsView status={status} loading={loading} latencyMs={latencyMs} onRefresh={() => void load(true)} onBack={() => setView('recent')} onGoModels={() => setView('models')} />
     );
   } else if (view === 'tools') {
-    content = <ToolsView onBack={() => setView('recent')} />;
+    content = <ToolsView key={approvalTask} approvalTask={approvalTask} onBack={() => setView('recent')} />;
   } else if (view === 'mcp') {
     content = <McpView onBack={() => setView('recent')} onOpenTools={() => setView('tools')} />;
   } else if (view === 'workspace') {
@@ -600,9 +644,10 @@ export default function App() {
   } else if (view === 'knowledge') {
     content = <KnowledgeView onBack={() => setView('recent')} />;
   } else if (view === 'history') {
-    content = <HistoryView key={currentResource?.id} initialId={currentResource?.id} onBack={() => setView('recent')} onNewTask={() => navigate('recent', true)} />;
+    content = <HistoryView key={currentResource?.id} initialId={currentResource?.id} onBack={() => setView('recent')}
+      feed={feed} onViewTask={showTask} onNewTask={() => navigate('recent', true)} />;
   } else if (view === 'workflows') {
-    content = <WorkflowsView key={currentResource?.id} initialId={currentResource?.id} onBack={() => setView('recent')} />;
+    content = <WorkflowsView key={workflowRun || currentResource?.id} initialRun={workflowRun} initialId={currentResource?.id} onBack={() => setView('recent')} />;
   } else if (moduleInfo) {
     content = <PlannedView module={moduleInfo} onBack={() => setView('recent')} />;
   } else {
@@ -661,7 +706,11 @@ export default function App() {
           loading={loading}
           port={status?.security.port ?? null}
           theme={theme}
-          panelOpen={!inDebate && panelOpen}
+          panelOpen={panelOpen}
+          taskCounts={{
+            open:feed.connection==='live' ? feed.items.filter(t => t.bucket!=='recent').length : 0,
+            waiting:feed.connection==='live' ? feed.items.filter(t => t.bucket==='waiting').length : 0,
+          }}
           onFind={() => setFinderOpen(true)}
           onPrevious={navigation.back}
           onNext={navigation.forward}
@@ -670,7 +719,7 @@ export default function App() {
           onModeChange={changeMode}
           onToggleTheme={() => appearance(theme === 'dark' ? 'light' : 'dark')}
           onTogglePanel={() => { setFocusMode(false); setPanelOpen(!panelOpen); }}
-          onRefresh={() => void load(true)}
+          onRefresh={() => {feed.refresh();void load(true);}}
         />
         <main ref={main} className={`min-h-0 flex-1 ${inChat ? 'overflow-hidden' : 'overflow-y-auto'}`}>
           {trackedChat && <div style={{display:inChat?'contents':'none'}}>{trackedChat}</div>}
@@ -686,10 +735,13 @@ export default function App() {
         </main>
       </div>
 
-      {!inDebate && (
-        <AgentPanel
+      <AgentPanel
+          feed={feed}
+          onHistory={showHistory}
+          onOpen={showTask}
+          onTools={id => {setInspector(false);navigate('tools');setApprovalTask(id);}}
           open={panelOpen}
-          compact={compact}
+          compact={useDrawer}
           onTeam={(key) => {
             setInspector(false);
             setDrawerOpen(false);
@@ -697,10 +749,9 @@ export default function App() {
             setAgentTarget(key ? { key } : null);
           }}
           onClose={() => setPanelOpen(false)}
-          taskView={view === 'recent' && activeChatId ? taskView : null}
+          taskView={inChat ? taskView : null}
           discussion={status?.discussion ?? null}
         />
-      )}
 
       {finderOpen && (
         <QuickFinder

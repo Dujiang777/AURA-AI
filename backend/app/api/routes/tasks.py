@@ -12,10 +12,10 @@ import asyncio
 import logging
 from typing import Any, Literal
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 
 from ...core.config import get_settings
 from ...models.base import ModelError
@@ -37,10 +37,11 @@ from ...storage.db import get_sessionmaker
 from ...storage.models import Approval, Conversation, Message, Task, TaskEvent, ToolCall, new_id, now_ms
 from ..sse import SSE_HEADERS, sse_event
 from .conversations import DEFAULT_TITLE, _auto_title, _http_from_model_error, _summary
+from .task_panel import task_access, visible_tasks
 
 logger = logging.getLogger("aura.tasks")
 
-router = APIRouter(prefix="/tasks", tags=["tasks"])
+router = APIRouter(prefix="/tasks", tags=["tasks"], dependencies=[Depends(task_access)])
 
 
 # --------------------------------------------------------------------------- 请求体
@@ -59,6 +60,8 @@ class TaskCreate(BaseModel):
 class TaskDecision(BaseModel):
     decision: Literal["approve", "reject", "rework"]
     note: str = Field(default="", max_length=2000)
+    approval_id: str | None = None
+    updated_at: int | None = None
 
 
 class TaskPatch(BaseModel):
@@ -106,32 +109,37 @@ async def _load_task(task_id: str) -> Task:
         return task
 
 
-async def _approval_for(task: Task) -> dict[str, Any] | None:
-    approval_id = (task.result or {}).get("approval_id")
-    if not approval_id:
-        return None
-    async with get_sessionmaker()() as session:
-        row = await session.get(Approval, str(approval_id))
-        return approval_dict(row) if row is not None else None
-
-
 # --------------------------------------------------------------------------- 任务列表 / 详情
 
 
 @router.get("")
-async def list_tasks(limit: int = Query(default=50, ge=1, le=200), offset: int = Query(default=0, ge=0)) -> dict:
+async def list_tasks(limit: int = Query(default=50, ge=1, le=200), offset: int = Query(default=0, ge=0),
+                     denied: set = Depends(task_access)) -> dict:
+    filters = [Task.id.in_(visible_tasks(denied))] if denied else []
     async with get_sessionmaker()() as session:
         rows = (
-            await session.execute(select(Task).order_by(Task.created_at.desc()).limit(limit).offset(offset))
+            await session.execute(select(Task).where(*filters).order_by(Task.created_at.desc()).limit(limit).offset(offset))
         ).scalars().all()
-        total = (await session.execute(select(func.count()).select_from(Task))).scalar_one()
+        total = (await session.execute(select(func.count()).select_from(Task).where(*filters))).scalar_one()
         return {"tasks": [task_dict(t) for t in rows], "total": int(total)}
 
 
 @router.get("/{task_id}")
-async def get_task(task_id: str) -> dict:
-    task = await _load_task(task_id)
-    return {"task": task_dict(task), "approval": await _approval_for(task)}
+async def get_task(task_id: str, after: int | None = Query(None, ge=0)) -> dict:
+    async with get_sessionmaker()() as session:
+        task = await session.get(Task, task_id)
+        if task is None:
+            raise HTTPException(404, "任务不存在")
+        key = (task.result or {}).get("approval_id")
+        approval = await session.get(Approval, str(key)) if key else None
+        data = {"task": task_dict(task), "approval": approval_dict(approval) if approval else None}
+        if after is not None:
+            events = (await session.scalars(
+                select(TaskEvent).where(TaskEvent.task_id == task_id, TaskEvent.seq > after)
+                .order_by(TaskEvent.seq).limit(201)
+            )).all()
+            data.update(events=[event_dict(e) for e in events[:200]], more=len(events) > 200)
+        return data
 
 
 @router.get("/{task_id}/tree")
@@ -343,7 +351,7 @@ async def delete_task_step(task_id: str, step_id: str) -> dict:
 
 
 @router.post("", status_code=201)
-async def create_task(payload: TaskCreate) -> dict:
+async def create_task(payload: TaskCreate, denied: set = Depends(task_access)) -> dict:
     goal = payload.goal.strip()
     if not goal:
         raise HTTPException(status_code=400, detail="任务目标不能为空")
@@ -371,7 +379,7 @@ async def create_task(payload: TaskCreate) -> dict:
     async with get_sessionmaker()() as session:
         if payload.conversation_id:
             conv = await session.get(Conversation, payload.conversation_id)
-            if conv is None:
+            if conv is None or conv.project_id in denied:
                 raise HTTPException(status_code=404, detail="对话不存在")
             existing = (
                 await session.execute(
@@ -476,6 +484,8 @@ async def decide_task(task_id: str, payload: TaskDecision) -> dict:
     rework_opts: dict[str, Any] | None = None
     rework_revision = 0
     async with get_sessionmaker()() as session:
+        # Two windows may review the same plan. Serialize the check and decision.
+        await session.execute(text("BEGIN IMMEDIATE"))
         task = await session.get(Task, task_id)
         if task is None:
             raise HTTPException(status_code=404, detail="任务不存在")
@@ -484,6 +494,9 @@ async def decide_task(task_id: str, payload: TaskDecision) -> dict:
         approval = await session.get(Approval, str(approval_id)) if approval_id else None
         if task.status != "awaiting_approval" or approval is None or approval.status != "pending":
             raise HTTPException(status_code=409, detail="当前任务不在待审批状态（可能已审批或正在讨论）")
+        if ((payload.approval_id is not None and payload.approval_id != approval.id)
+                or (payload.updated_at is not None and payload.updated_at != task.updated_at)):
+            raise HTTPException(409, "方案已更新，请重新核对最新内容后再审批")
 
         now = now_ms()
         approval.decided_by = "user"
@@ -625,6 +638,10 @@ async def task_events(
         cursor = start_after
         while True:
             if await request.is_disconnected():
+                break
+            try:
+                await task_access(request)
+            except HTTPException:
                 break
             async with get_sessionmaker()() as session:
                 rows = (

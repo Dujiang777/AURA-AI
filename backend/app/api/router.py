@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter
-from .routes import accounts, prompts, reading, search, tower, skills
+from .routes import accounts, prompts, reading, search, tower, skills, task_panel
 
 from .routes import agents, conversations, data, debates, extract, mcp, memories, providers, projects, system, tasks, tools, workflows, workspace
 
@@ -16,6 +16,7 @@ api_router.include_router(system.router)
 api_router.include_router(providers.router)
 api_router.include_router(conversations.router)
 api_router.include_router(tasks.router)
+api_router.include_router(task_panel.router)
 api_router.include_router(agents.router)
 api_router.include_router(debates.router)
 api_router.include_router(tools.router)

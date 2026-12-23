@@ -66,7 +66,7 @@ function statusTone(status: string): string {
   return 'var(--muted)';
 }
 
-export default function ToolsView({ onBack }: { onBack: () => void }) {
+export default function ToolsView({ onBack, approvalTask }: { onBack: () => void; approvalTask:string }) {
   const [catalog, setCatalog] = useState<ToolCatalog | null>(null);
   const [calls, setCalls] = useState<ToolCallRecord[]>([]);
   const [approvals, setApprovals] = useState<ToolApprovalRecord[]>([]);
@@ -85,7 +85,8 @@ export default function ToolsView({ onBack }: { onBack: () => void }) {
           .toLowerCase()
           .includes(filter.trim().toLowerCase()),
     ) ?? [];
-  const [tab, setTab] = useState<'catalog' | 'approvals' | 'calls'>('catalog');
+  const [scope,setScope] = useState(approvalTask);
+  const [tab, setTab] = useState<'catalog' | 'approvals' | 'calls'>(scope ? 'approvals' : 'catalog');
 
   const refresh = useCallback(async () => {
     setError('');
@@ -93,7 +94,7 @@ export default function ToolsView({ onBack }: { onBack: () => void }) {
       const [cat, callRes, appRes] = await Promise.all([
         fetchToolCatalog(),
         fetchToolCalls(40),
-        fetchToolApprovals(),
+        fetchToolApprovals(undefined,scope),
       ]);
       setCatalog(cat);
       setCalls(callRes.items);
@@ -103,7 +104,7 @@ export default function ToolsView({ onBack }: { onBack: () => void }) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [scope]);
 
   useEffect(() => {
     void refresh();
@@ -367,6 +368,9 @@ export default function ToolsView({ onBack }: { onBack: () => void }) {
         {tab === 'approvals' && (
           <div className="glass rounded-[22px] p-5">
             <div className="mono mb-3 text-[9.5px] tracking-[0.2em] text-faint">工具级审批</div>
+            {scope && <div className="mb-3 flex items-center justify-between text-xs text-muted">
+              仅显示所选任务<button className="ghost-btn" onClick={() => setScope('')}>查看全部审批单</button>
+            </div>}
             {approvals.length === 0 ? (
               <div className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-[12px] text-faint">
                 暂无审批单。高风险工具（如删除文件、危险命令）触发时会出现在这里。

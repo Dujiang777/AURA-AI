@@ -13,8 +13,14 @@ module.exports = async function testPrompts(page) {
     for await (const chunk of req) data += chunk;
     if (!data) return res.end('{}');
     calls.push(JSON.parse(data));
+    const prompt = calls.at(-1).messages.at(-1).content;
+    const answer = !prompt.includes('面板同步回归') ? '本地回归成功' :
+      JSON.stringify(prompt.includes('轻量方案（1–3') ? {
+        summary:'确认同步后整理结果',steps:[{id:'s1',title:'整理反馈',owner:'planner',risk:'low',tools:[],detail:'汇总测试记录'}],
+        deliverables:[],risks:[],required_permissions:[],open_disagreements:[],
+      } : {complexity:'simple',reason:'只需整理记录',seats:[]});
     res.writeHead(200, {'Content-Type': 'application/x-ndjson'});
-    res.write(JSON.stringify({message:{role:'assistant', content:'本地回归成功'}, done:false}) + '\n');
+    res.write(JSON.stringify({message:{role:'assistant', content:answer}, done:false}) + '\n');
     res.end(JSON.stringify({message:{role:'assistant',content:''},done:true,prompt_eval_count:7,eval_count:4}) + '\n');
   });
   await new Promise(resolve => loopback.listen(0,'127.0.0.1', resolve));
@@ -87,8 +93,9 @@ module.exports = async function testPrompts(page) {
     await click('回到原文');
     await click('引用回复');
     assert.match(await textarea.inputValue(),/> 本地回归成功/);
+    assert(await textarea.evaluate(el=>document.activeElement===el));
     await page.keyboard.press('Control+f');
-    await page.getByLabel('搜索关键词').fill('回归');
+    await page.locator('.index-head input:focus').fill('回归');
     await page.getByText('1 / 1',{exact:true}).first().waitFor();
     assert.equal(await page.locator('[data-message]').count(),2);
     await escape();
@@ -147,6 +154,8 @@ module.exports = async function testPrompts(page) {
     await escape();
     assert.equal(calls.length,1);
     console.log('PASS prompt save, favorite, placeholders, insert, replace, chat model, reuse, task, discussion limits, login shortcuts');
+    await require('./check-panel-ui.cjs')(page);
+    assert.equal(calls.length,5); // one chat and two local analyze / plan pairs
   } finally {
     loopback.close();
   }

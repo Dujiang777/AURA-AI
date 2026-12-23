@@ -1173,19 +1173,23 @@ def manage(db, u, b, action):
     return {}
 
 
+def project_exclusions(db, u):
+    if "projects" in permissions(db, u):
+        return set()
+    return {
+        r[0]
+        for r in db.execute(
+            """SELECT project FROM project_access
+            WHERE gid NOT IN (SELECT gid FROM account_members WHERE uid=?)""",
+            (u["id"] if u else "",),
+        )
+    }
+
+
 def restricted_projects(request: Request):
     with database() as db:
         u, _ = session(db, request)
-        if "projects" in permissions(db, u):
-            return set()
-        return {
-            r[0]
-            for r in db.execute(
-                """SELECT project FROM project_access
-            WHERE gid NOT IN (SELECT gid FROM account_members WHERE uid=?)""",
-                (u["id"] if u else "",),
-            )
-        }
+        return project_exclusions(db, u)
 
 
 def project_guard(request: Request):

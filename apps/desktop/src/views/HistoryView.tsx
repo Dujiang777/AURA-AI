@@ -3,8 +3,9 @@
  * 阶段七起任务树可编辑：改目标名、步骤改名/详情/依赖/工具、增删步骤、手动跳过（仅非运行态，后端 409 兜底）。
  */
 import {FilterBox} from '../components/SectionTabs';
+import { itemStamp, type TaskFeed, type PanelItem } from '../lib/useTaskPanel';
 import ModuleHeader, { EmptyModule } from '../components/ModuleHeader';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Check,
@@ -153,7 +154,7 @@ function StepNode({
               <span className="mono text-[9.5px] text-faint">{node.id}</span>
               <span className="truncate text-[11.5px] text-ink">{node.title}</span>
               <span className="mono ml-auto text-[9px]" style={{ color: STEP_DOT[node.status] ?? 'var(--muted)' }}>
-                {node.status}
+                {TASK_STATUS_LABELS[node.status] ?? node.status}
               </span>
               {editable && !editing && (
                 <span className="flex items-center gap-0.5">
@@ -268,7 +269,7 @@ function StepNode({
                         >
                           {c.tool_name}
                         </span>
-                        <span>{c.status}</span>
+                        <span>{TASK_STATUS_LABELS[c.status] ?? c.status}</span>
                         {c.duration_ms != null && <span>{c.duration_ms}ms</span>}
                         {c.error && <span className="truncate" style={{ color: 'var(--danger)' }}>{c.error.slice(0, 60)}</span>}
                       </div>
@@ -315,7 +316,9 @@ const EMPTY_NEW_STEP: StepDraft & { id: string } = {
   tools: '',
 };
 
-export default function HistoryView({ onBack, onNewTask, initialId = '' }: { onBack: () => void; onNewTask: () => void; initialId?: string }) {
+export default function HistoryView({ onBack, onNewTask, initialId = '', feed, onViewTask }: {
+  onBack: () => void; onNewTask: () => void; initialId?: string; feed: TaskFeed; onViewTask:(item: PanelItem) => void;
+}) {
   const [tasks, setTasks] = useState<TaskInfo[]>([]);
   const [listFilter,setListFilter]=useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -341,6 +344,10 @@ export default function HistoryView({ onBack, onNewTask, initialId = '' }: { onB
   const [newStep, setNewStep] = useState(EMPTY_NEW_STEP);
 
   const editable = Boolean(tree && EDITABLE_STATUSES.has(tree.status));
+  const current = tasks.find(t => t.id===activeId);
+  const updates = feed.items.filter(t => t.kind==='task');
+  const selectedStamp = itemStamp(updates.find(t => t.id===activeId));
+  const listStamp = updates.map(t => [t.id,t.status,t.goal].join('/')).join('|');
 
   const fetchList = useCallback(async () => {
     const { tasks } = await apiGet<{ tasks: TaskInfo[] }>('/api/v1/tasks?limit=50');
@@ -351,16 +358,19 @@ export default function HistoryView({ onBack, onNewTask, initialId = '' }: { onB
     return tasks;
   }, [initialId]);
 
+  const query = useRef(0);
   const load = useCallback(async () => {
+    const request = ++query.current;
     setError('');
     try {
       const items = await fetchList();
+      if (request !== query.current) return;
       setTasks(items);
       setActiveId((prev) => (items.some((t) => t.id === prev) ? prev : (items[0]?.id ?? '')));
     } catch (err) {
-      setError(err instanceof Error ? err.message : '加载任务失败');
+      if (request === query.current) setError(err instanceof Error ? err.message : '加载任务失败');
     } finally {
-      setLoading(false);
+      if (request === query.current) setLoading(false);
     }
   }, [fetchList]);
 
@@ -378,26 +388,29 @@ export default function HistoryView({ onBack, onNewTask, initialId = '' }: { onB
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load,listStamp,feed.generation]);
 
   useEffect(() => {
     setEditingGoal(false);
     setEditStepId(null);
     setAdding(false);
     setNotice('');
-    if (!activeId) {
-      setTree(null);
-      return;
-    }
-    setTreeLoading(true);
+    setTree(null);
+    setTreeLoading(Boolean(activeId));
+  }, [activeId]);
+
+  useEffect(() => {
+    if (!activeId) return;
+    let live = true;
     fetchTaskTree(activeId)
       .then((res) => {
+        if (!live) return;
         setTree(res.tree);
-        setGoalDraft(res.tree.goal);
       })
-      .catch((err) => setError(err instanceof Error ? err.message : '加载任务树失败'))
-      .finally(() => setTreeLoading(false));
-  }, [activeId]);
+      .catch((err) => { if (live) { setTree(null);setError(err instanceof Error ? err.message : '加载任务树失败'); } })
+      .finally(() => {if (live) setTreeLoading(false);});
+    return () => {live=false;};
+  }, [activeId, selectedStamp, feed.generation]);
 
   async function runAction(fn: () => Promise<void>, okMsg?: string) {
     setBusy(true);
@@ -586,6 +599,9 @@ export default function HistoryView({ onBack, onNewTask, initialId = '' }: { onB
                   ) : (
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="text-[14px] font-semibold text-ink">{tree.goal}</h2>
+                      {current?.conversation_id && <button type="button" className="ghost-btn" onClick={() => onViewTask({
+                        ...current,kind:'task',bucket:'recent',workflow_id:null,
+                      })}>打开任务面板</button>}
                       {editable && (
                         <button
                           type="button"
@@ -605,7 +621,7 @@ export default function HistoryView({ onBack, onNewTask, initialId = '' }: { onB
                       </span>
                       {tree.execution_status && (
                         <span className="mono rounded-full px-2 py-0.5 text-[9px]" style={{ background: 'var(--panel-strong)', color: 'var(--muted)' }}>
-                          执行 {tree.execution_status}
+                          执行 {TASK_STATUS_LABELS[tree.execution_status] ?? tree.execution_status}
                         </span>
                       )}
                     </div>

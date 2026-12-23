@@ -15,6 +15,7 @@ from ..storage.models import now_ms
 signal: asyncio.Event | None = None
 loop: asyncio.AbstractEventLoop | None = None
 listeners = 0
+panel_listeners: set[asyncio.Event] = set()
 extensions: dict[str, dict] = {}
 
 
@@ -37,7 +38,13 @@ def wake(_session=None):
     owner, event = loop, signal
     if owner is not None and event is not None and not owner.is_closed():
         # FastAPI sync handlers and SQLite writers run on worker threads.
-        owner.call_soon_threadsafe(event.set)
+        owner.call_soon_threadsafe(_notify, event)
+
+
+def _notify(event):
+    event.set()
+    for listener in panel_listeners:
+        listener.set()
 
 
 def record(

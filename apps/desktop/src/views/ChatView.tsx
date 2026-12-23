@@ -39,7 +39,6 @@ import {
   extractFileText,
   patchConversation,
   streamChat,
-  streamTaskEvents,
 } from '../lib/api';
 import { agentShortName } from '../lib/nav';
 import { describeTaskEvent, emptyProgress } from '../lib/task';
@@ -55,6 +54,7 @@ import {
   type Provider,
   type SupervisorDecision,
   type TaskInfo,
+  type TaskEvent,
   type TaskLogEntry,
   type TaskProgress,
   type TaskViewState,
@@ -75,6 +75,8 @@ interface Props {
   onConversationsChanged: () => void;
   onTitleChange: (title: string) => void;
   onTaskView?: (view: TaskViewState | null) => void;
+  taskStamp: string;
+  onShowTask: () => void;
 }
 
 interface ConvDetail {
@@ -118,6 +120,8 @@ export default function ChatView({
   onConversationsChanged,
   onTitleChange,
   onTaskView,
+  taskStamp,
+  onShowTask,
 }: Props) {
   const [conv, setConv] = useState<ConversationSummary | null>(null);
   const saved = useSaved(conversationId, visible);
@@ -174,6 +178,8 @@ export default function ChatView({
   const sendRef = useRef<(text: string, opts?: { ready?: boolean }) => void>(() => {});
   const autoSentRef = useRef(false);
   const lastSeqRef = useRef(0);
+  const needsMessages = useRef(false);
+  const [syncError, setSyncError] = useState(false);
   const onTaskViewRef = useRef(onTaskView);
   onTaskViewRef.current = onTaskView;
   const titleChangeRef = useRef(onTitleChange);
@@ -265,185 +271,102 @@ export default function ChatView({
     setSearchOpen(!!messageSearch?.text);
   }, [messageSearch]);
 
-  // ------------------------------------------------------------------ 阶段三：订阅任务事件流（带 seq 续传，重放 + 实时追加）
-
+  // The workspace stream invalidates the selected task. Fetch a fresh snapshot and
+  // only unseen events. Approval and execution state never come from replayed plans.
   const taskId = task?.id ?? null;
-
-  // 切换任务时重置派生状态；重新订阅（如「重新讨论」后）不清空，按 seq 续传
   useEffect(() => {
     lastSeqRef.current = 0;
+    needsMessages.current = false;
     setDecision(null);
     setProgress(emptyProgress());
     setLog([]);
+    setSyncError(false);
   }, [taskId]);
 
   useEffect(() => {
     if (!taskId) return;
-    const controller = new AbortController();
-    let disposed = false;
-
-    const refreshTask = async () => {
+    let alive = true;
+    let retry: number | undefined;
+    let delay = 900;
+    type Batch = { task: TaskInfo; approval: ApprovalInfo | null; events: TaskEvent[]; more: boolean };
+    async function sync() {
       try {
-        const res = await apiGet<{ task: TaskInfo; approval: ApprovalInfo | null }>(`/api/v1/tasks/${taskId}`);
-        if (disposed) return;
-        setTask(res.task);
-        setApproval(res.approval ?? null);
-      } catch {
-        /* 事件流已带状态变更，拉取失败不打断页面 */
-      }
-    };
-    const refreshMessages = () => {
-      if (!disposed) void reloadConversation(false);
-    };
-
-    void (async () => {
-      try {
-        await streamTaskEvents(
-          taskId,
-          lastSeqRef.current,
-          (ev) => {
-            if (disposed || ev.seq <= lastSeqRef.current) return;
-            lastSeqRef.current = ev.seq;
-            const p = (ev.payload || {}) as Record<string, any>;
-            const line = describeTaskEvent(ev);
-            if (line) {
-              setLog((prev) => [...prev.slice(-119), { seq: ev.seq, type: ev.type, text: line, created_at: ev.created_at || Date.now() }]);
-            }
-            switch (ev.type) {
+        let page: Batch;
+        do {
+          page = await apiGet<Batch>(`/api/v1/tasks/${taskId}?after=${lastSeqRef.current}`);
+          if (!alive) return;
+          const entries: TaskLogEntry[] = [];
+          for (const event of page.events) {
+            if (event.seq <= lastSeqRef.current) continue;
+            lastSeqRef.current = event.seq;
+            const p = event.payload || {};
+            const text = describeTaskEvent(event);
+            if (text) entries.push({ seq:event.seq, type:event.type, text, created_at:event.created_at });
+            switch (event.type) {
               case 'analysis.started':
-                setTask((t) => (t ? { ...t, status: 'analyzing' } : t));
-                break;
-              case 'supervisor.decision':
-                setDecision({
-                  complexity: p.complexity,
-                  reason: p.reason || '',
-                  focus: p.focus || '',
-                  seats: Array.isArray(p.seats) ? p.seats : [],
-                  rounds: Number(p.rounds) || 0,
-                  provider_name: p.provider_name,
-                  model: p.model,
-                });
-                setTask((t) => (t ? { ...t, complexity: p.complexity } : t));
-                setProgress((pr) => ({ ...pr, seats: Array.isArray(p.seats) ? p.seats : pr.seats }));
-                break;
-              case 'usage.updated':
-                setTask((t) =>
-                  t
-                    ? {
-                        ...t,
-                        cost: {
-                          ...t.cost,
-                          tokens_used: p.tokens_used,
-                          budget: p.token_budget,
-                          prompt_tokens: p.prompt_tokens,
-                          completion_tokens: p.completion_tokens,
-                          model_calls: p.model_calls,
-                        },
-                      }
-                    : t,
-                );
-                break;
-              case 'round.started':
-                setTask((t) => (t ? { ...t, status: 'discussing' } : t));
-                setProgress((pr) => ({
-                  ...pr,
-                  round: Number(p.round) || pr.round,
-                  roundLabel: p.label || pr.roundLabel,
-                  activeAgent: null,
-                  seats: Array.isArray(p.seats) ? p.seats : pr.seats,
-                }));
-                break;
-              case 'agent.thinking':
-                setProgress((pr) => ({
-                  ...pr,
-                  round: Number(p.round) || pr.round,
-                  roundLabel: p.round_label || pr.roundLabel,
-                  activeAgent: p.agent_key || null,
-                }));
-                break;
-              case 'agent.spoke':
-                setProgress((pr) => ({ ...pr, activeAgent: null, spoken: { ...pr.spoken, [String(p.agent_key)]: Number(p.round) || pr.round } }));
-                refreshMessages();
-                break;
-              case 'round.completed':
-                setProgress((pr) => ({ ...pr, activeAgent: null }));
-                break;
-              case 'verdict.started':
-                setTask((t) => (t ? { ...t, status: 'drafting' } : t));
-                setProgress((pr) => ({ ...pr, activeAgent: null }));
-                break;
-              case 'plan.ready':
-                if (p.task) setTask(p.task as TaskInfo);
-                if ('approval' in p) setApproval((p.approval as ApprovalInfo | null) ?? null);
-                refreshMessages();
-                break;
-              case 'budget.exceeded':
-              case 'timeout.reached':
-                refreshMessages();
-                break;
-              case 'task.paused':
-                setTask((t) => (t ? { ...t, status: 'paused' } : t));
-                break;
-              case 'task.resumed':
-                setTask((t) => (t ? { ...t, status: (p.status as TaskInfo['status']) || t.status } : t));
-                break;
-              case 'task.cancelled':
-                setTask((t) => (t ? { ...t, status: 'cancelled' } : t));
-                break;
-              case 'task.failed':
-                setTask((t) => (t ? { ...t, status: 'failed', error: p.message || t.error } : t));
-                refreshMessages();
-                break;
-              case 'task.approved':
-                setTask((t) => (t ? { ...t, status: 'approved' } : t));
-                setApproval((a) => (a ? { ...a, status: 'approved', decided_by: 'user', decision_note: p.note || a.decision_note } : a));
-                void refreshTask();
-                break;
-              case 'task.rejected':
-                setTask((t) => (t ? { ...t, status: 'rejected' } : t));
-                setApproval((a) => (a ? { ...a, status: 'rejected', decided_by: 'user', decision_note: p.note || a.decision_note } : a));
-                void refreshTask();
-                break;
               case 'task.rework':
                 setDecision(null);
                 setProgress(emptyProgress());
-                setApproval(null);
-                // 旧方案属于上一版，等新一版 plan.ready 再展示
-                setTask((t) =>
-                  t
-                    ? {
-                        ...t,
-                        plan: null,
-                        status: 'queued',
-                        complexity: 'unknown',
-                        result: { ...(t.result || {}), revision: Number(p.revision) || t.result?.revision || 1 },
-                      }
-                    : t,
-                );
                 break;
-              default:
+              case 'supervisor.decision':
+                setDecision({
+                  complexity:p.complexity, reason:p.reason || '', focus:p.focus || '',
+                  seats:Array.isArray(p.seats) ? p.seats : [], rounds:Number(p.rounds) || 0,
+                  provider_name:p.provider_name, model:p.model,
+                });
+                setProgress(pr => ({...pr, seats:Array.isArray(p.seats) ? p.seats : pr.seats}));
+                break;
+              case 'round.started':
+              case 'agent.thinking':
+                setProgress(pr => ({
+                  ...pr, round:Number(p.round) || pr.round,
+                  roundLabel:p.round_label || p.label || pr.roundLabel,
+                  activeAgent:p.agent_key || null, seats:Array.isArray(p.seats) ? p.seats : pr.seats,
+                }));
+                break;
+              case 'agent.spoke':
+                needsMessages.current = true;
+                setProgress(pr => ({...pr, activeAgent:null,
+                  spoken:{...pr.spoken, [String(p.agent_key)]: Number(p.round) || pr.round}}));
+                break;
+              case 'round.completed':
+              case 'verdict.started':
+                setProgress(pr => ({...pr, activeAgent:null}));
+                break;
+              case 'plan.ready':
+              case 'budget.exceeded':
+              case 'timeout.reached':
+              case 'task.failed':
+              case 'execution.completed':
+                needsMessages.current = true;
                 break;
             }
-          },
-          controller.signal,
-        );
+          }
+          if (entries.length) setLog(prev => [...prev,...entries].slice(-120));
+        } while (page.more);
+        const revision = page.task.result?.revision ?? 1;
+        const oldPlan = page.task.plan && (page.task.plan.revision ?? 1) < revision;
+        setTask(oldPlan ? {...page.task,plan:null} : page.task);
+        setApproval(page.approval);
+        setSyncError(false);
+        if (needsMessages.current) {
+          const data = await apiGet<ConvDetail>(`/api/v1/conversations/${conversationId}`);
+          if (alive) {
+            setMessages(data.messages);
+            needsMessages.current = false;
+          }
+        }
       } catch (err) {
-        if (!(err instanceof DOMException && err.name === 'AbortError') && !disposed) {
-          setActionError(err instanceof ApiError ? `任务事件流中断：${err.message}` : '任务事件流中断，状态可能不是最新');
-        }
-      } finally {
-        if (!disposed) {
-          void refreshTask();
-          void reloadConversation(false);
-        }
+        if (!alive) return;
+        setSyncError(true);
+        if (err instanceof ApiError && [401,403,404].includes(err.status)) return;
+        retry = window.setTimeout(sync, delay);
+        delay = Math.min(delay * 2, 10000);
       }
-    })();
-
-    return () => {
-      disposed = true;
-      controller.abort();
-    };
-  }, [taskId, streamGen, reloadConversation]);
+    }
+    void sync();
+    return () => { alive = false; clearTimeout(retry); };
+  }, [taskId, conversationId, taskStamp, streamGen]);
 
   // ------------------------------------------------------------------ 自动滚动
 
@@ -770,15 +693,15 @@ export default function ChatView({
       try {
         const res = await apiPost<{ task: TaskInfo; approval: ApprovalInfo | null }>(`/api/v1/tasks/${taskId}/approve`, {
           decision: kind,
+          approval_id: approval?.id,
+          updated_at: task?.updated_at,
           note,
         });
         if (kind === 'rework') {
-          // 审批门把任务从 awaiting_approval 拉回 queued：事件流在等待审批时已结束，这里重新订阅续传
           setTask({ ...res.task, plan: null });
           setApproval(res.approval);
           setDecision(null);
           setProgress(emptyProgress());
-          setStreamGen((g) => g + 1);
         } else {
           setTask(res.task);
           setApproval(res.approval);
@@ -788,9 +711,10 @@ export default function ChatView({
         setActionError(err instanceof ApiError ? err.message : '提交审批失败');
       } finally {
         setDeciding(false);
+        setStreamGen(g => g + 1);
       }
     },
-    [taskId],
+    [taskId, approval?.id, task?.updated_at],
   );
 
   const pauseTask = useCallback(async () => {
@@ -866,8 +790,8 @@ export default function ChatView({
 
   const taskView = useMemo<TaskViewState | null>(() => {
     if (!task) return null;
-    return { task, approval, decision, progress, log, deciding, onDecide: decideTask, onPause: pauseTask, onResume: resumeTask, onCancel: cancelTask };
-  }, [task, approval, decision, progress, log, deciding, decideTask, pauseTask, resumeTask, cancelTask]);
+    return { task, approval, decision, progress, log, deciding, syncError, onDecide: decideTask, onPause: pauseTask, onResume: resumeTask, onCancel: cancelTask };
+  }, [task, approval, decision, progress, log, deciding, syncError, decideTask, pauseTask, resumeTask, cancelTask]);
 
   useEffect(() => {
     onTaskViewRef.current?.(taskView);
@@ -970,7 +894,11 @@ export default function ChatView({
       ? selection?.toString().trim() : '';
     const excerpt = (text || m.content).split('\n').map(line => '> ' + line).join('\n');
     setInput(old => (old.trim() ? old.trimEnd() + '\n\n' : '') + excerpt + '\n\n');
-    requestAnimationFrame(() => { const el = textareaRef.current; el?.focus(); el?.setSelectionRange(el.value.length, el.value.length); });
+    const input = textareaRef.current;
+    input?.focus();
+    requestAnimationFrame(() => {
+      if (input && document.activeElement === input) input.setSelectionRange(input.value.length, input.value.length);
+    });
   };
   const lastAssistantId = useMemo(() => {
     for (let i = messages.length - 1; i >= 0; i -= 1) {
@@ -1346,8 +1274,11 @@ export default function ChatView({
                 {task ? TASK_STATUS_LABELS[task.status] ?? task.status : '加载任务中'}
               </span>
               <span className="min-w-0 flex-1 truncate text-[11.5px] text-faint">
-                任务会话由总指挥与讨论室驱动，发言、方案与审批见右侧面板。
+                {syncError ? '暂时无法更新任务详情，正在重试…' : '在任务面板查看进度和审批方案。'}
               </span>
+              <button type="button" className="ghost-btn h-8 shrink-0" onClick={onShowTask}>
+                <ListChecks size={14}/>查看任务
+              </button>
               <button type="button" className="ghost-btn h-8 shrink-0" onClick={onBack}>
                 返回启动台
               </button>

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import {
   ChevronRight,
   ListChecks,
@@ -10,13 +10,19 @@ import {
   MessagesSquare,
   Repeat2,
 } from 'lucide-react';
-import { PRESET_AGENTS, agentShortName } from '../lib/nav';
+import { agentShortName } from '../lib/nav';
 import { TASK_STATUS_LABELS, type DiscussionConfig, type TaskViewState } from '../lib/types';
-import { CircleDashed } from 'lucide-react';
+import { ArrowLeft, ListTree } from 'lucide-react';
+import TaskQueue, { SyncLabel } from './TaskQueue';
+import type { PanelItem, TaskFeed } from '../lib/useTaskPanel';
 import AgentIcon from './AgentIcon';
 import TaskPanel, { statusTone } from './TaskPanel';
 
 interface Props {
+  feed: TaskFeed;
+  onOpen: (item: PanelItem) => void;
+  onHistory: (id?: string) => void;
+  onTools: (id: string) => void;
   open: boolean;
   compact: boolean;
   onClose: () => void;
@@ -25,17 +31,9 @@ interface Props {
   discussion?: DiscussionConfig | null;
 }
 
-function WaitingTask() {
-  return (
-    <div className="waiting-task">
-      <CircleDashed size={19} aria-hidden="true" />
-      <strong>暂无进行中的任务</strong>
-      <p>启动多智能体任务后，在此查看进度并审批方案。</p>
-    </div>
-  );
-}
-
-export default function AgentPanel({ open, compact, onClose, onTeam, taskView, discussion }: Props) {
+export default function AgentPanel({ open, compact, onClose, onTeam, taskView, discussion, feed, onOpen, onHistory, onTools }: Props) {
+  const [overview, setOverview] = useState(false);
+  const detail = !overview && taskView;
   const drawer = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     const dialog = drawer.current;
@@ -43,6 +41,7 @@ export default function AgentPanel({ open, compact, onClose, onTeam, taskView, d
     dialog.showModal();
     return () => dialog.close();
   }, [open, compact]);
+  useLayoutEffect(() => setOverview(false), [open, taskView?.task.id]);
   if (!open) return null;
   const tone = taskView ? statusTone(taskView.task.status) : null;
   const panel = (
@@ -51,8 +50,8 @@ export default function AgentPanel({ open, compact, onClose, onTeam, taskView, d
     >
       <div className="rail-heading">
         <ListChecks size={18} />
-        <strong>{taskView ? '讨论室' : '任务面板'}</strong>
-        {taskView && tone && (
+        <strong>任务面板</strong>
+        {detail && taskView && tone && (
           <span
             className="rounded-full px-2 py-0.5 text-[10px] font-medium"
             style={{ background: tone.bg, color: tone.fg }}
@@ -64,17 +63,28 @@ export default function AgentPanel({ open, compact, onClose, onTeam, taskView, d
           <X size={16} />
         </button>
       </div>
-      <div className="rail-body min-h-0 flex-1 overflow-y-auto">
-        {taskView ? (
-          <TaskPanel view={taskView} />
+      {taskView && <div className="tq-controls">
+        <button className="tq-detail-link" onClick={() => setOverview(!overview)}>
+          <ArrowLeft size={14}/>{overview ? '当前任务' : '全部任务'}{!overview && feed.connection==='live' && ' · '+feed.items.filter(t => t.bucket!=='recent').length}
+        </button>
+        {!overview && <>
+          <button className="tq-detail-link" onClick={() => onHistory(taskView.task.id)}><ListTree size={14}/>任务树</button>
+          <SyncLabel feed={feed} error={taskView.syncError}/>
+        </>}
+      </div>}
+      <div key={detail ? detail.task.id : 'list'} className="rail-body min-h-0 flex-1 overflow-y-auto">
+        {detail ? (
+          <fieldset disabled={feed.connection!=='live' || detail.syncError || feed.watch!==detail.task.id} className="min-w-0">
+            <TaskPanel view={detail} onTools={() => onTools(detail.task.id)}/>
+          </fieldset>
         ) : (
           <>
-            <WaitingTask />
+            <TaskQueue feed={feed} history={() => onHistory()} open={item => { setOverview(false); onOpen(item); }}/>
             <section className="rail-team">
               <div className="rail-subhead">
                 <UsersRound size={18} />
                 <strong>智能体团队</strong>
-                <span className="recent-count">{PRESET_AGENTS.length}</span>
+                <span className="recent-count">{feed.connection==='live' ? feed.agents.length : '–'}</span>
                 <button
                   type="button"
                   className="icon-btn ml-auto"
@@ -86,7 +96,7 @@ export default function AgentPanel({ open, compact, onClose, onTeam, taskView, d
                 </button>
               </div>
               <ul>
-                {PRESET_AGENTS.map((a) => (
+                {feed.agents.map((a) => (
                   <li key={a.key}>
                     <button
                       type="button"
