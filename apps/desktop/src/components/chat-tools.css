@@ -1,0 +1,51 @@
+.chat-reader {container:reader / inline-size}
+.chat-reader [data-message] {scroll-margin-block:24px;border-radius:15px}
+.chat-reader .user-bubble {color:var(--text);font-size:14px;line-height:1.8;padding:11px 17px;border:1px solid color-mix(in srgb,var(--accent) 11%,transparent);border-radius:18px 18px 5px 18px;background:color-mix(in srgb,var(--accent) 7%,var(--bg-elev))}
+.chat-reader .ai-bubble {border:0;box-shadow:none;background:transparent;padding:3px 5px 7px}
+.chat-reader .ai-bubble .md {font-size:14px;line-height:1.88;overflow-wrap:anywhere}
+.chat-reader .ai-bubble .md-quote {padding:9px 15px;background:var(--panel);border-radius:0 10px 10px 0}
+.chat-reader .ai-bubble+.flex {gap:3px}
+.chat-reader .msg-action {height:27px;padding:0 6px;font-size:11.5px}
+.chat-reader .msg-action:hover {border-color:transparent;background:var(--accent-soft);color:var(--accent)}
+.chat-reader .ai-bubble+.flex>.mono {margin-right:7px}
+.chat-reader .chat-origin {font-size:12px;height:30px;color:var(--accent)}
+.chat-reader .composer {border:1px solid var(--line-strong);box-shadow:0 5px 24px -12px #3032522e;background:var(--bg-elev)}
+.chat-reader .composer:focus-within {border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+[data-excerpt=true]:disabled {color:var(--accent);opacity:1}
+.chat-index {background:var(--panel);border-bottom:1px solid var(--line);padding:9px 24px;flex-shrink:0}
+.index-head,.index-rows {max-width:820px;margin:auto}
+.index-head {display:flex;align-items:center;gap:6px;padding:4px 7px 4px 13px;border-radius:11px;background:var(--bg-elev);border:1px solid var(--line);color:var(--muted)}
+.index-head:focus-within {border-color:color-mix(in srgb,var(--accent) 50%,var(--line))}
+.index-head input {font-size:13px;color:var(--text);height:29px;min-width:50px;flex:1;outline:none}
+.index-head small,.index-rows time {font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums}
+.index-head .icon-btn {width:27px;height:27px}
+.index-head button[aria-pressed=true] {color:var(--accent);background:var(--accent-soft)}
+.index-rows {max-height:min(20vh,188px);overflow:auto;overscroll-behavior:contain;margin-top:6px}
+.index-rows button {width:100%;display:flex;align-items:center;text-align:left;gap:14px;padding:9px 13px;border-radius:9px;font-size:12.5px}
+.index-rows span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+.index-rows b {font-size:11px;color:var(--accent);font-weight:570;min-width:22px}
+.index-rows button:hover,.index-rows button[aria-current=true] {background:var(--bg-elev);box-shadow:var(--shadow)}
+.index-rows p {font-size:12.5px;color:var(--muted);padding:10px}
+::highlight(chat-hit) {background-color:light-dark(#ffed9f,#785332);color:var(--text)}
+.chat-jump {position:relative;display:flex;justify-content:center;z-index:2}
+.chat-jump button.ghost-btn {position:absolute;bottom:14px;border-radius:24px;box-shadow:var(--float-shadow);height:32px;font-size:12px;background:var(--bg-elev)}
+.branch-dialog {width:min(92vw,458px);margin:auto;padding:24px;border:1px solid var(--line);border-radius:21px;background:var(--bg-elev);color:var(--text);box-shadow:var(--float-shadow)}
+.branch-dialog::backdrop {background:#14152b35;backdrop-filter:blur(5px)}
+.branch-dialog header,.branch-dialog footer,.branch-line {display:flex;align-items:center;gap:10px}
+.branch-dialog header i {display:grid;place-items:center;width:37px;height:37px;color:var(--accent);border-radius:11px;background:var(--accent-soft)}
+.branch-dialog header h2 {font-size:17px;font-weight:640;letter-spacing:-.025em;flex:1}
+.branch-dialog label {display:block;font-size:12.5px;margin-top:23px;font-weight:560}
+.branch-dialog .field {display:block;width:100%;margin-top:8px;font-size:13px;font-weight:400}
+.branch-line {margin:24px 0 12px;color:var(--faint);font-size:11px}
+.branch-line b {font-weight:570;color:var(--accent);background:var(--accent-soft);padding:4px 9px;border-radius:12px}
+.branch-line i {flex:1;border-top:1px solid var(--accent)}
+.branch-line i:nth-last-child(2) {border-top:1px dashed var(--line-strong)}
+.branch-dialog blockquote {background:var(--panel);padding:12px 15px;border-left:3px solid var(--accent);border-radius:0 9px 9px 0;overflow:auto;overflow-wrap:anywhere;max-height:118px;font-size:13px;line-height:1.8}
+.branch-dialog p {font-size:12px;line-height:1.7;color:var(--muted);margin-top:15px}
+.branch-dialog p[role=alert] {color:var(--danger)}
+.branch-dialog footer {margin-top:22px;justify-content:flex-end}
+@container reader (max-width:690px){
+  .chat-reader>div:first-child {padding-inline:14px;gap:5px}
+  .chat-reader .ai-bubble+.flex .mono {width:100%}
+  .chat-reader .msg-action {padding:0 4px}
+}

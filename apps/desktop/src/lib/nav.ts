@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  Bookmark,
   Bot,
   Cpu,
   FolderKanban,
@@ -17,6 +18,7 @@ import {
 } from 'lucide-react';
 
 export type ViewKey =
+  | 'reading'
   | 'tower'
   | 'skills'
   | 'recent'
@@ -48,6 +50,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: '工作台',
     items: [
       { key: 'recent', label: '最近对话', icon: MessagesSquare },
+      { key: 'reading', label: '摘录库', icon: Bookmark },
       { key: 'tower', label: 'AI 控制塔', icon: Radar },
       { key: 'workspace', label: '工作空间', icon: Layers },
       { key: 'projects', label: '项目管理', icon: FolderKanban },

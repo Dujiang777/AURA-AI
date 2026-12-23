@@ -29,6 +29,7 @@ import SettingsView from './views/SettingsView';
 import WorkspaceView from './views/WorkspaceView';
 
 const DebateView = lazy(() => import('./views/DebateView'));
+const ReadingView = lazy(() => import('./views/ReadingView'));
 const ModelCenterView = lazy(() => import('./views/ModelCenterView'));
 const HistoryView = lazy(() => import('./views/HistoryView'));
 const KnowledgeView = lazy(() => import('./views/KnowledgeView'));
@@ -132,7 +133,7 @@ export default function App() {
 
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
   const [chatTitle, setChatTitle] = useState('');
-  const [messageSearch, setMessageSearch] = useState<{ text: string } | null>(null);
+  const [messageSearch, setMessageSearch] = useState<{ text: string; target?: string } | null>(null);
   const [pendingPrompt, setPendingPrompt] = useState<string | null>(null);
   const [creatingChat, setCreatingChat] = useState(false);
   const [taskView, setTaskView] = useState<TaskViewState | null>(null);
@@ -330,7 +331,7 @@ export default function App() {
     }
   };
 
-  const openConversation = async (id: string, summary?: ConversationSummary, query = '') => {
+  const openConversation = async (id: string, summary?: ConversationSummary, query = '', target?: string) => {
     const conv = summary ?? conversations.find((c) => c.id === id);
     if (conv?.mode === 'debate') {
       try {
@@ -352,7 +353,7 @@ export default function App() {
     setLastCollabView('recent');
     setShowChat(true);
     const needle = query.trim();
-    setMessageSearch(needle && summary?.last_message_preview?.toLowerCase().includes(needle.toLowerCase())
+    setMessageSearch(target ? { text: '', target } : needle && summary?.last_message_preview?.toLowerCase().includes(needle.toLowerCase())
       ? { text: needle } : null);
     if (activeChatId !== id) {
       setPendingPrompt(null);
@@ -509,6 +510,7 @@ export default function App() {
         conversationId={activeChatId}
         visible={inChat}
         messageSearch={messageSearch}
+        onVisit={(id, target) => { void loadConversations(); void openConversation(id, undefined, '', target); }}
         onDeleted={onDeleted}
         providers={providers}
         pendingPrompt={pendingPrompt}
@@ -521,7 +523,12 @@ export default function App() {
       />
   ) : null;
   let content: ReactNode;
-  if (view === 'skills') {
+  if (view === 'reading') {
+    content = <ReadingView back={() => navigate('recent')} open={(id, source, debate) => {
+      if (debate) { setActiveDebateId(source); navigate('debate'); }
+      else void openConversation(id, undefined, '', source);
+    }} />;
+  } else if (view === 'skills') {
     content = <SkillsView providers={providers} navigate={navigate} />;
   } else if (view === 'tower') {
     content = <TowerView onNavigate={navigate} openConversation={openConversation} />;

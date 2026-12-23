@@ -493,7 +493,7 @@ export default function RecentView({
                         }}
                       >
                         <Trash2 size={11} />
-                        确认删除
+                        删除对话及摘录
                       </button>
                       <button
                         type="button"

@@ -4,11 +4,13 @@
 
 在一个窗口里与模型对话、检索项目资料、组织多个智能体评审方案。需要操作本机文件或运行命令时，你可以先检查执行计划，再决定是否批准。
 
-**下载 AURA AI v0.8.2**　Windows 10 / 11 x64 · EXE · 70.9 MiB
+**下载 AURA AI v0.8.3**　Windows 10 / 11 x64 · EXE · 70.9 MiB
 
-**[从 Gitee 下载](https://gitee.com/du-jiangjiang/aura-ai/releases/download/v0.8.2/AURA-AI-0.8.2-x64-setup.exe)**　·　**[从 GitHub 下载](https://github.com/Dujiang777/AURA-AI/releases/download/v0.8.2/AURA-AI-0.8.2-x64-setup.exe)**
+**[从 Gitee 下载](https://gitee.com/du-jiangjiang/aura-ai/releases/download/v0.8.3/AURA-AI-0.8.3-x64-setup.exe)**　·　**[从 GitHub 下载](https://github.com/Dujiang777/AURA-AI/releases/download/v0.8.3/AURA-AI-0.8.3-x64-setup.exe)**
 
-任选一个地址下载同一份安装包，双击安装，首次启动时按向导配置自己的模型。此版本未签名，可在 [Gitee 发行页](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.2) 或 [GitHub 发行页](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.2) 核对 SHA-256。
+任选一个地址下载同一份安装包，双击安装，首次启动时按向导配置自己的模型。此版本未签名，可在 [Gitee 发行页](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.3) 或 [GitHub 发行页](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.3) 核对 SHA-256。
+
+保留旧版 v0.8.2　[Gitee](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.2) · [GitHub](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.2)
 
 保留旧版 v0.8.1　[Gitee](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.1) · [GitHub](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.1)
 
@@ -21,6 +23,21 @@
 ![AURA AI 工作台操作实录，展示任务模式、智能体切换、工作流依赖图与深色主题](docs/screenshots/workbench/tour.gif)
 
 [浅色工作台原图](docs/screenshots/workbench/home.png) · [深色工作台原图](docs/screenshots/workbench/dark.png)
+
+## v0.8.3 摘录库与对话分支
+
+一段讨论里可能只有几句话值得反复看。在回复或讨论结论下点击「摘录」，再从侧栏打开**摘录库**。左侧按来源筛选，也能搜索标题、原文和备注。右侧可以写备注、复制原文、导出带备注的 Markdown，或者回到当时的对话。
+
+![摘录库，左侧选择答案，右侧阅读原文与备注](docs/screenshots/reading-v083/saved.png)
+
+- **在长对话中找答案**　按 `Ctrl + F` 搜索。用 `Enter` 或 `Shift + Enter` 在匹配消息间跳转，上下文会保留。也可打开对话目录，直接跳到某次提问。
+- **只追问一段话**　选中回复中的文字再点「引用」，这段话会追加到草稿。没有选中文字时引用整条回复。发送前仍可编辑。
+- **沿另一条思路继续**　在普通对话的某条回复下点「分支」，确认标题和复制范围。新对话保留到这条回复为止的上下文、项目和模型，使用默认工作区。创建时不请求模型，也不会重复计费。
+- **保存完整记录**　对话顶部可导出 Markdown，可能包含输入的附件文本。分享前请检查内容。
+
+[创建分支的界面](docs/screenshots/reading-v083/branch.png) · [深色摘录库](docs/screenshots/reading-v083/saved-dark.png) · [测试报告](docs/TEST_REPORT.md)。截图使用隔离环境中的示例内容。
+
+> 访客共用本机摘录库，登录后各自保存。项目访问权限仍然生效。移除摘录不会改变原对话。删除原对话会一并移除关联摘录和备注，已创建的分支会保留。升级前请退出应用并备份本地数据目录。
 
 ## v0.8.2 提示词库与模型快选
 

@@ -1,6 +1,7 @@
 import '../debate.css';
 import { useDraft } from '../lib/useDraft';
 import PromptLibrary from '../components/PromptLibrary';
+import { ExcerptButton, useSaved } from '../components/ExcerptButton';
 import { ModuleArt, ProviderMark } from '../components/ModuleArt';
 import ModuleHeader from '../components/ModuleHeader';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -490,8 +491,9 @@ function MessageCard({
 }
 
 /** 最终结论卡片：综合方案 / 共识 / 分歧 / 权衡 / 风险 / 推荐 / 可执行任务 */
-function ConclusionCard({ goal, conclusion, onExport, follow }: { goal: string; follow: () => void; conclusion: DebateConclusion; onExport: (format: 'markdown' | 'json') => void }) {
+function ConclusionCard({ goal, conclusion, onExport, follow, session }: { goal: string; session: DebateSession; follow: () => void; conclusion: DebateConclusion; onExport: (format: 'markdown' | 'json') => void }) {
   const c = conclusion;
+  const saved = useSaved(session.conversation_id);
   // Only flag explicit, unambiguous upper bounds in the current request.
   const request = goal.split('\n本次追问\n').at(-1) ?? goal;
   const matches = [...request.normalize('NFKC').matchAll(
@@ -520,7 +522,8 @@ function ConclusionCard({ goal, conclusion, onExport, follow }: { goal: string; 
           {c.degraded ? `降级结论 · ${c.stop_reason || '提前结束'}` : '已综合评审'}
         </span>
         {c.reviewer_label && <span className="mono text-[10px] text-faint">评审：{c.reviewer_label}</span>}
-        <div className="ml-auto flex items-center gap-1.5">
+        <div className="ml-auto flex flex-wrap items-center gap-1.5">
+          {c.summary && <ExcerptButton source={session.id} saved={saved.includes(session.id)} debate/>}
           {c.summary && <CopyAnswer text={c.summary}/>}
           {c.summary && <button type="button" className="ghost-btn h-8" title="用原议题与公开结论创建可编辑的新讨论" onClick={follow}><MessagesSquare size={13}/>继续追问</button>}
           <button type="button" className="ghost-btn h-8" onClick={() => onExport('markdown')}>
@@ -1772,7 +1775,7 @@ export default function DebateView({
           {/* 结论 */}
           {conclusion && viewMode === 'result' && (
             <div className="mt-4 scroll-mt-4" id="debate-conclusion">
-              <ConclusionCard goal={session.goal} follow={() => reuse(session, participants, true)} conclusion={conclusion} onExport={(f) => void exportDebate(f)} />
+              <ConclusionCard session={session} goal={session.goal} follow={() => reuse(session, participants, true)} conclusion={conclusion} onExport={(f) => void exportDebate(f)} />
             </div>
           )}
 

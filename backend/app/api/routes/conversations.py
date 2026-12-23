@@ -27,7 +27,7 @@ from ...models.base import ChatTarget, ChatTurn, ModelError
 from ...models.registry import resolve_target
 from ...storage.db import get_sessionmaker
 from ...orchestration.serialize import approval_dict, task_dict
-from ...storage.models import Approval, Conversation, Message, Task, new_id, now_ms
+from ...storage.models import Base, Approval, Conversation, Message, Task, new_id, now_ms
 from ..sse import SSE_HEADERS, sse_event
 from .accounts import project_guard
 
@@ -177,10 +177,10 @@ def _preview_text(content: str) -> str:
     return re.sub(r"\s+", " ", text).strip()[:140]
 
 
-async def _load_conversation(session: AsyncSession, conversation_id: str) -> Conversation:
+async def _load_conversation(session: AsyncSession, conversation_id: str, denied: set) -> Conversation:
     conv = await session.get(Conversation, conversation_id)
-    if conv is None:
-        raise HTTPException(status_code=404, detail="对话不存在")
+    if conv is None or conv.project_id in denied:
+        raise HTTPException(status_code=404, detail="对话不存在或无权访问")
     return conv
 
 
@@ -432,9 +432,9 @@ async def create_conversation(payload: ConversationCreate) -> dict:
 
 
 @router.get("/{conversation_id}")
-async def get_conversation(conversation_id: str) -> dict:
+async def get_conversation(conversation_id: str, denied: set = Depends(project_guard)) -> dict:
     async with get_sessionmaker()() as session:
-        conv = await _load_conversation(session, conversation_id)
+        conv = await _load_conversation(session, conversation_id, denied)
         messages = await _history(session, conversation_id)
         task_row = (
             await session.execute(
@@ -448,8 +448,18 @@ async def get_conversation(conversation_id: str) -> dict:
             if approval_id:
                 row = await session.get(Approval, str(approval_id))
                 approval_data = approval_dict(row) if row is not None else None
+        links = Base.metadata.tables["chat_branches"]
+        parent = (await session.execute(
+            select(Conversation.id, Conversation.title, Conversation.project_id, links.c.anchor)
+            .join(links, links.c.origin == Conversation.id)
+            .where(links.c.id == conversation_id)
+        )).first()
+        source = None
+        if parent and parent.project_id not in denied:
+            source = {"id": parent.id, "title": parent.title, "message": parent.anchor}
         return {
             "conversation": await _summary(session, conv),
+            "origin": source,
             "messages": [_msg_dict(m) for m in messages],
             "task": task_data,
             "approval": approval_data,
@@ -457,9 +467,9 @@ async def get_conversation(conversation_id: str) -> dict:
 
 
 @router.patch("/{conversation_id}")
-async def update_conversation(conversation_id: str, payload: ConversationUpdate) -> dict:
+async def update_conversation(conversation_id: str, payload: ConversationUpdate, denied: set = Depends(project_guard)) -> dict:
     async with get_sessionmaker()() as session:
-        conv = await _load_conversation(session, conversation_id)
+        conv = await _load_conversation(session, conversation_id, denied)
 
         if payload.title is not None:
             title = payload.title.strip()
@@ -499,22 +509,22 @@ async def update_conversation(conversation_id: str, payload: ConversationUpdate)
 
 
 @router.delete("/{conversation_id}")
-async def delete_conversation(conversation_id: str) -> dict:
+async def delete_conversation(conversation_id: str, denied: set = Depends(project_guard)) -> dict:
     async with get_sessionmaker()() as session:
-        conv = await _load_conversation(session, conversation_id)
+        conv = await _load_conversation(session, conversation_id, denied)
         await session.delete(conv)
         await session.commit()
         return {"ok": True}
 
 
 @router.post("/{conversation_id}/messages")
-async def send_message(conversation_id: str, payload: MessageCreate) -> StreamingResponse:
+async def send_message(conversation_id: str, payload: MessageCreate, denied: set = Depends(project_guard)) -> StreamingResponse:
     content = payload.content.strip()
     if not content:
         raise HTTPException(status_code=400, detail="消息内容不能为空")
 
     async with get_sessionmaker()() as session:
-        conv = await _load_conversation(session, conversation_id)
+        conv = await _load_conversation(session, conversation_id, denied)
         try:
             target = await resolve_target(
                 session, provider_id=conv.model_provider_id, model=conv.model_name
@@ -560,10 +570,10 @@ async def send_message(conversation_id: str, payload: MessageCreate) -> Streamin
 
 
 @router.post("/{conversation_id}/regenerate")
-async def regenerate(conversation_id: str, payload: RegenerateRequest | None = None) -> StreamingResponse:
+async def regenerate(conversation_id: str, payload: RegenerateRequest | None = None, denied: set = Depends(project_guard)) -> StreamingResponse:
     body = payload or RegenerateRequest()
     async with get_sessionmaker()() as session:
-        conv = await _load_conversation(session, conversation_id)
+        conv = await _load_conversation(session, conversation_id, denied)
         messages = await _history(session, conversation_id)
         if not messages:
             raise HTTPException(status_code=400, detail="当前对话还没有消息，无法重新生成")

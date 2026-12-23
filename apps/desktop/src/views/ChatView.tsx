@@ -1,10 +1,12 @@
 import { useDraft } from '../lib/useDraft';
+import { ExcerptButton, useSaved } from '../components/ExcerptButton';
+import { BranchDialog, ChatIndex, exportChat } from '../components/ChatTools';
 import PromptLibrary from '../components/PromptLibrary';
 import { ProviderMark } from '../components/ModuleArt';
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
   CodeXml, ListChecks, GitCompare, PanelsTopLeft, Route, Database,
-  ArrowLeft,
+  ArrowLeft, ArrowDown, Download, GitBranch, ListOrdered, Quote,
   CornerDownLeft,
   Check,
   ChevronDown,
@@ -62,7 +64,8 @@ import {
 interface Props {
   conversationId: string;
   visible: boolean;
-  messageSearch: { text: string } | null;
+  messageSearch: { text: string; target?: string } | null;
+  onVisit: (id: string, target?: string) => void;
   onDeleted: () => void;
   providers: Provider[];
   pendingPrompt: string | null;
@@ -75,6 +78,7 @@ interface Props {
 }
 
 interface ConvDetail {
+  origin?: { id: string; title: string; message: string } | null;
   conversation: ConversationSummary;
   messages: ChatMessage[];
   task?: TaskInfo | null;
@@ -104,6 +108,7 @@ export default function ChatView({
   conversationId,
   visible,
   messageSearch,
+  onVisit,
   onDeleted,
   providers,
   pendingPrompt,
@@ -115,6 +120,11 @@ export default function ChatView({
   onTaskView,
 }: Props) {
   const [conv, setConv] = useState<ConversationSummary | null>(null);
+  const saved = useSaved(conversationId, visible);
+  const [origin, setOrigin] = useState<ConvDetail['origin']>();
+  const [branch, setBranch] = useState<ChatMessage>();
+  const [directory, setDirectory] = useState(false);
+  const [jump, setJump] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -179,6 +189,7 @@ export default function ChatView({
         const data = await apiGet<ConvDetail>(`/api/v1/conversations/${conversationId}`);
         setConv(data.conversation);
         setMessages(data.messages);
+        setOrigin(data.origin);
         if (syncTitle) titleChangeRef.current(data.conversation.title);
         return data;
       } catch {
@@ -221,6 +232,7 @@ export default function ChatView({
         if (!alive) return;
         setConv(data.conversation);
         setMessages(data.messages);
+        setOrigin(data.origin);
         setTask(data.task ?? null);
         setApproval(data.approval ?? null);
         if (data.conversation.mode === 'task' || data.task) setMode('task');
@@ -248,10 +260,9 @@ export default function ChatView({
   }, [conversationId]);
 
   useEffect(() => {
-    if (messageSearch) {
-      setSearchQuery(messageSearch.text);
-      setSearchOpen(true);
-    }
+    setDirectory(false);
+    setSearchQuery(messageSearch?.text || '');
+    setSearchOpen(!!messageSearch?.text);
   }, [messageSearch]);
 
   // ------------------------------------------------------------------ 阶段三：订阅任务事件流（带 seq 续传，重放 + 实时追加）
@@ -445,6 +456,7 @@ export default function ChatView({
     const el = scrollRef.current;
     if (!el) return;
     stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 90;
+    setJump(!stickRef.current);
   };
 
   // ------------------------------------------------------------------ 输入框自适应高度
@@ -922,8 +934,44 @@ export default function ChatView({
 
   // ------------------------------------------------------------------ 派生数据
 
-  const q = searchQuery.trim().toLowerCase();
-  const visibleMessages = q ? messages.filter((m) => m.content.toLowerCase().includes(q)) : messages;
+  const goTo = useCallback((id: string) => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const row = el.querySelector<HTMLElement>('[data-message="' + CSS.escape(id) + '"]');
+    if (!row) { setActionError('原消息已变更，仍可在摘录库查看保存的内容。'); return; }
+    stickRef.current = false;
+    row.scrollIntoView({block: 'start'});
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) row.animate(
+      [{backgroundColor:'var(--accent-soft)'},{backgroundColor:'transparent'}], {duration:1550});
+  }, []);
+  useEffect(() => {
+    if (loading || !visible || !messageSearch?.target) return;
+    const frame = requestAnimationFrame(() => goTo(messageSearch.target!));
+    return () => cancelAnimationFrame(frame);
+  }, [loading, visible, messageSearch, goTo]);
+  useEffect(() => {
+    if (!visible) return;
+    function find(e: KeyboardEvent) {
+      if ((!e.ctrlKey && !e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'f'
+        || document.querySelector('dialog[open], [aria-modal="true"]')) return;
+      e.preventDefault();
+      setDirectory(false);
+      setSearchOpen(true);
+      document.querySelector<HTMLInputElement>('.index-head input')?.select();
+    }
+    window.addEventListener('keydown',find);
+    return () => window.removeEventListener('keydown',find);
+  }, [visible]);
+  const closeSearch = () => { setSearchOpen(false); setSearchQuery('');setDirectory(false); };
+  const quote = (m: ChatMessage) => {
+    const selection = window.getSelection();
+    const selected = selection?.anchorNode?.parentElement?.closest('[data-message]');
+    const text = selected?.getAttribute('data-message') === m.id && selected.contains(selection?.focusNode ?? null)
+      ? selection?.toString().trim() : '';
+    const excerpt = (text || m.content).split('\n').map(line => '> ' + line).join('\n');
+    setInput(old => (old.trim() ? old.trimEnd() + '\n\n' : '') + excerpt + '\n\n');
+    requestAnimationFrame(() => { const el = textareaRef.current; el?.focus(); el?.setSelectionRange(el.value.length, el.value.length); });
+  };
   const lastAssistantId = useMemo(() => {
     for (let i = messages.length - 1; i >= 0; i -= 1) {
       if (messages[i].role === 'assistant') return messages[i].id;
@@ -941,7 +989,10 @@ export default function ChatView({
   // ------------------------------------------------------------------ 渲染
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="chat-reader flex h-full min-h-0 flex-col">
+      {branch && visible && <BranchDialog conversation={conversationId} title={conv?.title || '新对话'} anchor={branch}
+        count={messages.slice(0,messages.indexOf(branch)+1).filter(m => ['user','assistant'].includes(m.role)).length}
+        close={() => setBranch(undefined)} visit={id => onVisit(id)}/>}
       {/* 会话头部 */}
       <div className="flex shrink-0 items-center gap-3 border-b border-line px-7 py-3">
         <button type="button" className="icon-btn" onClick={onBack} title="返回最近对话" aria-label="返回最近对话">
@@ -989,14 +1040,21 @@ export default function ChatView({
           </div>
         </div>
 
+        {origin && <button className="chat-origin ghost-btn" aria-label="回到原对话" title={origin.title}
+          onClick={() => onVisit(origin.id,origin.message)}><GitBranch size={14}/>原对话</button>}
+        <button className="icon-btn" type="button" title="对话目录" disabled={!messages.length} aria-label="对话目录"
+          onClick={() => { if (directory && searchOpen) closeSearch(); else {setDirectory(true);setSearchOpen(true);setSearchQuery('');} }}>
+          <ListOrdered size={17}/></button>
+        <button className="icon-btn" type="button" title="导出完整对话为 Markdown（含消息中已附加的文本）" disabled={!messages.length || streaming}
+          aria-label="导出对话" onClick={() => exportChat(conv?.title || '对话',messages)}><Download size={16}/></button>
         <button
           type="button"
           className={`icon-btn ${searchOpen ? 'border-line bg-panel-strong text-ink' : ''}`}
           onClick={() => {
-            setSearchOpen((s) => !s);
-            if (searchOpen) setSearchQuery('');
+            if (searchOpen) closeSearch();
+            else { setDirectory(false); setSearchOpen(true); }
           }}
-          title="在对话中搜索"
+          title="在对话中搜索 (Ctrl + F)"
           aria-label="在对话中搜索"
         >
           <Search size={15} />
@@ -1012,7 +1070,7 @@ export default function ChatView({
               onClick={() => void deleteConversation()}
             >
               <Trash2 size={12} />
-              {deleting ? '删除中…' : '确认删除'}
+              {deleting ? '删除中…' : '删除对话及摘录'}
             </button>
             <button type="button" className="ghost-btn h-8" onClick={() => setConfirmDelete(false)}>
               取消
@@ -1025,28 +1083,8 @@ export default function ChatView({
         )}
       </div>
 
-      {/* 会话内搜索条 */}
-      {searchOpen && (
-        <div className="flex shrink-0 items-center gap-2 border-b border-line px-7 py-2" style={{ background: 'var(--panel)' }}>
-          <Search size={13} className="text-faint" />
-          <input
-            className="field h-8 flex-1 text-[12px]"
-            value={searchQuery}
-            autoFocus
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="在当前对话中搜索关键词…"
-            aria-label="搜索关键词"
-          />
-          <span className="mono text-[10px] text-faint">
-            {q ? `${visibleMessages.length} 条匹配` : '输入关键词筛选消息'}
-          </span>
-          {q && (
-            <button type="button" className="ghost-btn h-7 px-2 text-[11px]" onClick={() => setSearchQuery('')}>
-              清除
-            </button>
-          )}
-        </div>
-      )}
+      {visible && searchOpen && <ChatIndex key={String(directory)} messages={messages} query={searchQuery}
+        setQuery={setSearchQuery} go={goTo} scroll={scrollRef} close={closeSearch} directory={directory}/>}
 
       {actionError && (
         <div className="mx-7 mt-3 flex shrink-0 items-center gap-2 rounded-xl border px-3.5 py-2 text-[12px] text-ink" style={{ borderColor: 'color-mix(in srgb, var(--danger) 40%, transparent)', background: 'var(--danger-soft)' }}>
@@ -1111,16 +1149,10 @@ export default function ChatView({
             </div>
           )}
 
-          {!loading && q && visibleMessages.length === 0 && messages.length > 0 && (
-            <div className="rounded-2xl border border-dashed px-4 py-6 text-center text-[12.5px] text-muted" style={{ borderColor: 'var(--line-strong)' }}>
-              没有包含「{searchQuery.trim()}」的消息
-            </div>
-          )}
-
-          {visibleMessages.map((m) => {
+          {messages.map((m) => {
             if (m.role === 'user') {
               return (
-                <div key={m.id} className="user-turn fade-up flex items-center justify-end gap-2">
+                <div key={m.id} data-message={m.id} className="user-turn fade-up flex items-center justify-end gap-2">
                   {!isTaskConv && <button type="button" className="icon-btn reuse-turn"
                     aria-label="复用这条提问" title="追加到输入框，编辑后再发送"
                     disabled={creatingTask}
@@ -1135,7 +1167,7 @@ export default function ChatView({
             if (m.role === 'agent') {
               const short = agentShortName(m.agent_id);
               return (
-                <div key={m.id} className="fade-up flex items-start gap-3">
+                <div key={m.id} data-message={m.id} className="fade-up flex items-start gap-3">
                   <div
                     className="mono mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-xl border text-[11px] font-semibold"
                     style={{ borderColor: 'color-mix(in srgb, var(--accent) 36%, var(--line))', background: 'var(--accent-soft)', color: 'var(--accent)' }}
@@ -1165,13 +1197,14 @@ export default function ChatView({
                         {copiedId === m.id ? <Check size={12} /> : <Copy size={12} />}
                         {copiedId === m.id ? '已复制' : '复制'}
                       </button>
+                      <ExcerptButton key={String(visible)} source={m.id} saved={saved.includes(m.id)}/>
                     </div>
                   </div>
                 </div>
               );
             }
             return (
-              <div key={m.id} className="fade-up flex items-start gap-3">
+              <div key={m.id} data-message={m.id} className="fade-up flex items-start gap-3">
                 <div className="mt-0.5 shrink-0">
                   <LogoMark size={28} />
                 </div>
@@ -1193,8 +1226,15 @@ export default function ChatView({
                       {copiedId === m.id ? <Check size={12} /> : <Copy size={12} />}
                       {copiedId === m.id ? '已复制' : '复制'}
                     </button>
-                    {m.id === lastAssistantId && !streaming && (
-                      <button type="button" className="msg-action" onClick={() => void regenerate()} title="重新生成这条回复" aria-label="重新生成">
+                    {m.role === 'assistant' && <ExcerptButton key={String(visible)} source={m.id} saved={saved.includes(m.id)}/>}
+                    {!isTaskConv && m.role === 'assistant' && <>
+                      <button className="msg-action" type="button" onMouseDown={e => e.preventDefault()}
+                        onClick={() => quote(m)} title="引用选中文字或整条回答，插入后可编辑" aria-label="引用回复"><Quote size={13}/>引用</button>
+                      <button className="msg-action" type="button" disabled={streaming || creatingTask}
+                        onClick={() => setBranch(m)} aria-label="从这里分支" title="保留原对话，从此处另开一条对话"><GitBranch size={13}/>分支</button>
+                    </>}
+                    {m.id === lastAssistantId && !streaming && !isTaskConv && (
+                      <button type="button" className="msg-action" onClick={() => void regenerate()} title="替换这条回复，想保留原文可先摘录或创建分支" aria-label="重新生成">
                         <RefreshCw size={12} />
                         重新生成
                       </button>
@@ -1284,6 +1324,11 @@ export default function ChatView({
           )}
         </div>
       </div>
+
+      {jump && <div className="chat-jump"><button className="ghost-btn" onClick={() => {
+        const el=scrollRef.current;
+        if (el) { stickRef.current=true;el.scrollTop=el.scrollHeight;setJump(false); }
+      }}><ArrowDown size={13}/>回到最新</button></div>}
 
       {/* 输入区 */}
       <div className="shrink-0 px-7 pb-5 pt-1">

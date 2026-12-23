@@ -326,6 +326,10 @@ def test_two_model_full_debate_flow(client, auth_headers, two_providers, fake_ll
     concl = detail["conclusion"]
     assert concl["degraded"] is False and concl["stop_reason"] == ""
     assert "综合结论" in concl["summary"]
+    clip = client.post("/api/v1/reading/save", headers=auth_headers, json={"source": session["id"], "debate": True})
+    assert clip.status_code == 200
+    saved = client.get("/api/v1/reading/" + clip.json()["id"], headers=auth_headers).json()
+    assert saved["kind"] == "debate" and saved["body"] == concl["summary"]
     assert concl["reviewer_label"] == "P1 · model-a"
     assert len(concl["consensus"]) == 2
     assert concl["disagreements"][0]["topic"] == "是否先做完整多供应商适配"
