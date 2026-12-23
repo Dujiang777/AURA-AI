@@ -150,7 +150,7 @@ function Meter({ data, select }: { data: Snapshot; select: (tab: Tab, group?: st
   return (
     <div className="ct-counters">
       {cards.map(([title, value, Icon, key, group]) => (
-        <button key={title} onClick={() => select(key, group)}>
+        <button key={title} data-attention={group && Number(value) > 0 ? group : undefined} onClick={() => select(key, group)}>
           <span>
             <Icon size={15} />
             {title}

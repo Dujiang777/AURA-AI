@@ -80,11 +80,11 @@ async function readFilePayload(file: File): Promise<{ title: string; content?: s
 const TEXT_FILE_ACCEPT =
   '.txt,.md,.markdown,.json,.csv,.log,.yaml,.yml,.xml,.html,.css,.js,.ts,.tsx,.py,.java,.go,.rs,.sql,.pdf,.docx,text/*';
 
-export default function ProjectsView({ onBack }: { onBack: () => void }) {
+export default function ProjectsView({ onBack, initialId = '' }: { onBack: () => void; initialId?: string }) {
   const [projects, setProjects] = useState<ProjectInfo[]>([]);
   const [listFilter,setListFilter]=useState('');
   const filteredList=projects.filter(item=>item.name.toLowerCase().includes(listFilter.trim().toLowerCase()));
-  const [activeId, setActiveId] = useState('');
+  const [activeId, setActiveId] = useState(initialId);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');

@@ -538,12 +538,12 @@ export default function AccountSettings({ data, tab, select, run, login, version
                 <div>
                   <strong>AURA AI</strong>
                   <small>
-                    v{version || '0.7.0'} · {navigator.platform}
+                    v{version || '0.8.0'} · {navigator.platform}
                   </small>
                 </div>
               </div>
               <Card title="版本更新">
-                <p>0.7.0 · 内容导入与任务闭环。当前安装包由本机手动更新。</p>
+                <p>0.8.0 · 新版讨论室、全局搜索与专注模式。可通过新版安装包手动更新。</p>
                 <p>{navigator.userAgent}</p>
               </Card>
               <Card title="开源许可">

@@ -1,7 +1,9 @@
 import { ProviderMark } from '../components/ModuleArt';
-import { useMemo, useRef, useState } from 'react';
+import { useDraft } from '../lib/useDraft';
+import { useLocalSearch } from '../lib/useLocalSearch';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowUp,
+  ArrowUp, ChevronLeft, ChevronRight, CornerUpLeft, X,
   ArrowUpRight,
   ChevronDown,
   Activity,
@@ -58,13 +60,15 @@ interface Props {
   latencyMs: number | null;
   providers: Provider[];
   conversations: ConversationSummary[];
+  total: number;
+  resume: { id: string; title: string } | null;
   conversationsLoading: boolean;
   creating: boolean;
   creatingTask: boolean;
   onRetry: () => void;
   onNewChat: (prompt?: string) => Promise<void> | void;
   onNewTask: (goal: string) => Promise<void> | void;
-  onOpenConversation: (id: string) => void;
+  onOpenConversation: (id: string, summary?: ConversationSummary, query?: string) => void;
   onDeleteConversation: (id: string) => Promise<void> | void;
   onTogglePin: (c: ConversationSummary) => Promise<void> | void;
   onOpenModels: () => void;
@@ -96,6 +100,8 @@ export default function RecentView({
   latencyMs,
   providers,
   conversations,
+  total,
+  resume,
   conversationsLoading,
   creating,
   creatingTask,
@@ -109,8 +115,15 @@ export default function RecentView({
   onRefreshConversations,
 }: Props) {
   const input = useRef<HTMLTextAreaElement>(null);
-  const [prompt, setPrompt] = useState('');
-  const [mode, setMode] = useState<'chat' | 'task'>(taskEntry ? 'task' : 'chat');
+  const [prompt, setPrompt] = useDraft('home');
+  const [storedMode, setMode] = useDraft('home-mode');
+  const mode = storedMode || (taskEntry ? 'task' : 'chat');
+  useEffect(() => {
+    if (taskEntry) { setMode('task'); input.current?.focus(); }
+  }, [taskEntry, setMode]);
+  const [kind, setKind] = useState('');
+  const [page, setPage] = useState(0);
+  const list = useRef<HTMLElement>(null);
   const [onlyPinned, setOnlyPinned] = useState(false);
   const [query, setQuery] = useState('');
   const [confirmId, setConfirmId] = useState<string | null>(null);
@@ -127,21 +140,24 @@ export default function RecentView({
   const hasProvider = enabledProviders.length > 0;
   const online = Boolean(status) && !error;
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return conversations.filter(
-      (c) =>
-        (!onlyPinned || c.pinned) &&
-        (!q || c.title.toLowerCase().includes(q) || (c.last_message_preview ?? '').toLowerCase().includes(q)),
-    );
-  }, [conversations, query, onlyPinned]);
+  const remote = !!(query.trim() || kind || onlyPinned || page);
+  const search = useLocalSearch(query, kind, onlyPinned, false, page, conversations, remote && online);
+  const filtered = remote ? search.conversations : conversations.slice(0, search.limit);
+  const count = remote ? search.total : total;
+  const pages = Math.ceil(count / search.limit);
+  useEffect(() => {
+    if (page > 0 && !search.loading && !search.error && page >= pages) setPage(Math.max(0, pages - 1));
+  }, [page, pages, search.loading, search.error]);
+  const turn = (next: number) => {
+    setPage(next);
+    list.current?.scrollIntoView({ block: 'start' });
+  };
 
   const canSend = online && hasProvider && !creating && !creatingTask && prompt.trim().length > 0;
 
   const submit = () => {
     if (!canSend) return;
     const text = prompt.trim();
-    setPrompt('');
     if (mode === 'task') void onNewTask(text);
     else void onNewChat(text);
   };
@@ -150,11 +166,22 @@ export default function RecentView({
     <div className="launch">
       <section className="launch-hero fade-up">
         <div className="launch-intro">
+          <svg className="launch-waves" viewBox="0 0 1000 156" fill="none" aria-hidden="true">
+            {Array.from({ length: 16 }, (_, i) => (
+              <path key={i} d={`M0 ${90 - i * 3} C170 ${-22 + i * 4} 215 ${190 - i * 8} 380 ${74 + i}
+                S605 ${-10 + i * 9} 720 ${74 - i * 2} S910 ${159 - i * 7} 1000 ${57 + i * 3}`} />
+            ))}
+          </svg>
           <AuraSymbol task={mode === 'task'} />
           <h1 key={mode} className="fade-up">
             {mode === 'task' ? '想让团队完成什么？' : '今天想完成什么？'}
           </h1>
         </div>
+        {resume && (
+          <button type="button" className="resume-chat" onClick={() => onOpenConversation(resume.id)}>
+            <CornerUpLeft size={13} />继续对话 <span className="truncate">{resume.title || '上一条对话'}</span>
+          </button>
+        )}
         <div className="quick-composer" data-mode={mode}>
           <textarea
             autoFocus={taskEntry}
@@ -178,8 +205,14 @@ export default function RecentView({
             }
             title="Enter 发送，Shift + Enter 换行"
             rows={3}
-            disabled={!online}
+            readOnly={creating || creatingTask}
           />
+          {prompt.length > 0 && (
+            <div className="draft-hint">
+              <span>{prompt.length} 字符</span>
+              <span>{online && !hasProvider ? '配置模型后即可发送，草稿会在本次使用中保留' : 'Shift + Enter 换行'}</span>
+            </div>
+          )}
           <div className="quick-controls">
             <div className="segmented" role="group" aria-label="发起模式">
               <button
@@ -289,27 +322,36 @@ export default function RecentView({
         </div>
       )}
 
-      <section className="launch-recent fade-up">
+      <section ref={list} className="launch-recent fade-up">
         <div className="recent-head">
           <h2>
-            <button type="button" aria-pressed={!onlyPinned} onClick={() => setOnlyPinned(false)}>
+            <button type="button" aria-pressed={!onlyPinned} onClick={() => { setOnlyPinned(false); setPage(0); }}>
               最近对话
             </button>
           </h2>
-          <button type="button" aria-pressed={onlyPinned} onClick={() => setOnlyPinned(true)}>
+          <button type="button" aria-pressed={onlyPinned} onClick={() => { setOnlyPinned(true); setPage(0); }}>
             <Star size={14} />
             已置顶
           </button>
           <div className="ml-auto flex items-center gap-2">
+            <select aria-label="筛选对话类型" className="field recent-filter" value={kind}
+              onChange={(event) => { setKind(event.target.value); setPage(0); }}>
+              <option value="">全部类型</option>
+              <option value="chat">普通对话</option>
+              <option value="task">多智能体任务</option>
+              <option value="debate">多模型讨论</option>
+            </select>
             <div className="relative">
               <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
               <input
                 aria-label="搜索对话"
                 className="field history-search"
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="搜索对话"
+                maxLength={200}
+                onChange={(e) => { setQuery(e.target.value); setPage(0); }}
+                placeholder="搜索标题和正文"
               />
+              {query && <button type="button" aria-label="清除搜索" className="recent-clear" onClick={() => {setQuery(''); setPage(0);}}><X size={13}/></button>}
             </div>
             <button
               type="button"
@@ -323,12 +365,13 @@ export default function RecentView({
           </div>
         </div>
 
-        {conversationsLoading && conversations.length === 0 ? (
+        {search.error ? <div role="alert" className="p-5 text-center text-danger">{search.error}</div> :
+          search.loading || (conversationsLoading && conversations.length === 0) ? (
           <div className="glass flex items-center gap-2 rounded-2xl px-5 py-6 text-[12.5px] text-muted">
             <RefreshCw size={14} className="animate-spin" />
             正在读取会话…
           </div>
-        ) : conversations.length === 0 ? (
+        ) : !remote && conversations.length === 0 ? (
           <div className="recent-empty">
             <MessagesSquare size={22} strokeWidth={1.55} />
             <div>
@@ -341,7 +384,8 @@ export default function RecentView({
             className="rounded-2xl border border-dashed px-5 py-8 text-center text-[12.5px] text-muted"
             style={{ borderColor: 'var(--line-strong)' }}
           >
-            {query.trim() ? '没有匹配「' + query + '」的对话。' : '还没有置顶的对话。'}
+            {query.trim() || kind ? '没有符合当前条件的对话。' : '还没有置顶的对话。'}
+            <button className="ml-2 text-accent" onClick={() => { setOnlyPinned(false); setKind(''); setQuery(''); setPage(0); }}>清除筛选</button>
           </div>
         ) : (
           <ul className="flex flex-col gap-2.5">
@@ -359,7 +403,7 @@ export default function RecentView({
                 <button
                   type="button"
                   className="flex min-w-0 flex-1 items-center gap-3.5 text-left"
-                  onClick={() => onOpenConversation(c.id)}
+                  onClick={() => onOpenConversation(c.id, c, query)}
                 >
                   <span
                     className="grid h-10 w-10 shrink-0 place-items-center rounded-xl"
@@ -466,6 +510,12 @@ export default function RecentView({
             ))}
           </ul>
         )}
+        {pages > 1 && <div className="recent-pages">
+          <span>共 {count} 条对话</span>
+          <button type="button" aria-label="上一页" disabled={!page} onClick={() => turn(page - 1)}><ChevronLeft size={15} /></button>
+          {page + 1} / {pages}
+          <button type="button" aria-label="下一页" disabled={page + 1 >= pages} onClick={() => turn(page + 1)}><ChevronRight size={15} /></button>
+        </div>}
       </section>
       <details className="launch-info">
         <summary>

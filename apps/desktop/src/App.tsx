@@ -9,6 +9,9 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { forgetDraft } from './lib/useDraft';
+import { useNavigation } from './lib/useNavigation';
+import type { Resource } from './lib/useLocalSearch';
 import { X } from 'lucide-react';
 import AgentPanel from './components/AgentPanel';
 import FirstRunWizard, { isWizardDone } from './components/FirstRunWizard';
@@ -91,7 +94,15 @@ export default function App() {
     window.addEventListener('keydown', shortcut);
     return () => window.removeEventListener('keydown', shortcut);
   }, []);
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('aura.sidebar') === 'compact');
+  const [focusMode, setFocusMode] = useState(false);
+  const [resource, setResource] = useState<Resource | null>(null);
+  const [showChat, setShowChat] = useState(false);
+  const toggleSidebar = () => {
+    if (focusMode) { setFocusMode(false); return; }
+    localStorage.setItem('aura.sidebar', collapsed ? 'expanded' : 'compact');
+    setCollapsed(!collapsed);
+  };
   const [agentTarget, setAgentTarget] = useState<{ key: string } | null>(null);
   // A temporary drawer on smaller windows should never change the user's desktop layout.
   const [narrow] = useState(() => matchMedia('(max-width: 1219px)'));
@@ -116,10 +127,12 @@ export default function App() {
   const [providers, setProviders] = useState<Provider[]>([]);
   const [providersLoading, setProvidersLoading] = useState(false);
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
+  const [conversationTotal, setConversationTotal] = useState(0);
   const [conversationsLoading, setConversationsLoading] = useState(false);
 
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
   const [chatTitle, setChatTitle] = useState('');
+  const [messageSearch, setMessageSearch] = useState<{ text: string } | null>(null);
   const [pendingPrompt, setPendingPrompt] = useState<string | null>(null);
   const [creatingChat, setCreatingChat] = useState(false);
   const [taskView, setTaskView] = useState<TaskViewState | null>(null);
@@ -189,17 +202,22 @@ export default function App() {
     }
   }, []);
 
+  const conversationRequest = useRef(0);
   const loadConversations = useCallback(async () => {
+    const serial = ++conversationRequest.current;
     setConversationsLoading(true);
     try {
       const res = await apiGet<{ conversations: ConversationSummary[]; total: number }>(
         '/api/v1/conversations?limit=100',
       );
-      if (mounted.current) setConversations(res.conversations);
+      if (mounted.current && conversationRequest.current === serial) {
+        setConversations(res.conversations);
+        setConversationTotal(res.total);
+      }
     } catch {
       /* 同上 */
     } finally {
-      if (mounted.current) setConversationsLoading(false);
+      if (mounted.current && conversationRequest.current === serial) setConversationsLoading(false);
     }
   }, []);
 
@@ -208,6 +226,22 @@ export default function App() {
     void loadProviders();
     void loadConversations();
   }, [online, loadProviders, loadConversations]);
+
+  useEffect(() => {
+    const reset = () => {
+      setFinderOpen(false);
+      setConversations([]);
+      setConversationTotal(0);
+      setActiveChatId(null);
+      setMessageSearch(null);
+      navigation.reset();
+      setActiveDebateId(null);
+      setResource(null);
+      void loadConversations();
+    };
+    window.addEventListener('aura-session-change', reset);
+    return () => window.removeEventListener('aura-session-change', reset);
+  }, [loadConversations]);
 
   // 提示条自动消失
   useEffect(() => {
@@ -242,8 +276,11 @@ export default function App() {
     setCreatingChat(true);
     try {
       const res = await apiPost<{ conversation: ConversationSummary }>('/api/v1/conversations', {}, 20000);
+      if (prompt) forgetDraft('home');
       setPendingPrompt(prompt && prompt.trim() ? prompt.trim() : null);
       setTaskView(null);
+      setMessageSearch(null);
+      setShowChat(true);
       setActiveChatId(res.conversation.id);
       setChatTitle(res.conversation.title);
       setMode('collab');
@@ -274,8 +311,11 @@ export default function App() {
         { goal: text },
         20000,
       );
+      forgetDraft('home');
       setPendingPrompt(null);
       setTaskView(null);
+      setMessageSearch(null);
+      setShowChat(true);
       setActiveChatId(res.conversation.id);
       setChatTitle(res.conversation.title);
       setMode('collab');
@@ -288,8 +328,8 @@ export default function App() {
     }
   };
 
-  const openConversation = async (id: string) => {
-    const conv = conversations.find((c) => c.id === id);
+  const openConversation = async (id: string, summary?: ConversationSummary, query = '') => {
+    const conv = summary ?? conversations.find((c) => c.id === id);
     if (conv?.mode === 'debate') {
       try {
         const res = await apiGet<{ debates: { id: string }[] }>(
@@ -306,25 +346,42 @@ export default function App() {
         /* 讨论记录读取失败时回退到普通对话视图 */
       }
     }
-    setPendingPrompt(null);
-    setTaskView(null);
-    setChatTitle('');
-    setActiveChatId(id);
+    setMode('collab');
+    setLastCollabView('recent');
+    setShowChat(true);
+    const needle = query.trim();
+    setMessageSearch(needle && summary?.last_message_preview?.toLowerCase().includes(needle.toLowerCase())
+      ? { text: needle } : null);
+    if (activeChatId !== id) {
+      setPendingPrompt(null);
+      setTaskView(null);
+      setChatTitle(conv?.title || '');
+      setActiveChatId(id);
+    }
     setView('recent');
   };
 
   const backToRecent = () => {
     setTaskEntry(false);
-    setActiveChatId(null);
-    setTaskView(null);
-    setChatTitle('');
-    setPendingPrompt(null);
+    setShowChat(false);
     void loadConversations();
+  };
+
+  const onDeleted = () => {
+    if (activeChatId) {
+      forgetDraft('chat:' + activeChatId);
+      navigation.forgetChat(activeChatId);
+    }
+    setActiveChatId(null);
+    setChatTitle('');
+    backToRecent();
   };
 
   const deleteConversation = async (id: string) => {
     try {
       await apiDelete(`/api/v1/conversations/${id}`);
+      forgetDraft('chat:' + id);
+      navigation.forgetChat(id);
       if (activeChatId === id) {
         setActiveChatId(null);
         setChatTitle('');
@@ -349,6 +406,7 @@ export default function App() {
     setLastCollabView('recent');
     setView('recent');
     if (!activeChatId) void startNewChat();
+    else setShowChat(true);
   };
 
   /** 顶部模式切换：只切换工作视图，双方各自的对话 / 任务 / 讨论状态都保留 */
@@ -364,7 +422,9 @@ export default function App() {
     setView(lastCollabView === 'debate' ? 'recent' : lastCollabView);
   };
 
-  const navigate = (v: ViewKey, startTask = false) => {
+  const navigate = (v: ViewKey, startTask = false, target?: Resource) => {
+    setResource(target ?? null);
+    setDrawerOpen(false);
     setTaskEntry(startTask);
     setAgentTarget(null);
     if (v === 'debate') {
@@ -376,10 +436,7 @@ export default function App() {
     if (mode === 'debate') setMode('collab');
     // 点「最近对话」始终回到会话列表；进入其他模块时保留当前会话，回来可继续
     if (v === 'recent') {
-      setActiveChatId(null);
-      setTaskView(null);
-      setChatTitle('');
-      setPendingPrompt(null);
+      setShowChat(false);
       void loadConversations();
     }
     setLastCollabView(v);
@@ -396,9 +453,44 @@ export default function App() {
 
   const { group, label } = useMemo(() => locate(view), [view]);
   const moduleInfo = MODULES[view];
-  const inChat = view === 'recent' && Boolean(activeChatId);
+  const inChat = view === 'recent' && showChat && Boolean(activeChatId);
   const inDebate = view === 'debate';
-  const panelOpen = compact ? drawerOpen : inChat ? docked : inspector;
+  const panelOpen = !focusMode && (compact ? drawerOpen : inChat ? docked : inspector);
+  const currentResource = resource?.view === view ? resource : undefined;
+  const navigation = useNavigation({
+    view,
+    chat: inChat ? activeChatId! : undefined,
+    debate: inDebate && activeDebateId ? activeDebateId : undefined,
+    resource: currentResource?.id,
+  }, (place) => {
+    if (place.chat) { void openConversation(place.chat); return; }
+    if (place.view === 'debate') setActiveDebateId(place.debate ?? null);
+    navigate(place.view, false, place.resource
+      ? { view: place.view as Resource['view'], id: place.resource, name: '' }
+      : undefined);
+  });
+  const main = useRef<HTMLElement>(null);
+  useLayoutEffect(() => { main.current?.scrollTo(0, 0); }, [view, inChat, activeDebateId, currentResource?.id]);
+  useEffect(() => {
+    const keys = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.repeat || e.isComposing ||
+          document.querySelector('dialog[open],[aria-modal="true"],.acct-menu')) return;
+      if (e.altKey && !e.ctrlKey && !e.shiftKey && !e.metaKey) {
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+          e.preventDefault();
+          (e.key === 'ArrowLeft' ? navigation.back : navigation.forward)?.();
+        }
+      } else if ((e.ctrlKey || e.metaKey) && e.code === 'Backslash') {
+        e.preventDefault();
+        toggleSidebar();
+      } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.code === 'KeyF') {
+        e.preventDefault();
+        setFocusMode((value) => !value);
+      }
+    };
+    window.addEventListener('keydown', keys);
+    return () => window.removeEventListener('keydown', keys);
+  });
   const setPanelOpen = compact ? setDrawerOpen : inChat ? setDocked : setInspector;
   const quest = inDebate
     ? activeDebateId
@@ -408,11 +500,14 @@ export default function App() {
       ? `任务 · ${taskView.task.goal}`
       : undefined;
 
-  // Keep the chat stream mounted when the user opens the tower to inspect it.
-  const trackedChat = activeChatId && (view === 'recent' || view === 'tower' || view === 'skills') ? (
+  // Keep the active stream alive while browsing other modules or the conversation list.
+  const trackedChat = activeChatId ? (
       <ChatView
         key={activeChatId}
         conversationId={activeChatId}
+        visible={inChat}
+        messageSearch={messageSearch}
+        onDeleted={onDeleted}
         providers={providers}
         pendingPrompt={pendingPrompt}
         onPendingConsumed={() => setPendingPrompt(null)}
@@ -429,7 +524,7 @@ export default function App() {
   } else if (view === 'tower') {
     content = <TowerView onNavigate={navigate} openConversation={openConversation} />;
   } else if (view === 'recent') {
-    content = activeChatId ? null : (
+    content = inChat ? null : (
       <RecentView
         taskEntry={taskEntry}
         status={status}
@@ -438,6 +533,8 @@ export default function App() {
         latencyMs={latencyMs}
         providers={providers}
         conversations={conversations}
+        total={conversationTotal}
+        resume={activeChatId ? { id: activeChatId, title: chatTitle } : null}
         conversationsLoading={conversationsLoading}
         creating={creatingChat}
         creatingTask={creatingTask}
@@ -490,13 +587,13 @@ export default function App() {
   } else if (view === 'workspace') {
     content = <WorkspaceView onBack={() => setView('recent')} />;
   } else if (view === 'projects') {
-    content = <ProjectsView onBack={() => setView('recent')} />;
+    content = <ProjectsView key={currentResource?.id} initialId={currentResource?.id} onBack={() => setView('recent')} />;
   } else if (view === 'knowledge') {
     content = <KnowledgeView onBack={() => setView('recent')} />;
   } else if (view === 'history') {
-    content = <HistoryView onBack={() => setView('recent')} onNewTask={() => navigate('recent', true)} />;
+    content = <HistoryView key={currentResource?.id} initialId={currentResource?.id} onBack={() => setView('recent')} onNewTask={() => navigate('recent', true)} />;
   } else if (view === 'workflows') {
-    content = <WorkflowsView onBack={() => setView('recent')} />;
+    content = <WorkflowsView key={currentResource?.id} initialId={currentResource?.id} onBack={() => setView('recent')} />;
   } else if (moduleInfo) {
     content = <PlannedView module={moduleInfo} onBack={() => setView('recent')} />;
   } else {
@@ -508,6 +605,8 @@ export default function App() {
         latencyMs={latencyMs}
         providers={providers}
         conversations={conversations}
+        total={conversationTotal}
+        resume={activeChatId ? { id: activeChatId, title: chatTitle } : null}
         conversationsLoading={conversationsLoading}
         creating={creatingChat}
         creatingTask={creatingTask}
@@ -526,20 +625,21 @@ export default function App() {
   return (
     <div
       className="aura-shell relative flex h-full w-full overflow-hidden"
+      data-focus={focusMode || undefined}
       data-view={inChat ? 'chat' : view}
     >
       <Sidebar
         appearance={autoTheme ? 'system' : theme}
         onAppearance={appearance}
         view={view}
-        collapsed={collapsed}
+        collapsed={collapsed || focusMode}
         online={online}
         loading={loading}
         creating={creatingChat}
         version={status?.app.version}
         onNavigate={navigate}
         onNewChat={() => void startNewChat()}
-        onToggle={() => setCollapsed((c) => !c)}
+        onToggle={toggleSidebar}
       />
 
       <div className="workspace-shell relative z-10 flex min-w-0 flex-1 flex-col">
@@ -554,14 +654,18 @@ export default function App() {
           theme={theme}
           panelOpen={!inDebate && panelOpen}
           onFind={() => setFinderOpen(true)}
+          onPrevious={navigation.back}
+          onNext={navigation.forward}
+          focusMode={focusMode}
+          onFocusMode={() => setFocusMode((v) => !v)}
           onModeChange={changeMode}
           onToggleTheme={() => appearance(theme === 'dark' ? 'light' : 'dark')}
-          onTogglePanel={() => setPanelOpen((o) => !o)}
+          onTogglePanel={() => { setFocusMode(false); setPanelOpen(!panelOpen); }}
           onRefresh={() => void load(true)}
         />
-        <main key={trackedChat ? 'monitored-chat' : view} className={`min-h-0 flex-1 ${inChat ? 'overflow-hidden' : 'overflow-y-auto'}`}>
+        <main ref={main} className={`min-h-0 flex-1 ${inChat ? 'overflow-hidden' : 'overflow-y-auto'}`}>
           {trackedChat && <div style={{display:inChat?'contents':'none'}}>{trackedChat}</div>}
-          <Suspense
+          <Suspense key={view}
             fallback={
               <div role="status" className="module-loading">
                 正在打开{label}…
@@ -578,10 +682,10 @@ export default function App() {
           open={panelOpen}
           compact={compact}
           onTeam={(key) => {
-            setAgentTarget(key ? { key } : null);
             setInspector(false);
             setDrawerOpen(false);
-            setView('agents');
+            navigate('agents');
+            setAgentTarget(key ? { key } : null);
           }}
           onClose={() => setPanelOpen(false)}
           taskView={view === 'recent' && activeChatId ? taskView : null}
@@ -594,11 +698,12 @@ export default function App() {
           conversations={conversations}
           onNavigate={navigate}
           onClose={() => setFinderOpen(false)}
-          onConversation={(id) => {
-            setMode('collab');
-            setLastCollabView('recent');
-            void openConversation(id);
-          }}
+          onConversation={(c, query) => void openConversation(c.id, c, query)}
+          onResource={(target) => navigate(target.view, false, target)}
+          onTask={() => navigate('recent', true)}
+          onFocusMode={() => setFocusMode((v) => !v)}
+          focusMode={focusMode}
+          onTheme={() => appearance(theme === 'dark' ? 'light' : 'dark')}
         />
       )}
       {notice && (

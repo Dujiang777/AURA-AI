@@ -61,6 +61,8 @@ from .normalize import (
 )
 from .output import parse_cross_review, read_debate_object
 from .prompts import (
+    STRATEGIES,
+    stage_guidance,
     STAGE_LABELS,
     STAGE_WORK_STATUS,
     cross_review_system,
@@ -105,6 +107,7 @@ _FALLBACK_PLAN_SNIPPET = 80
 def default_debate_options() -> dict[str, Any]:
     s = get_settings()
     return {
+        "strategy": "general",
         "rounds": int(s.debate_default_rounds),
         "token_budget": int(s.debate_token_budget),
         "timeout_seconds": int(s.debate_timeout_seconds),
@@ -132,6 +135,7 @@ def normalize_debate_options(opts: dict[str, Any] | None) -> dict[str, Any]:
         "token_budget": token_budget,
         "timeout_seconds": timeout_seconds,
         "cost_budget": float(cost_budget),
+        "strategy": opts["strategy"] if opts.get("strategy") in STRATEGIES else "general",
         "reviewer_participant_id": reviewer,
     }
 
@@ -635,7 +639,7 @@ class DebateRun:
         remaining_tokens = self.token_budget - self.tokens_used
         if remaining_tokens <= 32:
             raise DebateStopped("token_budget", "已达到 Token 预算上限，讨论提前结束")
-        call_max = max(64, min(max_tokens, remaining_tokens))
+        call_max = min(max_tokens, remaining_tokens)
         remaining_s = (self.deadline_ms - now_ms()) / 1000.0
         if remaining_s <= 1.0:
             raise DebateStopped("timeout", "已达到讨论时长上限，讨论提前结束")
@@ -647,6 +651,7 @@ class DebateRun:
                 raise ModelError("provider_not_found", f"供应商「{actor.provider_name}」已被删除，无法继续调用")
             target: ChatTarget = await resolve_target(session, provider_id=actor.provider_id, model=actor.model)
 
+        system += stage_guidance(self.opts.get("strategy", "general"), actor.position, stage, len(self.actors))
         turns = [ChatTurn("system", system), ChatTurn("user", user)]
         started = time.perf_counter()
         delta_state = {"marked": False, "last": 0.0, "chars": 0}
@@ -656,7 +661,7 @@ class DebateRun:
             pt = 0
             ct = 0
             loop = asyncio.get_running_loop()
-            async for chunk in stream_chat(target, turns, temperature=0.35, max_tokens=call_max, trace=("debate", self.session_id, actor.id, stage)):
+            async for chunk in stream_chat(target, turns, temperature=0.4 if stage == "independent" else 0.15, max_tokens=call_max, trace=("debate", self.session_id, actor.id, stage)):
                 if chunk.type == "delta" and chunk.text:
                     parts.append(chunk.text)
                     if not delta_state["marked"]:
@@ -729,6 +734,8 @@ class DebateRun:
             ]
             system = cross_review_system(actor.call_label, actor.provider_name, actor.model)
             user = cross_review_user(self.goal, actor.call_label, own_plan, others)
+            if round_no > 1:
+                user += f"\n这是第 {round_no} 轮。仅检查最新稿仍存在的问题及改动引入的新风险，已解决的问题不要重复提出。"
             kind = "review"
         elif stage == "revise":
             incoming = await self._incoming_opinions(round_no)

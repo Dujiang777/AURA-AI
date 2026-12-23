@@ -315,7 +315,7 @@ const EMPTY_NEW_STEP: StepDraft & { id: string } = {
   tools: '',
 };
 
-export default function HistoryView({ onBack, onNewTask }: { onBack: () => void; onNewTask: () => void }) {
+export default function HistoryView({ onBack, onNewTask, initialId = '' }: { onBack: () => void; onNewTask: () => void; initialId?: string }) {
   const [tasks, setTasks] = useState<TaskInfo[]>([]);
   const [listFilter,setListFilter]=useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -324,7 +324,7 @@ export default function HistoryView({ onBack, onNewTask }: { onBack: () => void;
     (!statusFilter || item.status === statusFilter) &&
     item.goal.toLowerCase().includes(listFilter.trim().toLowerCase())
   );
-  const [activeId, setActiveId] = useState('');
+  const [activeId, setActiveId] = useState(initialId);
   const [tree, setTree] = useState<TaskTree | null>(null);
   const [loading, setLoading] = useState(true);
   const [treeLoading, setTreeLoading] = useState(false);
@@ -342,18 +342,27 @@ export default function HistoryView({ onBack, onNewTask }: { onBack: () => void;
 
   const editable = Boolean(tree && EDITABLE_STATUSES.has(tree.status));
 
+  const fetchList = useCallback(async () => {
+    const { tasks } = await apiGet<{ tasks: TaskInfo[] }>('/api/v1/tasks?limit=50');
+    if (initialId && !tasks.some((task) => task.id === initialId)) {
+      const result = await apiGet<{ task: TaskInfo }>('/api/v1/tasks/' + initialId);
+      return [result.task, ...tasks];
+    }
+    return tasks;
+  }, [initialId]);
+
   const load = useCallback(async () => {
     setError('');
     try {
-      const res = await apiGet<{ tasks: TaskInfo[]; total: number }>('/api/v1/tasks?limit=50');
-      setTasks(res.tasks);
-      setActiveId((prev) => (res.tasks.some((t) => t.id === prev) ? prev : (res.tasks[0]?.id ?? '')));
+      const items = await fetchList();
+      setTasks(items);
+      setActiveId((prev) => (items.some((t) => t.id === prev) ? prev : (items[0]?.id ?? '')));
     } catch (err) {
       setError(err instanceof Error ? err.message : '加载任务失败');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [fetchList]);
 
   const reloadTree = useCallback(async (taskId: string) => {
     if (!taskId) return;
@@ -361,12 +370,11 @@ export default function HistoryView({ onBack, onNewTask }: { onBack: () => void;
       const res = await fetchTaskTree(taskId);
       setTree(res.tree);
       // 列表里的目标名 / 状态可能已变，顺手刷新列表
-      const list = await apiGet<{ tasks: TaskInfo[]; total: number }>('/api/v1/tasks?limit=50');
-      setTasks(list.tasks);
+      setTasks(await fetchList());
     } catch (err) {
       setError(err instanceof Error ? err.message : '加载任务树失败');
     }
-  }, []);
+  }, [fetchList]);
 
   useEffect(() => {
     void load();

@@ -16,7 +16,7 @@ import logging
 import re
 from typing import AsyncIterator
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select
@@ -29,6 +29,7 @@ from ...storage.db import get_sessionmaker
 from ...orchestration.serialize import approval_dict, task_dict
 from ...storage.models import Approval, Conversation, Message, Task, new_id, now_ms
 from ..sse import SSE_HEADERS, sse_event
+from .accounts import project_guard
 
 logger = logging.getLogger("aura.chat")
 
@@ -352,25 +353,60 @@ def _stream_response(
 # --------------------------------------------------------------------------- 路由
 
 
+async def conversation_page(
+    session: AsyncSession, *, query: str, limit: int, offset: int, denied: set,
+    content: bool = False, mode: str = "", pinned: bool = False,
+) -> dict:
+    """一条统计、一条分页查询。只在用户主动查找时匹配消息正文。"""
+    filters = []
+    if denied:
+        filters.append(Conversation.project_id.is_(None) | Conversation.project_id.not_in(denied))
+    if mode:
+        filters.append(Conversation.mode == mode)
+    if pinned:
+        filters.append(Conversation.pinned.is_(True))
+    messages = select(Message.id).where(Message.conversation_id == Conversation.id).correlate(Conversation)
+    latest = messages.order_by(Message.created_at.desc(), Message.updated_at.desc(), Message.id.desc())
+    preview = latest
+    if query:
+        title = Conversation.title.icontains(query, autoescape=True)
+        if content:
+            preview = latest.where(Message.role != "system", Message.content.icontains(query, autoescape=True))
+            filters.append(title | preview.order_by(None).exists())
+        else:
+            filters.append(title)
+    total = await session.scalar(select(func.count()).select_from(Conversation).where(*filters))
+    count = messages.with_only_columns(func.count()).select_from(Message).scalar_subquery()
+    last_id = latest.limit(1).scalar_subquery()
+    if preview is not latest:
+        last_id = func.coalesce(preview.limit(1).scalar_subquery(), last_id)
+    stmt = (
+        select(Conversation, count, Message.content, Message.role)
+        .select_from(Conversation).outerjoin(Message, Message.id == last_id)
+        .where(*filters)
+        .order_by(Conversation.pinned.desc(), Conversation.updated_at.desc(), Conversation.id.desc())
+        .offset(offset).limit(limit)
+    )
+    items = []
+    for conv, size, text, role in await session.execute(stmt):
+        text = text or ""
+        pos = text.lower().find(query.lower()) if query and content else -1
+        if pos > 42:
+            text = "…" + text[pos - 42:]
+        items.append(dict(_conv_dict(conv), message_count=size, last_message_role=role or "",
+                          last_message_preview=_preview_text(text)))
+    return {"conversations": items, "total": int(total or 0)}
+
+
 @router.get("")
 async def list_conversations(
     q: str = Query(default="", max_length=200),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
+    denied: set = Depends(project_guard),
 ) -> dict:
-    query = q.strip()
     async with get_sessionmaker()() as session:
-        stmt = select(Conversation)
-        if query:
-            stmt = stmt.where(Conversation.title.icontains(query, autoescape=True))
-        stmt = stmt.order_by(Conversation.pinned.desc(), Conversation.updated_at.desc()).limit(limit).offset(offset)
-        rows = (await session.execute(stmt)).scalars().all()
-        items = [await _summary(session, c) for c in rows]
-        total_stmt = select(func.count()).select_from(Conversation)
-        if query:
-            total_stmt = total_stmt.where(Conversation.title.icontains(query, autoescape=True))
-        total = (await session.execute(total_stmt)).scalar_one()
-        return {"conversations": items, "total": int(total)}
+        return await conversation_page(session, query=q.strip(), limit=limit, offset=offset, denied=denied)
 
 
 @router.post("", status_code=201)

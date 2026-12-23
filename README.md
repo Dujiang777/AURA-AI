@@ -4,17 +4,33 @@
 
 在一个窗口里与模型对话、检索项目资料、组织多个智能体评审方案。需要操作本机文件或运行命令时，你可以先检查执行计划，再决定是否批准。
 
-**下载 AURA AI v0.7.0**　Windows 10 / 11 x64 · EXE · 70.9 MiB
+**下载 AURA AI v0.8.0**　Windows 10 / 11 x64 · EXE · 70.9 MiB
 
-**[从 Gitee 下载](https://gitee.com/du-jiangjiang/aura-ai/releases/download/v0.7.0/AURA-AI-0.7.0-x64-setup.exe)**　·　**[从 GitHub 下载](https://github.com/Dujiang777/AURA-AI/releases/download/v0.7.0/AURA-AI-0.7.0-x64-setup.exe)**
+**[从 Gitee 下载](https://gitee.com/du-jiangjiang/aura-ai/releases/download/v0.8.0/AURA-AI-0.8.0-x64-setup.exe)**　·　**[从 GitHub 下载](https://github.com/Dujiang777/AURA-AI/releases/download/v0.8.0/AURA-AI-0.8.0-x64-setup.exe)**
 
-任选一个地址下载同一份安装包，双击安装，首次启动时按向导配置自己的模型。此版本未签名，可在 [Gitee 发行页](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.7.0) 或 [GitHub 发行页](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.7.0) 核对 SHA-256。
+任选一个地址下载同一份安装包，双击安装，首次启动时按向导配置自己的模型。此版本未签名，可在 [Gitee 发行页](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.0) 或 [GitHub 发行页](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.0) 核对 SHA-256。
+
+保留旧版 v0.7.0　[Gitee](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.7.0) · [GitHub](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.7.0)
 
 [快速开始](#快速开始) · [AI 技能中心](docs/SKILLS.md) · [AI 控制塔](docs/CONTROL_TOWER.md) · [用户手册](docs/user-guide.md) · [账户与权限](docs/ACCOUNTS.md) · [GitHub](https://github.com/Dujiang777/AURA-AI) · [Gitee](https://gitee.com/du-jiangjiang/aura-ai)
 
 ![AURA AI 工作台操作实录，展示任务模式、智能体切换、工作流依赖图与深色主题](docs/screenshots/workbench/tour.gif)
 
 [浅色工作台原图](docs/screenshots/workbench/home.png) · [深色工作台原图](docs/screenshots/workbench/dark.png)
+
+## v0.8.0 多模型讨论室
+
+想让几个模型一起写一段 100 字以内的介绍？选「内容创作」，填写受众和要求，指定最后负责定稿的模型。发起前可以检查发送范围、预计调用次数和预算。讨论结束后，直接复制成稿，或从时间线核对每一轮的审阅意见。
+
+| 发起讨论 | 查看答案 |
+| --- | --- |
+| ![四种讨论方向、参与模型与评审配置](docs/screenshots/discussion/editor.png) | ![最终答案、字符数及每个模型的状态](docs/screenshots/discussion/answer.png) |
+
+截图来自本地测试环境，模型回复和用量为接口测试样例。实际结果由你选择的模型产生。
+
+- **方案决策**会比较候选方案的成本、收益和改选条件。**风险审查**会检查失败情景及验证办法。开放问题可以直接选**综合讨论**。
+- 在「最终答案」点「继续追问」，先检查可编辑的原议题和公开结论，确认后再发送。也可从历史记录复用模型和预算。
+- 用 `Ctrl + K` 搜索本地对话正文、项目、工作流和任务。用 `Alt + ← / →` 前后导航，`Ctrl + Shift + F` 切换专注模式。
 
 ## 从一个目标开始
 

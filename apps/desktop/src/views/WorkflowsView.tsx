@@ -161,12 +161,12 @@ function RunStepRow({ step }: { step: WorkflowRunStepInfo }) {
   );
 }
 
-export default function WorkflowsView({ onBack }: { onBack: () => void }) {
+export default function WorkflowsView({ onBack, initialId = '' }: { onBack: () => void; initialId?: string }) {
   const [workflows, setWorkflows] = useState<WorkflowInfo[]>([]);
   const [runs, setRuns] = useState<WorkflowRunInfo[]>([]);
   const [listFilter,setListFilter]=useState('');
   const filteredList=workflows.filter(item=>item.name.toLowerCase().includes(listFilter.trim().toLowerCase()));
-  const [activeId, setActiveId] = useState('');
+  const [activeId, setActiveId] = useState(initialId);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');

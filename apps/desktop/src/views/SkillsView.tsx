@@ -1,6 +1,9 @@
 import { useEffect, useState, useRef, type ReactNode } from 'react';
 import {
   Blocks,
+  LayoutGrid,
+  Rows3,
+  Star,
   ArrowUpRight,
   FileCode2,
   PanelsTopLeft,
@@ -401,6 +404,19 @@ export default function SkillsView(props: Props) {
   return <Center key={key} {...props} />;
 }
 function Center({ providers, navigate }: Props) {
+  const [listMode, setListMode] = useState(() => localStorage.getItem('aura.skills.layout') === 'list');
+  const [onlyFavorites, setOnlyFavorites] = useState(false);
+  const [favorites, setFavorites] = useState<string[]>(() => {
+    try {
+      const names = JSON.parse(localStorage.getItem('aura.skills.favorites') || '[]');
+      return Array.isArray(names) ? names : [];
+    } catch { return []; }
+  });
+  function favorite(name: string) {
+    const next = favorites.includes(name) ? favorites.filter((x) => x !== name) : [...favorites, name];
+    setFavorites(next);
+    localStorage.setItem('aura.skills.favorites', JSON.stringify(next));
+  }
   const [tab, select] = useState(0),
     [state, set] = useState<Store>(),
     [q, search] = useState(''),
@@ -445,6 +461,7 @@ function Center({ providers, navigate }: Props) {
     select(n);
     search('');
     category('');
+    setOnlyFavorites(false);
     root.current?.scrollIntoView({ block: 'start' });
   }
   function details(p: Skill) {
@@ -532,6 +549,7 @@ function Center({ providers, navigate }: Props) {
   const pool = tab === 0 ? data.catalog : data.installed.map((x) => x.bundle);
   const filtered = pool.filter(
     (p) =>
+      (!onlyFavorites || favorites.includes(p.name)) &&
       (!cat || p.category === cat) &&
       [p.name, p.title, p.author, p.category, p.description, ...p.keywords]
         .join(' ')
@@ -741,7 +759,7 @@ function Center({ providers, navigate }: Props) {
       )}
       {tab < 2 && (
         <>
-          <div className="sk-tools">
+          <div className="sk-tools sk-browser">
             <strong>
               {tab === 0 ? '探索技能' : '本地安装'} <small>{filtered.length}</small>
             </strong>
@@ -759,6 +777,19 @@ function Center({ providers, navigate }: Props) {
                 <option key={x}>{x}</option>
               ))}
             </select>
+            <button type="button" className="sk-fav-filter" aria-pressed={onlyFavorites}
+              onClick={() => setOnlyFavorites(!onlyFavorites)} title="仅查看收藏的技能">
+              <Star size={14} fill={onlyFavorites ? 'currentColor' : 'none'} /> 收藏
+            </button>
+            <div className="sk-layout">
+              {[LayoutGrid, Rows3].map((Icon, i) => (
+                <button key={i} type="button" aria-pressed={listMode === !!i}
+                  aria-label={i ? '列表视图' : '网格视图'} title={i ? '列表视图' : '网格视图'}
+                  onClick={() => { setListMode(!!i); localStorage.setItem('aura.skills.layout', i ? 'list' : 'grid'); }}>
+                  <Icon size={15} />
+                </button>
+              ))}
+            </div>
             {tab === 1 && (
               <button className="ghost-btn" onClick={() => void work(() => backup())}>
                 <Download size={14} />
@@ -775,13 +806,18 @@ function Center({ providers, navigate }: Props) {
               </button>
             </div>
           )}
-          <div className="sk-grid">
+          <div className="sk-grid" data-list={listMode || undefined}>
             {filtered.map((p) => {
               const it = find(p.name);
               return (
                 <article key={p.name} className="sk-card">
                   <div className="sk-between">
                     <Mark p={p} />
+                    <button type="button" className="sk-fav" aria-label={'收藏 ' + p.title}
+                      title={favorites.includes(p.name) ? '取消收藏' : '收藏技能'}
+                      onClick={() => favorite(p.name)} aria-pressed={favorites.includes(p.name)}>
+                      <Star size={15} fill={favorites.includes(p.name) ? 'currentColor' : 'none'} />
+                    </button>
                     {tab === 1 && it ? (
                       <button
                         role="switch"

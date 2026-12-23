@@ -941,3 +941,34 @@ def test_debate_output_preserves_valid_replies_and_rejects_truncation():
         structured, opinions = parse_cross_review(raw, actors=[], self_id="p")
         assert not structured["parsed"] and opinions == []
     assert read_debate_object('{"summary":"格式"引号"测试",}')[0] == {"summary": '格式"引号"测试'}
+
+
+@pytest.mark.parametrize("strategy, keyword", [
+    ("general", "综合讨论"), ("decision", "方案决策"), ("risk", "风险审查"), ("writing", "内容创作"),
+])
+def test_strategy_applies_to_every_call(client, auth_headers, two_providers, fake_llm, strategy, keyword):
+    a, b = two_providers
+    for plan in (plan_a(), plan_b()):
+        fake_llm.push([plan])
+    for _ in range(2):
+        fake_llm.push(['{"reviews":[],"opinions":[]}'])
+    fake_llm.push(['{"summary":"最终成稿"}'])
+    result = create_debate(client, auth_headers, "给出成稿", participants_of(a, b), strategy=strategy, reviewer_index=1)
+    detail = wait_status(client, auth_headers, result["session"]["id"], {"completed"})
+    assert detail["session"]["options"]["strategy"] == strategy
+    assert detail["conclusion"]["reviewer_label"].startswith("P2")
+    assert detail["conclusion"]["summary"] == "最终成稿"
+    calls = [r["body"] for r in fake_llm.requests if "messages" in r["body"]]
+    assert len(calls) == 5
+    prompts = [c["messages"][0]["content"] for c in calls]
+    assert all(keyword in item for item in prompts)
+    assert any("反例、约束" in item for item in prompts[:2])
+    assert any("用户目标与直接可用性" in item for item in prompts[:2])
+    assert "直接给用户的最终答案" in prompts[-1]
+    assert calls[-1]["temperature"] < calls[0]["temperature"]
+
+
+def test_reject_unknown_debate_strategy(client, auth_headers, two_providers, fake_llm):
+    body = {"goal": "问题", "participants": participants_of(*two_providers), "strategy": "arbitrary"}
+    assert client.post(DEBATES, json=body, headers=auth_headers).status_code == 422
+    assert not fake_llm.requests

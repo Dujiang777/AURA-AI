@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
@@ -75,6 +75,7 @@ class DebateParticipantIn(BaseModel):
 
 
 class DebateCreate(BaseModel):
+    strategy: Literal["general", "decision", "risk", "writing"] = "general"
     goal: str = Field(min_length=1, max_length=4000)
     participants: list[DebateParticipantIn] = Field(min_length=1, max_length=8)
     conversation_id: str | None = None
@@ -266,6 +267,7 @@ async def create_debate(payload: DebateCreate) -> dict:
 
     opts = normalize_debate_options(
         {
+            "strategy": payload.strategy,
             "rounds": payload.rounds,
             "token_budget": payload.token_budget,
             "timeout_seconds": payload.timeout_seconds,

@@ -1,8 +1,11 @@
+import '../debate.css';
+import { useDraft } from '../lib/useDraft';
 import { ModuleArt, ProviderMark } from '../components/ModuleArt';
 import ModuleHeader from '../components/ModuleHeader';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  Copy, MessagesSquare, Scale, PenLine, SlidersHorizontal, GitFork, Search,
   AlertCircle,
   ArrowLeft,
   ArrowRight,
@@ -70,6 +73,25 @@ import {
   vendorLabel,
 } from '../lib/debate';
 
+const strategies = [
+  { id: 'general', label: '综合讨论', icon: MessagesSquare, hint: '多角度求解',
+    placeholder: '描述你想解决的问题、背景和期望结果…', guide: '先给答案，再说明依据',
+    example: '团队有两周时间改善首次使用体验。如何确定首先应该优化哪一步？', template: '背景与限制：\n希望得到的结果：' },
+  { id: 'decision', label: '方案决策', icon: Scale, hint: '比较成本与收益',
+    placeholder: '列出候选方案、判断标准和不可妥协的条件…', guide: '统一标准，明确首选和改选条件',
+    example: '一个 5 人团队需要共享项目文档。对比本地部署和云端服务，优先考虑隐私与维护成本，给出选型建议。', template: '候选方案：\n优先考虑：\n不可接受的代价：' },
+  { id: 'risk', label: '风险审查', icon: ShieldCheck, hint: '找漏洞与盲点',
+    placeholder: '贴入待审方案，说明使用场景、风险边界和已知问题…', guide: '核查触发条件、影响与补救措施',
+    example: '桌面应用将上线离线编辑和自动同步。请按影响列出三个最重要的数据一致性风险和验证方法。', template: '影响范围：\n已知限制：\n重点核查：' },
+  { id: 'writing', label: '内容创作', icon: PenLine, hint: '逐稿打磨成品',
+    placeholder: '写下主题、受众、语气、篇幅和必须保留的信息…', guide: '按要求交付成稿，评语单独展示',
+    example: '给刚入行的开发者写一段 100 字以内的建议，主题是如何和 AI 结对编程。语气自然，只给正文。', template: '目标受众：\n语气与风格：\n字数与格式：' },
+];
+
+function strategyOf(id: unknown) {
+  return strategies.find(option => option.id === id) ?? strategies[0];
+}
+
 interface Props {
   providers: Provider[];
   limits: DebateLimits | null;
@@ -101,7 +123,9 @@ function buildPickables(providers: Provider[]): Pickable[] {
     if (!p.enabled) continue;
     const catalog = (p.models ?? []).filter((m) => m.enabled !== false).map((m) => m.model_id);
     const models = Array.from(new Set([p.default_model, ...(p.fallback_models ?? []), ...catalog].filter(Boolean)));
+    const disabled = new Set((p.models ?? []).filter(m => m.enabled === false).map(m => m.model_id));
     for (const model of models) {
+      if (disabled.has(model)) continue;
       out.push({
         key: `${p.id}::${model}`,
         providerId: p.id,
@@ -302,6 +326,19 @@ function outputSummary(m: DebateMessage) {
 }
 
 /** 单条公开输出：按阶段渲染结构化内容 + 修改前后对比 */
+function CopyAnswer({ text, label = '复制答案' }: { text: string; label?: string }) {
+  const [status, setStatus] = useState('');
+  useEffect(() => {
+    if (!status) return;
+    const timer = setTimeout(() => setStatus(''), 2000);
+    return () => clearTimeout(timer);
+  }, [status]);
+  return <button type="button" className="ghost-btn db-copy" onClick={async () => {
+    try { await navigator.clipboard.writeText(text); setStatus('已复制'); }
+    catch { setStatus('复制失败，请手动选择'); }
+  }}><Copy size={12} />{status || label}</button>;
+}
+
 function MessageCard({
   m,
   participants,
@@ -311,6 +348,7 @@ function MessageCard({
   participants: DebateParticipant[];
   revisions: DebateRevision[];
 }) {
+  const [compact, setCompact] = useState(false);
   const [openRaw, setOpenRaw] = useState(false);
   const ref = actorRef(participants, m.participant_id);
   const review = m.stage === 'cross_review' && m.structured?.parsed ? m.structured : null;
@@ -320,7 +358,7 @@ function MessageCard({
   const revision = m.stage === 'revise' ? revisions.find((r) => r.participant_id === m.participant_id && r.round === m.round) : undefined;
 
   return (
-    <article className="rounded-2xl border border-line bg-panel px-4 py-3.5">
+    <article className="db-message rounded-2xl border border-line bg-panel px-4 py-3.5">
       <div className="flex flex-wrap items-center gap-2">
         <span className="rounded-md px-1.5 py-0.5 text-[10.5px] font-medium" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
           {ref}
@@ -330,8 +368,12 @@ function MessageCard({
         <span className="mono ml-auto text-[10px] text-faint">
           {fmtTokens(m.token_in + m.token_out)} tokens · {fmtDuration(m.duration_ms)}
         </span>
+        {!rawOnly && (m.stage === 'independent' || m.stage === 'revise') && <CopyAnswer text={m.content} label="复制" />}
+        <button className="icon-btn" type="button" aria-label={compact ? '展开回答' : '折叠回答'} aria-expanded={!compact}
+          onClick={() => setCompact(!compact)}>{compact ? <ChevronRight size={14}/> : <ChevronDown size={14}/>}</button>
       </div>
-
+      {compact && <p className="mt-2 truncate text-xs text-muted">{outputSummary(m)}</p>}
+      {!compact && <>
       {rawOnly ? (
         <p className="mt-2.5 text-[12px] leading-relaxed text-muted">
           未能完整识别这条回复。可展开原始公开输出查看详情。
@@ -441,16 +483,24 @@ function MessageCard({
           {m.content}
         </pre>
       )}
+      </>}
     </article>
   );
 }
 
 /** 最终结论卡片：综合方案 / 共识 / 分歧 / 权衡 / 风险 / 推荐 / 可执行任务 */
-function ConclusionCard({ conclusion, onExport }: { conclusion: DebateConclusion; onExport: (format: 'markdown' | 'json') => void }) {
+function ConclusionCard({ goal, conclusion, onExport, follow }: { goal: string; follow: () => void; conclusion: DebateConclusion; onExport: (format: 'markdown' | 'json') => void }) {
   const c = conclusion;
+  // Only flag explicit, unambiguous upper bounds in the current request.
+  const request = goal.split('\n本次追问\n').at(-1) ?? goal;
+  const matches = [...request.normalize('NFKC').matchAll(
+    /(?:不超过|最多|至多|上限为?|限)\s*(\d{1,5})\s*个?字(?!节)|(?<![\d.,])(\d{1,5})\s*个?字\s*(?:以内|之内|以下|内)/g
+  )];
+  const limit = matches.length === 1 ? Number(matches[0][1] || matches[0][2]) : 0;
+  const length = Array.from((c.summary || '').replace(/\s/g, '')).length;
   return (
     <section
-      className="fade-up rounded-[24px] border p-5"
+      className="db-answer fade-up rounded-[24px] border p-5" data-degraded={c.degraded}
       style={{
         borderColor: c.degraded ? 'color-mix(in srgb, var(--amber) 42%, var(--line))' : 'color-mix(in srgb, var(--ok) 38%, var(--line))',
         background: c.degraded ? 'color-mix(in srgb, var(--amber) 6%, var(--panel))' : 'color-mix(in srgb, var(--ok) 5%, var(--panel-strong))',
@@ -466,10 +516,12 @@ function ConclusionCard({ conclusion, onExport }: { conclusion: DebateConclusion
             color: c.degraded ? 'var(--amber)' : 'var(--ok)',
           }}
         >
-          {c.degraded ? `降级结论 · ${c.stop_reason || '提前结束'}` : '模型评审通过'}
+          {c.degraded ? `降级结论 · ${c.stop_reason || '提前结束'}` : '已综合评审'}
         </span>
         {c.reviewer_label && <span className="mono text-[10px] text-faint">评审：{c.reviewer_label}</span>}
         <div className="ml-auto flex items-center gap-1.5">
+          {c.summary && <CopyAnswer text={c.summary}/>}
+          {c.summary && <button type="button" className="ghost-btn h-8" title="用原议题与公开结论创建可编辑的新讨论" onClick={follow}><MessagesSquare size={13}/>继续追问</button>}
           <button type="button" className="ghost-btn h-8" onClick={() => onExport('markdown')}>
             <Download size={12} />
             Markdown
@@ -489,10 +541,15 @@ function ConclusionCard({ conclusion, onExport }: { conclusion: DebateConclusion
 
       {c.summary && (
         <div className="mt-3 rounded-2xl border border-line bg-panel px-4 py-3">
-          <div className="mono mb-1.5 text-[9.5px] tracking-[0.2em] text-faint">综合方案</div>
-          <div className="text-[13px] leading-[1.85] text-ink">
+          <div className="db-final-text">
             <Markdown content={c.summary} />
           </div>
+          {!c.degraded && length > 0 && (
+            <div className="db-count" data-over={!!limit && length > limit}>
+              <span>{length} {limit > 0 ? ' / ' + limit : ''} 字符{limit > 0 && length > limit ? ' · 超出 ' + (length - limit) + ' 个' : ''}</span>
+              按原文计数，含标点，不含空白
+            </div>
+          )}
         </div>
       )}
 
@@ -623,14 +680,34 @@ export default function DebateView({
   const maxRounds = limits?.max_rounds ?? 3;
 
   // 发起讨论表单
-  const [selected, setSelected] = useState<string[]>([]);
+  const [selection, storeSelection] = useDraft('debate-participants');
+  const selected: string[] = useMemo(() => selection ? JSON.parse(selection) : [], [selection]);
+  const setSelected = useCallback((next: string[]) => storeSelection(JSON.stringify(next)), [storeSelection]);
   const topicField = useRef<HTMLTextAreaElement>(null);
-  const [goal, setGoal] = useState('');
+  const [goal, setGoal] = useDraft('debate');
   const [rounds, setRounds] = useState<number>(limits?.default_rounds ?? 1);
   const [tokenBudget, setTokenBudget] = useState<number>(limits?.token_budget ?? 32000);
   const [timeoutSec, setTimeoutSec] = useState<number>(limits?.timeout_seconds ?? 300);
   const [costBudget, setCostBudget] = useState<number>(limits?.cost_budget ?? 0);
-  const [reviewerIdx, setReviewerIdx] = useState<string>('auto');
+  const [reviewerKey, setReviewerKey] = useDraft('debate-reviewer');
+  const [strategy, setStrategy] = useDraft('debate-strategy');
+  const [modelFilter, setModelFilter] = useState('');
+  const [historyFilter, setHistoryFilter] = useState('');
+  const [stageFilter, setStageFilter] = useState('all');
+  const [speaker, setSpeaker] = useState('');
+  const [messageQuery, setMessageQuery] = useState('');
+  const [detail, setDetail] = useState<DebateDetail | null>(null);
+  const [fullGoal, setFullGoal] = useState(false);
+  const [clipped, setClipped] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    const node = heading.current;
+    if (!node || fullGoal) return;
+    const observer = new ResizeObserver(() => setClipped(node.scrollHeight > node.clientHeight + 1));
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [fullGoal, detail?.session.id]);
+  const [confirmStop, setConfirmStop] = useState<'finish' | 'cancel' | null>(null);
   const [advanced, setAdvanced] = useState(false);
   const [creating, setCreating] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -641,7 +718,6 @@ export default function DebateView({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   // 当前讨论
-  const [detail, setDetail] = useState<DebateDetail | null>(null);
   const [logs, setLogs] = useState<DebateLogEntry[]>([]);
   const [previews, setPreviews] = useState<Record<string, string>>({});
   const [loadingDetail, setLoadingDetail] = useState(false);
@@ -651,7 +727,7 @@ export default function DebateView({
   const [busy, setBusy] = useState<string | null>(null);
 
   // 讨论室的视图与筛选
-  const [viewMode, setViewMode] = useState<'timeline' | 'columns' | 'graph'>('timeline');
+  const [viewChoice, setViewMode] = useState<'auto' | 'timeline' | 'columns' | 'graph' | 'result'>('auto');
   const [roundFilter, setRoundFilter] = useState<'all' | number>('all');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
@@ -672,22 +748,16 @@ export default function DebateView({
     setRounds((r) => Math.min(Math.max(1, r), limits.max_rounds));
   }, [limits]);
 
-  // 默认选中前两个可用模型
   useEffect(() => {
-    if (selected.length > 0) return;
-    const keys = Array.from(new Set(pickables.map((p) => p.key)));
-    if (keys.length > 0) setSelected(keys.slice(0, Math.min(2, keys.length, maxParticipants)));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pickables, maxParticipants]);
-
-  // 已选里的失效项清理（例如供应商被删除 / 停用）
-  useEffect(() => {
-    const valid = new Set(pickables.map((p) => p.key));
-    setSelected((prev) => {
-      const next = prev.filter((k) => valid.has(k));
-      return next.length === prev.length ? prev : next;
-    });
-  }, [pickables]);
+    if (!pickables.length) return;
+    const valid = new Set(pickables.map(p => p.key));
+    if (!selection) setSelected([...valid].slice(0, Math.min(2, maxParticipants)));
+    else {
+      const next = selected.filter(k => valid.has(k)).slice(0, maxParticipants);
+      if (next.length !== selected.length) setSelected(next);
+      if (reviewerKey && !next.includes(reviewerKey)) setReviewerKey('');
+    }
+  }, [pickables, selection, selected, maxParticipants, reviewerKey, setReviewerKey, setSelected]);
 
   // 提示自动消失
   useEffect(() => {
@@ -722,6 +792,15 @@ export default function DebateView({
     setViewError(null);
     setActionError(null);
     setRoundFilter('all');
+    setViewMode('auto');
+    setStageFilter('all');
+    setSpeaker('');
+    setMessageQuery('');
+    setFullGoal(false);
+    setClipped(false);
+    setConfirmStop(null);
+    setConfirmRemoveId(null);
+    setLogOpen(false);
     setExpandedId(null);
     if (!activeSessionId) return;
 
@@ -833,18 +912,9 @@ export default function DebateView({
 
   const togglePick = (key: string) => {
     setFormError(null);
-    setSelected((prev) => {
-      if (prev.includes(key)) {
-        const next = prev.filter((k) => k !== key);
-        if (Number(reviewerIdx) >= next.length) setReviewerIdx('auto');
-        return next;
-      }
-      if (prev.length >= maxParticipants) {
-        setFormError(`最多支持 ${maxParticipants} 个模型同时参与讨论`);
-        return prev;
-      }
-      return [...prev, key];
-    });
+    if (selected.includes(key)) setSelected(selected.filter(k => k !== key));
+    else if (selected.length >= maxParticipants) setFormError(`最多支持 ${maxParticipants} 个模型同时参与讨论`);
+    else setSelected([...selected, key]);
   };
 
   const buildParticipants = () => {
@@ -860,11 +930,19 @@ export default function DebateView({
     const text = (rawGoal ?? goal).trim();
     if (!text) {
       setFormError('请先填写讨论目标');
+      topicField.current?.focus();
       return;
     }
     const participants = buildParticipants();
     if (participants.length === 0) {
       setFormError('请至少选择一个参与讨论的模型');
+      return;
+    }
+    if (!Number.isInteger(tokenBudget) || tokenBudget < 400 || tokenBudget > 400000 ||
+        !Number.isInteger(timeoutSec) || timeoutSec < 10 || timeoutSec > 1800 ||
+        !Number.isFinite(costBudget) || costBudget < 0 || costBudget > 100000) {
+      setAdvanced(true);
+      setFormError('请检查预算范围。Token 需为 400–400000 的整数，超时为 10–1800 秒，费用为 0–100000。');
       return;
     }
     setCreating(true);
@@ -874,18 +952,17 @@ export default function DebateView({
       const body: Record<string, unknown> = {
         goal: text,
         participants,
-        rounds: Math.min(Math.max(1, Number(rounds) || 1), maxRounds),
+        strategy: direction.id,
+        rounds: effectiveRounds,
         token_budget: Number(tokenBudget) || undefined,
         timeout_seconds: Number(timeoutSec) || undefined,
         cost_budget: Number(costBudget) || 0,
       };
-      if (reviewerIdx !== 'auto' && Number(reviewerIdx) < participants.length) {
-        body.reviewer_index = Number(reviewerIdx);
-      }
+      const reviewerIndex = selectedModels.findIndex(p => p.key === reviewerKey);
+      if (reviewerIndex >= 0) body.reviewer_index = reviewerIndex;
       const res = await apiPost<{ session: DebateSession }>('/api/v1/debates', body, 30000);
       setGoal('');
-      setReviewerIdx('auto');
-      setNotice('讨论已发起，正在召唤参与模型…');
+      setNotice(null);
       onActiveSessionChange(res.session.id);
       onConversationsChanged();
     } catch (err) {
@@ -1007,22 +1084,23 @@ export default function DebateView({
   const conclusion = detail?.conclusion ?? session?.conclusion ?? null;
   const isActive = Boolean(session && !DEBATE_TERMINAL_STATUSES.includes(session.status));
   const roundsInMessages = useMemo(() => Array.from(new Set(messages.map((m) => m.round))).sort((a, b) => a - b), [messages]);
-  const visibleMessages = useMemo(
-    () => (roundFilter === 'all' ? messages : messages.filter((m) => m.round === roundFilter)),
-    [messages, roundFilter],
-  );
+  const viewMode = viewChoice === 'auto' ? (conclusion ? 'result' : 'timeline') : viewChoice;
+  const visibleMessages = useMemo(() => messages.filter(m =>
+    (roundFilter === 'all' || m.round === roundFilter) &&
+    (viewMode !== 'timeline' || (
+      (stageFilter === 'all' || m.stage === stageFilter) &&
+      (!speaker || m.participant_id === speaker) &&
+      m.content.toLowerCase().includes(messageQuery.trim().toLowerCase())
+    ))), [messages, roundFilter, viewMode, stageFilter, speaker, messageQuery]);
 
   const providerNames = useMemo(() => {
     const names = new Set<string>();
-    for (const p of participants) names.add(p.provider_name);
-    if (names.size === 0) {
-      for (const k of selected) {
-        const hit = pickables.find((p) => p.key === k);
-        if (hit) names.add(hit.providerName);
-      }
+    for (const k of selected) {
+      const hit = pickables.find((p) => p.key === k);
+      if (hit) names.add(hit.providerName);
     }
     return Array.from(names);
-  }, [participants, selected, pickables]);
+  }, [selected, pickables]);
 
   const stageIdx = session ? STAGE_ORDER.indexOf(session.stage) : -1;
   const cost = session?.cost ?? {};
@@ -1035,14 +1113,48 @@ export default function DebateView({
     .map((k) => pickables.find((p) => p.key === k))
     .filter((p): p is Pickable => Boolean(p));
 
-  // ================================================================== 渲染：讨论大厅
+  const effectiveRounds = selectedModels.length < 2 ? 1 : rounds;
+  const direction = strategyOf(strategy);
+  const filteredModels = pickables.filter(p =>
+    (p.model + ' ' + p.providerName + ' ' + vendorLabel(p.vendor)).toLowerCase().includes(modelFilter.trim().toLowerCase()));
+  const filteredHistory = history.filter(h => [h.goal, ...h.participants.map(p => p.model)].join(' ').toLowerCase()
+    .includes(historyFilter.trim().toLowerCase()));
+
+  // Copy into the editor only. A new request always requires an explicit submission.
+  const reuse = (h: DebateSession, roster: DebateParticipant[], follow = false) => {
+    const chosen = [...roster].sort((a, b) => a.position - b.position)
+      .map(p => ({ id: p.id, key: p.provider_id + '::' + p.model }))
+      .filter(p => pickables.some(option => option.key === p.key)).slice(0, maxParticipants);
+    const previous = h.options ?? {};
+    const question = follow && conclusion?.summary
+      ? '原议题\n' + h.goal.slice(0, 1550) + '\n\n上次公开结论\n' + conclusion.summary.slice(0, 2000) + '\n\n本次追问\n'
+      : h.goal;
+    setGoal(question);
+    setStrategy(strategyOf(previous.strategy).id);
+    setRounds(Math.min(maxRounds, h.rounds));
+    setTokenBudget(previous.token_budget ?? limits?.token_budget ?? 32000);
+    setCostBudget(previous.cost_budget ?? 0);
+    setTimeoutSec(previous.timeout_seconds ?? limits?.timeout_seconds ?? 300);
+    setReviewerKey(chosen.find(p => p.id === previous.reviewer_participant_id)?.key ?? '');
+    setSelected(chosen.map(p => p.key));
+    setModelFilter('');
+    setFormError(chosen.length < roster.length ? '部分原模型已不可用，请重新核对参与模型。'
+      : follow && (h.goal.length > 1550 || (conclusion?.summary.length ?? 0) > 2000) ? '上次内容过长，已截取部分上下文，请核对。' : null);
+    onActiveSessionChange(null);
+    requestAnimationFrame(() => {
+      const field = topicField.current;
+      field?.scrollIntoView({ block: 'center' });
+      field?.focus();
+      field?.setSelectionRange(question.length, question.length);
+    });
+  };
 
   if (!activeSessionId) {
     return (
       <div className="mx-auto w-full max-w-[1180px] px-7 pb-16 pt-3">
         <section className="fade-up glass rounded-[28px] p-7">
           <ModuleHeader icon={Users} title="多模型讨论室"
-            description="多个模型先独立分析，再相互质询、修订方案，最后由评审模型汇总结论。">
+            description="独立作答、交叉评审，再把不同观点整理成一份可用的答案。">
             <button type="button" className="ghost-btn" onClick={onOpenModels}>
                 模型中心
                 <ArrowRight size={13} />
@@ -1060,225 +1172,137 @@ export default function DebateView({
           </div>
         )}
 
-        <div className="debate-setup mt-5 grid gap-5">
-          {/* 发起表单 */}
-          <section className="fade-up rounded-[24px] border border-line bg-panel p-5">
-            <label className="block">
-              <span className="mb-2 block">讨论议题</span>
-              <textarea
-                ref={topicField}
-                className="quick-input"
-                style={{ minHeight: 136, border: '1px solid var(--line-strong)', borderRadius: 9, padding: '12px 14px', background: 'var(--bg-elev)',fontSize:14 }}
-                value={goal}
-                onChange={(e) => {
-                  setGoal(e.target.value);
-                  setFormError(null);
-                }}
-                placeholder="描述希望模型一起讨论的问题、目标和限制条件…"
-                maxLength={4000}
-              />
-            </label>
-            <div className="topic-ideas">
-              {!goal && ([
-                [Layers, '比较方案', '对比本地部署和云端部署两种方案，从隐私、性能和维护成本三个方面说明取舍。'],
-                [ShieldCheck, '评估风险', '请从安全、用户体验和工程实现三个角度，评估离线同步功能上线前的主要风险。'],
-                [ListTree, '拆解计划', '为一款本地优先的知识库设计两周迭代计划，列出依赖关系和每一步的验收标准。'],
-              ] as const).map(([Icon, title, example]) => (
-                <button type="button" key={title} title={example} onClick={() => {
-                  setGoal(example);
-                  setFormError(null);
-                  topicField.current?.focus();
-                }}>
-                  <Icon size={13}/>{title}
+        <div className="db-studio">
+          <div className="db-editor">
+            <div className="db-kind" role="group" aria-label="讨论方向">
+              {strategies.map(({ id, label, icon: Icon, hint }) => (
+                <button key={id} type="button" data-kind={id} aria-pressed={direction.id === id}
+                  onClick={() => { setStrategy(id); topicField.current?.focus(); }}>
+                  <Icon size={17} /><span>{label}</span><small>{hint}</small>
                 </button>
               ))}
-              <span>{goal.length} / 4000</span>
             </div>
-
-            <div className="mt-3">
-              <div className="mb-2 flex items-center justify-between">
-                <span className="debate-caption">参与模型</span>
-                <span className="mono text-[10px] text-faint">已选 {selected.length} / {maxParticipants}</span>
+            <section className="db-pad">
+              <div className="db-caption">
+                <label htmlFor="debate-topic">讨论议题</label>
+                <span>{goal.length.toLocaleString()} / 4,000</span>
               </div>
-              {pickables.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-line px-4 py-6 text-center">
-                  <div className="text-[13px] text-muted">还没有可用的模型服务</div>
-                  <div className="mt-1 text-[11.5px] text-faint">添加一个模型即可开始，选择多个模型可交叉讨论。</div>
-                  <button type="button" className="primary-btn mt-3" style={{ height: 34 }} onClick={onOpenModels}>
-                    配置模型
+              <textarea id="debate-topic" ref={topicField} value={goal} maxLength={4000}
+                onChange={e => { setGoal(e.target.value); setFormError(null); }}
+                onKeyDown={e => {
+                  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    void createDebate();
+                  }
+                }} placeholder={direction.placeholder} />
+              <div className="db-pad-foot">
+                {!goal.trim() ? (
+                  <button type="button" onClick={() => { setGoal(direction.example); topicField.current?.focus(); }}>
+                    <Sparkles size={13} />填入示例
                   </button>
-                </div>
-              ) : (
-                <div className="grid max-h-[260px] gap-1.5 overflow-y-auto pr-1 sm:grid-cols-2">
-                  {pickables.map((p) => {
-                    const idx = selected.indexOf(p.key);
-                    const on = idx >= 0;
-                    return (
-                      <button
-                        key={p.key}
-                        type="button"
-                        onClick={() => togglePick(p.key)}
-                        className="flex items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-colors"
-                        style={{
-                          borderColor: on ? 'color-mix(in srgb, var(--accent) 50%, var(--line))' : 'var(--line)',
-                          background: on ? 'var(--accent-soft)' : 'var(--panel-strong)',
-                        }}
-                        title={`${p.providerName} · ${vendorLabel(p.vendor)} · ${p.model}`}
-                      >
-                        <span className="h-5 w-5 shrink-0"><ProviderMark vendor={p.vendor} /></span>
-                        <span
-                          className="mono grid h-5 w-5 shrink-0 place-items-center rounded-md text-[9.5px]"
-                          style={{ background: on ? 'var(--accent)' : 'var(--panel)', color: on ? '#fff' : 'var(--faint)' }}
-                        >
-                          {on ? idx + 1 : '+'}
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[12.5px] text-ink">{p.model}</span>
-                          <span className="mono block truncate text-[9.5px] text-faint">
-                            {p.providerName} · {vendorLabel(p.vendor)}
-                            {!p.hasKey && p.vendor !== 'ollama' ? ' · 未配置 Key' : ''}
-                          </span>
-                        </span>
-                        {on && <CheckCircle2 size={13} className="shrink-0" style={{ color: 'var(--accent)' }} />}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+                ) : (
+                  <button type="button" onClick={() => {
+                    const end = goal.trimEnd() + '\n\n' + direction.template;
+                    if (end.length <= 4000 && !goal.includes(direction.template)) setGoal(end);
+                    topicField.current?.focus();
+                  }} disabled={goal.includes(direction.template) || goal.length + direction.template.length + 2 > 4000}
+                  title={direction.template}><Plus size={13} />补充约束模板</button>
+                )}
+                <span>{direction.guide}</span>
+              </div>
+            </section>
 
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <button type="button" className="ghost-btn h-8" onClick={() => setAdvanced((v) => !v)}>
-                {advanced ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-                轮数 / 预算 / 超时 / 评审模型
-              </button>
-              <span className="mono text-[10px] text-faint">
-                {rounds} 轮 · {fmtTokens(tokenBudget)} tokens · 最长 {timeoutSec}s{costBudget > 0 ? ` · 费用上限 ${costBudget}` : ''}
-              </span>
+            <div className="db-caption db-roster">
+              <h2>参与模型 <em>{selectedModels.length} / {maxParticipants}</em></h2>
+              {pickables.length > 4 && <input type="search" placeholder="查找模型或供应商" aria-label="查找模型或供应商" className="field"
+                value={modelFilter} onChange={e => setModelFilter(e.target.value)} />}
             </div>
-
-            {advanced && (
-              <div className="mt-3 grid gap-3 rounded-2xl border border-line bg-panel-strong p-3.5 sm:grid-cols-2">
-                <label className="block">
-                  <span className="mb-1 block text-[11.5px] text-muted">讨论轮数（1–{maxRounds}）</span>
-                  <input
-                    className="field mono"
-                    type="number"
-                    min={1}
-                    max={maxRounds}
-                    value={rounds}
-                    onChange={(e) => setRounds(Math.min(maxRounds, Math.max(1, Number(e.target.value) || 1)))}
-                  />
-                </label>
-                <label className="block">
-                  <span className="mb-1 block text-[11.5px] text-muted">Token 预算（400–400000）</span>
-                  <input
-                    className="field mono"
-                    type="number"
-                    min={400}
-                    max={400000}
-                    step={1000}
-                    value={tokenBudget}
-                    onChange={(e) => setTokenBudget(Number(e.target.value) || 0)}
-                  />
-                </label>
-                <label className="block">
-                  <span className="mb-1 block text-[11.5px] text-muted">超时（秒，10–1800）</span>
-                  <input
-                    className="field mono"
-                    type="number"
-                    min={10}
-                    max={1800}
-                    value={timeoutSec}
-                    onChange={(e) => setTimeoutSec(Number(e.target.value) || 0)}
-                  />
-                </label>
-                <label className="block">
-                  <span className="mb-1 block text-[11.5px] text-muted">费用预算（0 表示不限制；按模型单价估算）</span>
-                  <input
-                    className="field mono"
-                    type="number"
-                    min={0}
-                    step={0.01}
-                    value={costBudget}
-                    onChange={(e) => setCostBudget(Number(e.target.value) || 0)}
-                  />
-                </label>
-                <label className="block sm:col-span-2">
-                  <span className="mb-1 block text-[11.5px] text-muted">最终评审模型</span>
-                  <select className="field" value={reviewerIdx} onChange={(e) => setReviewerIdx(e.target.value)}>
-                    <option value="auto">自动（由第一个产出方案的模型评审）</option>
-                    {selectedModels.map((p, i) => (
-                      <option key={p.key} value={String(i)}>
-                        P{i + 1} · {p.model}（{p.providerName}）
-                      </option>
-                    ))}
-                  </select>
-                </label>
+            {pickables.length > 0 ? (
+              <div className="db-grid">
+                {filteredModels.map(p => {
+                  const index = selected.indexOf(p.key);
+                  return (
+                    <button type="button" key={p.key} aria-pressed={index >= 0} onClick={() => togglePick(p.key)}
+                      title={p.providerName + ' · ' + p.model}>
+                      <div className="db-logo"><ProviderMark vendor={p.vendor} /></div>
+                      <div><strong>{p.model}</strong>
+                        <small>{p.providerName}{!p.hasKey && p.vendor !== 'ollama' ? ' · 未配置 Key' : ''}</small>
+                      </div>
+                      <span>{index >= 0 ? 'P' + (index + 1) : <Plus size={14} />}</span>
+                    </button>
+                  );
+                })}
+                {!filteredModels.length && <small>没有匹配的模型，请修改搜索条件。</small>}
+              </div>
+            ) : (
+              <div className="db-empty">
+                <div className="db-logo"><Network size={18} /></div>
+                <div><strong>添加第一个模型</strong><small>单模型可独立作答与评审，选择两个以上可交叉讨论。</small></div>
+                <button type="button" className="ghost-btn" onClick={onOpenModels}>配置模型<ArrowRight size={13}/></button>
               </div>
             )}
-
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              <button type="button" className="primary-btn" style={{ height: 38 }} disabled={creating || pickables.length === 0} onClick={() => void createDebate()}>
-                {creating ? <RefreshCw size={14} className="animate-spin" /> : <Send size={14} />}
-                {creating ? '正在发起…' : '开始讨论'}
+          </div>
+          <aside className="db-options">
+            <div className="db-map">
+              <div><strong>{selectedModels.length || '未选'}{selectedModels.length ? ' 个模型' : '模型'}</strong>
+                <small>{selectedModels.length ? (selectedModels.length === 1 ? '独立作答 · 最终评审' : rounds + ' 轮讨论 · 交叉评审') : '选择模型后开始'}</small>
+              </div>
+              <ModuleArt scene="debate" />
+            </div>
+            <div className="db-config">
+              <div className="db-caption">
+                <h2>讨论轮数</h2>
+                <div className="db-rounds" role="group" aria-label="讨论轮数">
+                  {Array.from({ length: maxRounds }, (_, i) => i + 1).map(n =>
+                    <button type="button" key={n} aria-pressed={effectiveRounds === n}
+                      disabled={selectedModels.length < 2 && n > 1} onClick={() => setRounds(n)}>{n}</button>)}
+                </div>
+              </div>
+              <label>最终评审模型
+                <select className="field" value={selected.includes(reviewerKey) ? reviewerKey : ''} onChange={e => setReviewerKey(e.target.value)}>
+                  <option value="">自动 · 首个可用方案</option>
+                  {selectedModels.map((p, i) => <option key={p.key} value={p.key}>P{i+1} · {p.model}（{p.providerName}）</option>)}
+                </select>
+              </label>
+              <button type="button" className="db-caption db-tune" aria-expanded={advanced} onClick={() => setAdvanced(v => !v)}>
+                <span><SlidersHorizontal size={13}/>预算与超时</span>
+                <small>{fmtTokens(tokenBudget)} · {timeoutSec}s{costBudget > 0 && ' · ' + costBudget}{advanced ? <ChevronDown size={13}/> : <ChevronRight size={13}/>}</small>
               </button>
-              <span className="text-[11.5px] leading-relaxed text-faint">
-                {selectedModels.length > 0 ? `将调用 ${selectedModels.length} 个模型，跨 ${new Set(selectedModels.map((p) => p.providerId)).size} 个供应商` : '至少选择 1 个模型'} · 讨论不会读写本机文件，也不会触发任何工具或审批
-              </span>
-            </div>
-          </section>
-
-          {/* 发送范围 + 护栏 */}
-          <aside className="fade-up flex flex-col gap-4">
-            <div className="rounded-[22px] border border-line bg-panel p-4">
-              <section className="module-scene debate-map">
-                <strong>{selected.length} 个模型</strong>
-                <span>{rounds} 轮讨论</span>
-                <ModuleArt scene="debate"/>
-              </section>
-              <h3 className="debate-caption mb-3">发送范围</h3>
-              <div className="text-[12px] leading-relaxed text-muted">
-                已选供应商
-                <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  {providerNames.length === 0 ? (
-                    <span className="text-faint">尚未选择模型</span>
-                  ) : (
-                    providerNames.map((n) => (
-                      <span key={n} className="chip">
-                        {n}
-                      </span>
-                    ))
-                  )}
+              {advanced && (
+                <div className="db-budget">
+                  <label>Token 预算<input className="field" type="number" min={400} max={400000} value={tokenBudget || ''}
+                    onChange={e => setTokenBudget(Number(e.target.value))}/></label>
+                  <label>超时（秒）<input className="field" type="number" min={10} max={1800} value={timeoutSec || ''}
+                    onChange={e => setTimeoutSec(Number(e.target.value))}/></label>
+                  <label>费用预算（按单价估算，0 不限制）<input className="field" type="number" min={0} max={100000} step={0.01}
+                    value={costBudget} onChange={e => setCostBudget(Number(e.target.value))}/></label>
                 </div>
-                <div className="mt-2.5 text-[11.5px] text-faint">
-                  模型只会收到讨论议题和其他模型的公开方案。历史对话、文件、系统提示词和密钥不会包含在议题中。
-                </div>
+              )}
+              <div className="db-scope">
+                <div><ShieldCheck size={14}/>发送范围</div>
+                {providerNames.length > 0 && <b>{providerNames.join(' · ')}</b>}
+                仅共享本次议题、公开方案和意见。不会自动读取历史对话、文件或执行工具。
               </div>
-            </div>
-
-            <div className="rounded-[22px] border border-line bg-panel p-4">
-              <h3 className="debate-caption mb-4">讨论限制</h3>
-              <dl className="debate-limits">
-                <div><dt>讨论轮数</dt><dd>默认 {limits?.default_rounds ?? 1} 轮 · 最多 {maxRounds} 轮</dd></div>
-                <div><dt>模型上限</dt><dd>{maxParticipants} 个</dd></div>
-                <div><dt>默认预算</dt><dd>{fmtTokens(limits?.token_budget ?? 32000)} tokens</dd></div>
-                <div><dt>默认超时</dt><dd>{limits?.timeout_seconds ?? 300} 秒</dd></div>
-              </dl>
-              <div className="mt-2.5 flex items-start gap-1.5 text-[11px] leading-relaxed text-faint">
-                <ShieldCheck size={12} className="mt-[2px] shrink-0" />
-                讨论结论仅供参考，不会自动执行任务、修改配置或批准高风险操作。
-              </div>
+              <button type="button" className="primary-btn db-submit" disabled={creating || !selectedModels.length}
+                onClick={() => void createDebate()}>
+                {creating ? <RefreshCw size={14} className="animate-spin" /> : <Send size={14} />}
+                {creating ? '正在发起…' : '开始讨论'}<kbd>Ctrl ↵</kbd>
+              </button>
+              {!!selectedModels.length && <small className="db-forecast" title="首次独立作答，每轮交叉评审及按需修订，最后一次综合评审。不含失败重试。">
+                预计调用 {selectedModels.length === 1 ? 2 :
+                  ((1 + effectiveRounds) * selectedModels.length + 1) + ' – ' + ((1 + 2 * effectiveRounds) * selectedModels.length + 1)} 次，重试另计
+              </small>}
             </div>
           </aside>
         </div>
 
         {/* 历史讨论 */}
-        <section className="mt-7">
+        <section className="mt-7 db-past">
           <div className="mb-3 flex items-end justify-between px-1">
             <div>
               <h2 className="mt-1 text-[16px] font-medium text-ink">历史讨论</h2>
             </div>
+            {history.length > 0 && <input className="field ml-auto" type="search" value={historyFilter} aria-label="搜索近期讨论" placeholder="查找近期议题或模型" onChange={e => setHistoryFilter(e.target.value)} />}
             <button type="button" className="ghost-btn h-8" onClick={() => void loadHistory()}>
               <RefreshCw size={12} className={historyLoading ? 'animate-spin' : ''} />
               刷新
@@ -1290,7 +1314,8 @@ export default function DebateView({
             </div>
           ) : (
             <div className="flex flex-col gap-2.5">
-              {history.map((h) => {
+              {filteredHistory.length === 0 && <small>最近 60 条记录中没有匹配的讨论。</small>}
+              {filteredHistory.map((h) => {
                 const tone = debateStatusTone(h.status);
                 const hc = h.cost || {};
                 return (
@@ -1308,10 +1333,11 @@ export default function DebateView({
                         <span>{h.participants.length} 个模型</span>
                         <span>{h.participants.map((p) => p.model).join(' · ')}</span>
                         <span>{fmtTokens(hc.tokens_used)} tokens</span>
-                        <span>{fmtCost(hc.cost, hc.currency)}</span>
+                        <span>{hc.pricing_configured ? fmtCost(hc.cost, hc.currency) : '费用未知'}</span>
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5">
+                      <button type="button" className="ghost-btn h-8" onClick={() => reuse(h, h.participants)} title="复用议题、参与模型与预算"><GitFork size={12}/>复用</button>
                       <button type="button" className="ghost-btn h-8" onClick={() => onActiveSessionChange(h.id)}>
                         查看
                         <ArrowRight size={12} />
@@ -1374,7 +1400,7 @@ export default function DebateView({
   const stTone = debateStatusTone(session.status);
 
   return (
-    <div className="mx-auto w-full max-w-[1400px] px-6 pb-8 pt-2">
+    <div className="db-room mx-auto w-full max-w-[1400px] px-6 pb-8 pt-2">
       {/* 头部：目标、状态、护栏与操作 */}
       <section className="fade-up glass rounded-[24px] p-5">
         <div className="flex flex-wrap items-start gap-3">
@@ -1388,11 +1414,13 @@ export default function DebateView({
                 {stTone.label}
               </span>
               <span className="mono text-[10px] text-faint">
-                第 {Math.max(1, session.round)} / {session.rounds} 轮 · {DEBATE_STAGE_LABELS[session.stage] || '准备中'}
+                {strategyOf(session.options?.strategy).label} · 第 {Math.max(1, session.round)} / {session.rounds} 轮
               </span>
               <span className="mono text-[10px] text-faint">· {participants.length} 个模型</span>
             </div>
-            <h1 className="mt-1.5 text-[16.5px] font-semibold leading-snug text-ink">{session.goal}</h1>
+            <h1 ref={heading} className="db-goal" data-full={fullGoal}>{session.goal}</h1>
+            {(clipped || fullGoal) &&
+              <button type="button" className="text-xs text-muted" onClick={() => setFullGoal(!fullGoal)}>{fullGoal ? '收起议题' : '完整议题'}</button>}
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             {isActive && session.status !== 'paused' && (
@@ -1408,7 +1436,7 @@ export default function DebateView({
               </button>
             )}
             {isActive && (
-              <button type="button" className="ghost-btn h-8" disabled={Boolean(busy)} onClick={() => void control('finish')} title="停止发起新阶段，直接生成降级结论">
+              <button type="button" className="ghost-btn h-8" disabled={Boolean(busy)} onClick={() => setConfirmStop('finish')} title="停止发起新阶段，直接生成降级结论">
                 <Square size={12} />
                 提前结束
               </button>
@@ -1419,7 +1447,7 @@ export default function DebateView({
                 className="ghost-btn h-8"
                 style={{ color: 'var(--danger)', borderColor: 'color-mix(in srgb, var(--danger) 42%, transparent)' }}
                 disabled={Boolean(busy)}
-                onClick={() => void control('cancel')}
+                onClick={() => setConfirmStop('cancel')}
               >
                 <XCircle size={12} />
                 取消讨论
@@ -1436,16 +1464,23 @@ export default function DebateView({
           </div>
         </div>
 
+        {isActive && confirmStop && <div className="db-confirm" role="alert">
+          {confirmStop === 'cancel' ? '取消将中止本场讨论，保留已有记录。' : '提前结束将停止后续阶段，仅整理已有回答。'}
+          <button type="button" className="ghost-btn" onClick={() => setConfirmStop(null)}>返回</button>
+          <button type="button" className="ghost-btn" disabled={!!busy} onClick={() => {
+            void control(confirmStop); setConfirmStop(null);
+          }}>{confirmStop === 'cancel' ? '确认取消讨论' : '确认结束'}</button>
+        </div>}
         {/* 指标条 */}
-        <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="db-stats mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           <DetailStat icon={Gauge} label="Token 用量 / 预算" value={`${fmtTokens(tokenUsed)} / ${fmtTokens(tokenBudgetNum)}（${tokenPct}%）`} />
           <DetailStat
             icon={Coins}
             label="费用估算（按供应商单价）"
-            value={fmtCost(cost.cost, cost.currency) + (costBudgetNum > 0 ? ` / 上限 ${costBudgetNum}` : '') + (cost.pricing_configured ? '' : ' · 未配置单价')}
+            value={(cost.pricing_configured ? fmtCost(cost.cost, cost.currency) : '未知 · 未配置单价') + (costBudgetNum > 0 ? ` / 上限 ${costBudgetNum}` : '')}
           />
           <DetailStat icon={Activity} label="模型调用次数" value={String(cost.model_calls ?? 0)} />
-          <DetailStat icon={Timer} label="超时上限" value={`${session.options?.timeout_seconds ?? limits?.timeout_seconds ?? 300} s · 每轮 ${session.rounds} 轮`} />
+          <DetailStat icon={Timer} label="超时上限" value={`${session.options?.timeout_seconds ?? limits?.timeout_seconds ?? 300} 秒`} />
         </div>
         <div className="mt-2.5 h-1.5 overflow-hidden rounded-full" style={{ background: 'var(--panel-strong)' }}>
           <div
@@ -1454,32 +1489,22 @@ export default function DebateView({
           />
         </div>
 
-        {/* 阶段进度 */}
-        <div className="mt-3.5 flex flex-wrap items-center gap-1.5">
+        <div className="db-steps" aria-label="按阶段查看讨论">
           {STAGE_ORDER.map((st, i) => {
-            const label = DEBATE_STAGE_LABELS[st];
-            const hasStage = messages.some((m) => m.stage === st);
+            const count = messages.filter(m => m.stage === st).length;
             const current = isActive && session.stage === st;
-            const passed = session.status === 'completed' || stageIdx > i;
-            const reached = passed || (stageIdx === i && hasStage);
-            const inProgressHere = stageIdx === i && isActive;
-            const skipped = !current && !inProgressHere && !hasStage && (passed || stageIdx > i) && (st === 'cross_review' || st === 'revise');
-            const ok = reached || (session.status === 'completed' && st === 'review');
-            const fg = current ? 'var(--accent)' : ok ? 'var(--ok)' : 'var(--faint)';
-            const bg = current ? 'var(--accent-soft)' : ok ? 'var(--ok-soft)' : 'var(--panel)';
-            return (
-              <div key={st} className="flex items-center gap-1.5">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-[11px]" style={{ background: bg, color: fg }}>
-                  {current ? <span className="pulse-dot h-1.5 w-1.5 rounded-full" style={{ background: fg, color: fg }} /> : ok ? <CheckCircle2 size={11} /> : <Circle size={10} />}
-                  {i + 1}. {label}
-                  {skipped && !inProgressHere ? '（跳过）' : ''}
-                </span>
-                {i < STAGE_ORDER.length - 1 && <ChevronRight size={12} className="text-faint" />}
-              </div>
-            );
+            const skipped = !count && !current && (session.status === 'completed' || stageIdx > i);
+            return <button key={st} type="button" disabled={!count}
+              aria-current={current ? 'step' : undefined}
+              onClick={() => {
+                setStageFilter(st); setViewMode('timeline'); setRoundFilter('all'); setMessageQuery(''); setSpeaker('');
+              }}>
+              {current ? <Activity size={14}/> : count ? <CheckCircle2 size={14}/> : <Circle size={12}/>}
+              {DEBATE_STAGE_LABELS[st]}
+              <span>{current ? (session.status === 'paused' ? '暂停' : '进行中') : count || (skipped ? '已跳过' : '—')}</span>
+            </button>;
           })}
         </div>
-
         {session.error && (
           <div className="mt-3 flex items-start gap-2 rounded-xl border px-3 py-2 text-[12px] text-ink" style={{ borderColor: 'color-mix(in srgb, var(--danger) 42%, transparent)', background: 'var(--danger-soft)' }}>
             <AlertCircle size={13} className="mt-[2px] shrink-0" style={{ color: 'var(--danger)' }} />
@@ -1501,8 +1526,11 @@ export default function DebateView({
       <div className="debate-live mt-4 grid items-start gap-4">
         <div className="min-w-0">
           {/* 视图切换 + 轮次筛选 */}
-          <div className="mb-3 flex flex-wrap items-center gap-2">
+          <div className="db-switch mb-3 flex flex-wrap items-center gap-2">
             <div className="segmented">
+              {conclusion && <button type="button" className={`segmented-item ${viewMode === 'result' ? 'active' : ''}`} onClick={() => setViewMode('result')}>
+                <Sparkles size={13} className="mr-1.5"/>最终答案
+              </button>}
               <button type="button" className={`segmented-item ${viewMode === 'timeline' ? 'active' : ''}`} onClick={() => setViewMode('timeline')}>
                 <ListTree size={12} className="mr-1.5" />
                 时间线
@@ -1516,7 +1544,7 @@ export default function DebateView({
                 意见关系
               </button>
             </div>
-            {roundsInMessages.length > 1 && viewMode !== 'graph' && (
+            {roundsInMessages.length > 1 && (viewMode === 'timeline' || viewMode === 'columns') && (
               <div className="flex flex-wrap items-center gap-1">
                 <button type="button" className={`chip cursor-pointer ${roundFilter === 'all' ? 'border-line-strong text-ink' : ''}`} onClick={() => setRoundFilter('all')}>
                   全部轮次
@@ -1533,20 +1561,29 @@ export default function DebateView({
                 ))}
               </div>
             )}
-            {conclusion && (
-              <button
-                type="button"
-                className="ghost-btn h-8"
-                onClick={() => document.getElementById('debate-conclusion')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-              >
-                <Sparkles size={12} />
-                跳到最终结论
-              </button>
-            )}
-            <span className="mono ml-auto text-[10px] text-faint">
-              状态与用量均来自后端真实事件流 · 最近更新 {fmtClock(session.updated_at)}
-            </span>
+            <span className="mono ml-auto text-[10px] text-faint">更新于 {fmtClock(session.updated_at)}</span>
           </div>
+          {viewMode === 'timeline' && !!messages.length && (
+            <div className="db-filters">
+              <label><Search size={13}/><input type="search" value={messageQuery} placeholder="搜索公开回答" aria-label="搜索公开回答"
+                onChange={e => { setViewMode('timeline'); setMessageQuery(e.target.value); }} /></label>
+              <select aria-label="按模型筛选" value={speaker} onChange={e => { setViewMode('timeline'); setSpeaker(e.target.value); }}>
+                <option value="">全部模型</option>
+                {participants.map(p => <option key={p.id} value={p.id}>P{p.position + 1} · {p.display_name}</option>)}
+              </select>
+              <select aria-label="按阶段筛选" value={stageFilter} onChange={e => { setViewMode('timeline'); setStageFilter(e.target.value); }}>
+                <option value="all">全部阶段</option>
+                {STAGE_ORDER.map(st => <option key={st} value={st}>{DEBATE_STAGE_LABELS[st]}</option>)}
+              </select>
+              <span>{visibleMessages.length} 条</span>
+              {(messageQuery || speaker || stageFilter !== 'all' || roundFilter !== 'all') &&
+                <button type="button" onClick={() => {
+                  setStageFilter('all'); setSpeaker(''); setMessageQuery(''); setRoundFilter('all');
+                }}>重置</button>}
+            </div>
+          )}
+          {viewMode === 'timeline' && !!messages.length && !visibleMessages.length &&
+            <p className="p-6 text-center text-sm text-muted">此条件下没有匹配的回答</p>}
 
           {/* 空状态 / 等待首个输出 */}
           {messages.length === 0 && !conclusion && (
@@ -1557,7 +1594,7 @@ export default function DebateView({
               <div className="mt-3 text-[13px] text-ink">
                 {isActive ? (session.status === 'paused' ? '讨论已暂停，点击右上角「继续」恢复' : '讨论已启动，等待各模型返回独立分析…') : '本次讨论没有产生任何公开输出'}
               </div>
-              <div className="mt-1 text-[11.5px] text-faint">右侧卡片会随真实模型调用事件更新状态（排队 / 思考 / 流式输出 / 评审 / 修改）</div>
+              <div className="mt-1 text-[11.5px] text-faint">可以先切换到其他页面，返回后将同步最新进度。</div>
             </div>
           )}
 
@@ -1617,7 +1654,7 @@ export default function DebateView({
 
           {/* 并列对比 */}
           {viewMode === 'columns' && messages.length > 0 && (
-            <div className="flex gap-3 overflow-x-auto pb-2">
+            <div className="db-compare flex gap-3 overflow-x-auto pb-2">
               {participants.map((p) => {
                 const mine = visibleMessages.filter((m) => m.participant_id === p.id);
                 const planMsg = [...mine].reverse().find((m) => m.stage === 'independent' || m.stage === 'revise');
@@ -1641,7 +1678,7 @@ export default function DebateView({
                     ) : (
                       <div className="max-h-[360px] overflow-y-auto rounded-xl border border-line bg-panel-strong px-3 py-2.5">
                         <div className="mono mb-1.5 text-[9px] tracking-[0.16em] text-faint">
-                          第 {planMsg.round} 轮 · {planMsg.kind === 'revision' ? '修改后方案' : '独立方案'}
+                          {!hasRawEnvelope(planMsg) && <CopyAnswer text={planMsg.content} label="复制"/>} 第 {planMsg.round} 轮 · {planMsg.kind === 'revision' ? '修改后方案' : '独立方案'}
                         </div>
                         <div className="text-[12px] leading-relaxed">
                           {hasRawEnvelope(planMsg) ? '方案格式不完整，可在讨论记录中查看原文。' : <Markdown content={planMsg.content} />}
@@ -1659,7 +1696,7 @@ export default function DebateView({
                     <div className="mono mt-auto flex flex-wrap gap-x-3 gap-y-1 text-[9.5px] text-faint">
                       <span>{fmtTokens(p.tokens_used)} tokens</span>
                       <span>{p.calls} 次调用</span>
-                      <span>{fmtCost(p.cost, cost.currency)}</span>
+                      <span>{cost.pricing_configured ? fmtCost(p.cost, cost.currency) : '未知'}</span>
                       <span>提出意见 {opinions.filter((o) => o.from_participant_id === p.id).length}</span>
                     </div>
                   </div>
@@ -1730,9 +1767,9 @@ export default function DebateView({
           )}
 
           {/* 结论 */}
-          {conclusion && (
+          {conclusion && viewMode === 'result' && (
             <div className="mt-4 scroll-mt-4" id="debate-conclusion">
-              <ConclusionCard conclusion={conclusion} onExport={(f) => void exportDebate(f)} />
+              <ConclusionCard goal={session.goal} follow={() => reuse(session, participants, true)} conclusion={conclusion} onExport={(f) => void exportDebate(f)} />
             </div>
           )}
 
@@ -1741,7 +1778,7 @@ export default function DebateView({
             <button type="button" className="flex w-full items-center gap-2 px-4 py-3 text-left" onClick={() => setLogOpen((v) => !v)}>
               {logOpen ? <ChevronDown size={13} className="text-faint" /> : <ChevronRight size={13} className="text-faint" />}
               <span className="text-[12.5px] font-medium text-ink">实时事件日志</span>
-              <span className="mono text-[10px] text-faint">{logs.length} 条 · SSE seq 可续传</span>
+              <span className="mono text-[10px] text-faint">{logs.length} 条</span>
               <span className="mono ml-auto text-[9.5px] text-faint">来自后端真实事件</span>
             </button>
             {logOpen && (
@@ -1766,16 +1803,14 @@ export default function DebateView({
             )}
           </div>
 
-          {/* 底部输入框：发起新讨论（使用当前已选模型） */}
+          {formError && <p className="mt-3 text-xs" role="alert" style={{color: 'var(--danger)'}}>{formError}</p>}
           <div className="composer mt-4 rounded-[22px] border p-3.5">
             <div className="flex items-center gap-2 text-[11px] text-faint">
               <Plus size={12} />
-              发起新的讨论（当前选择 {selectedModels.length} 个模型：{selectedModels.map((p) => p.model).join(' · ') || '未选择'}）
-              {selectedModels.length === 0 && (
-                <button type="button" className="ml-auto text-[11px]" style={{ color: 'var(--accent)' }} onClick={leaveActive}>
-                  去大厅选择模型
-                </button>
-              )}
+              另开讨论 · {direction.label} · {effectiveRounds} 轮（{selectedModels.length} 个模型：{selectedModels.map((p) => p.model).join(' · ') || '未选择'}）
+              <button type="button" className="ml-auto text-[11px]" style={{ color: 'var(--accent)' }} onClick={leaveActive}>
+                修改配置
+              </button>
             </div>
             <div className="mt-2 flex items-end gap-2">
               <textarea
@@ -1798,7 +1833,7 @@ export default function DebateView({
               </button>
             </div>
             <div className="mt-1.5 text-[10.5px] leading-relaxed text-faint">
-              将向 {providerNames.join('、') || '所选供应商'} 发送目标与公开方案；不包含历史对话、文件或任何 API Key。
+              发送至 {providerNames.join('、') || '所选供应商'} · 预算 {fmtTokens(tokenBudget)} Token · 不会附带上次讨论的内容。
             </div>
           </div>
         </div>
@@ -1806,8 +1841,8 @@ export default function DebateView({
         {/* 右侧：参与模型实时状态卡片 */}
         <aside className="flex flex-col gap-2.5 xl:sticky xl:top-2">
           <div className="flex items-center justify-between px-1">
-            <span className="mono text-[9.5px] tracking-[0.2em] text-faint">PARTICIPANTS · 实时状态</span>
-            <span className="mono text-[9.5px] text-faint">{participants.filter((p) => !['removed', 'failed', 'cancelled'].includes(p.status)).length} 活跃 / {participants.length}</span>
+            <span className="mono text-[9.5px] tracking-[0.2em] text-faint">参与模型</span>
+            <span className="mono text-[9.5px] text-faint">{isActive ? participants.filter(p => isWorkingStatus(p.status)).length + ' 工作中 / ' : '共 '}{participants.length} 个模型</span>
           </div>
           {participants.map((p) => {
             const tone = participantTone(p.status);
@@ -1826,7 +1861,7 @@ export default function DebateView({
             return (
               <article
                 key={p.id}
-                className="rounded-[20px] border px-3.5 py-3 transition-colors"
+                className="db-participant rounded-[20px] border px-3.5 py-3 transition-colors"
                 style={{
                   borderColor: tone.border,
                   background: working ? 'color-mix(in srgb, var(--accent) 4%, var(--panel))' : 'var(--panel)',
@@ -1894,7 +1929,7 @@ export default function DebateView({
                   </div>
                   <div>
                     <span className="text-faint">费用：</span>
-                    <span className="mono">{fmtCost(p.cost, cost.currency)}</span>
+                    <span className="mono">{cost.pricing_configured ? fmtCost(p.cost, cost.currency) : '未知'}</span>
                   </div>
                   <div>
                     <span className="text-faint">Tokens：</span>

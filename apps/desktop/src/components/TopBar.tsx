@@ -1,5 +1,8 @@
 import { flushSync } from 'react-dom';
 import {
+  ChevronLeft,
+  Minimize,
+  Maximize,
   ChevronRight,
   Network,
   Moon,
@@ -27,6 +30,10 @@ interface Props {
   onTogglePanel: () => void;
   onRefresh: () => void;
   onFind: () => void;
+  focusMode: boolean;
+  onFocusMode: () => void;
+  onPrevious?: () => void;
+  onNext?: () => void;
 }
 
 export default function TopBar({
@@ -44,6 +51,10 @@ export default function TopBar({
   onTogglePanel,
   onRefresh,
   onFind,
+  focusMode,
+  onFocusMode,
+  onPrevious,
+  onNext,
 }: Props) {
   const switchTheme = (button: HTMLButtonElement) => {
     if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -60,6 +71,10 @@ export default function TopBar({
 
   return (
     <header className="app-bar relative z-10 flex shrink-0 items-center">
+      <div className="trail-buttons">
+        <button type="button" aria-label="后退" title="后退 (Alt + ←)" disabled={!onPrevious} onClick={onPrevious}><ChevronLeft size={16}/></button>
+        <button type="button" aria-label="前进" title="前进 (Alt + →)" disabled={!onNext} onClick={onNext}><ChevronRight size={16}/></button>
+      </div>
       <div className="view-path">
         <span>{group}</span>
         <ChevronRight size={13} />
@@ -103,11 +118,12 @@ export default function TopBar({
         className="open-finder"
         type="button"
         onClick={onFind}
-        title="快速查找功能和对话 (Ctrl + K)"
+        title="查找对话、项目、任务和工作流 (Ctrl + K)"
         aria-keyshortcuts="Control+k Meta+k"
         aria-label="快速查找"
       >
         <Search size={16} />
+        <span>搜索</span>
         <kbd>Ctrl K</kbd>
       </button>
       <button
@@ -124,6 +140,10 @@ export default function TopBar({
       </button>
 
       <div className="flex items-center gap-1 top-actions">
+        <button type="button" className="icon-btn focus-toggle" aria-label={focusMode ? '退出专注模式' : '专注模式'}
+          title={(focusMode ? '退出专注模式' : '专注模式') + ' (Ctrl + Shift + F)'} onClick={onFocusMode}>
+          {focusMode ? <Minimize size={16} /> : <Maximize size={15} />}
+        </button>
         <button
           type="button"
           className="icon-btn"

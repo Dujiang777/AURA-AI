@@ -1,3 +1,4 @@
+import { useDraft } from '../lib/useDraft';
 import { ProviderMark } from '../components/ModuleArt';
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
@@ -58,6 +59,9 @@ import {
 
 interface Props {
   conversationId: string;
+  visible: boolean;
+  messageSearch: { text: string } | null;
+  onDeleted: () => void;
   providers: Provider[];
   pendingPrompt: string | null;
   onPendingConsumed: () => void;
@@ -96,6 +100,9 @@ const sleep = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
 
 export default function ChatView({
   conversationId,
+  visible,
+  messageSearch,
+  onDeleted,
   providers,
   pendingPrompt,
   onPendingConsumed,
@@ -110,7 +117,7 @@ export default function ChatView({
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const [input, setInput] = useState('');
+  const [input, setInput] = useDraft('chat:' + conversationId);
   const [streaming, setStreaming] = useState(false);
   const [streamText, setStreamText] = useState('');
   const [errorCard, setErrorCard] = useState<ErrorCard | null>(null);
@@ -186,7 +193,6 @@ export default function ChatView({
     setLoadError(null);
     setConv(null);
     setMessages([]);
-    setInput('');
     setStreaming(false);
     setStreamText('');
     setErrorCard(null);
@@ -238,6 +244,13 @@ export default function ChatView({
     // pendingPrompt 只在进入会话时消费一次，故不放入依赖
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversationId]);
+
+  useEffect(() => {
+    if (messageSearch) {
+      setSearchQuery(messageSearch.text);
+      setSearchOpen(true);
+    }
+  }, [messageSearch]);
 
   // ------------------------------------------------------------------ 阶段三：订阅任务事件流（带 seq 续传，重放 + 实时追加）
 
@@ -424,7 +437,7 @@ export default function ChatView({
   useEffect(() => {
     const el = scrollRef.current;
     if (el && stickRef.current) el.scrollTop = el.scrollHeight;
-  }, [messages, streamText, streaming, errorCard]);
+  }, [messages, streamText, streaming, errorCard, visible]);
 
   const onScroll = () => {
     const el = scrollRef.current;
@@ -439,7 +452,7 @@ export default function ChatView({
     if (!el) return;
     el.style.height = 'auto';
     el.style.height = `${Math.min(el.scrollHeight, 190)}px`;
-  }, [input]);
+  }, [input, visible, loading]);
 
   // ------------------------------------------------------------------ 模型下拉：点击外部关闭
 
@@ -561,7 +574,7 @@ export default function ChatView({
         setStreamText('');
         if (!started) {
           setMessages((prev) => prev.filter((m) => !m.id.startsWith('temp-')));
-          if (opts.restoreInput) setInput(opts.restoreInput);
+          if (opts.restoreInput) setInput((draft) => draft || opts.restoreInput || '');
         }
         setErrorCard({ message: err.message, code: err.code });
         onConversationsChanged();
@@ -707,7 +720,7 @@ export default function ChatView({
     void runStream(
       `/api/v1/conversations/${conversationId}/messages`,
       { content },
-      { restoreInput: raw ? undefined : text },
+      { restoreInput: text },
     );
   };
   sendRef.current = sendMessage;
@@ -892,8 +905,7 @@ export default function ChatView({
     setDeleting(true);
     try {
       await apiDelete(`/api/v1/conversations/${conversationId}`);
-      onConversationsChanged();
-      onBack();
+      onDeleted();
     } catch (err) {
       setActionError(err instanceof ApiError ? err.message : '删除对话失败');
       setDeleting(false);

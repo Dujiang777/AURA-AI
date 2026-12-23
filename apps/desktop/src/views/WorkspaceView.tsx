@@ -49,10 +49,23 @@ export default function WorkspaceView({ onBack }: { onBack: () => void }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const [grid, setGrid] = useState(false);
+  const [grid, setGrid] = useState(() => localStorage.getItem('aura.workspace.layout') === 'grid');
+  const [ordering, setOrdering] = useState('tree');
+  const [kind, setKind] = useState('');
+  function displayGrid(next: boolean) {
+    setGrid(next);
+    localStorage.setItem('aura.workspace.layout', next ? 'grid' : 'list');
+  }
   const [query, setQuery] = useState('');
   const filter = query.trim().toLowerCase();
-  const entries = data?.entries.filter((e) => e.path.toLowerCase().includes(filter)) ?? [];
+  const entries = data?.entries.filter((e) =>
+    (!kind || e.type === kind) && e.path.toLowerCase().includes(filter)) ?? [];
+  const flat = grid || filter || kind || ordering !== 'tree';
+  if (ordering !== 'tree') {
+    const collator = new Intl.Collator('zh-CN', {numeric: true});
+    entries.sort((a, b) => (ordering === 'size' ? b.size_bytes - a.size_bytes : 0)
+      || collator.compare(a.name, b.name));
+  }
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -142,6 +155,12 @@ export default function WorkspaceView({ onBack }: { onBack: () => void }) {
                 <>
                   <div className="directory-toolbar">
                     <FilterBox label="搜索文件名或路径" value={query} onChange={setQuery} />
+                    <select className="field" aria-label="目录类型" value={kind} onChange={(e) => setKind(e.target.value)}>
+                      <option value="">全部类型</option><option value="file">文件</option><option value="dir">文件夹</option>
+                    </select>
+                    <select className="field" aria-label="文件排序" value={ordering} onChange={(e) => setOrdering(e.target.value)}>
+                      <option value="tree">目录顺序</option><option value="name">按名称</option><option value="size">大文件优先</option>
+                    </select>
                     <span>{entries.length} 项</span>
                     <div role="group" aria-label="显示方式">
                       <button
@@ -149,7 +168,7 @@ export default function WorkspaceView({ onBack }: { onBack: () => void }) {
                         aria-label="列表视图"
                         title="列表视图"
                         aria-pressed={!grid}
-                        onClick={() => setGrid(false)}
+                        onClick={() => displayGrid(false)}
                       >
                         <Rows3 size={15} />
                       </button>
@@ -158,7 +177,7 @@ export default function WorkspaceView({ onBack }: { onBack: () => void }) {
                         aria-label="网格视图"
                         title="网格视图"
                         aria-pressed={grid}
-                        onClick={() => setGrid(true)}
+                        onClick={() => displayGrid(true)}
                       >
                         <LayoutGrid size={15} />
                       </button>
@@ -173,15 +192,16 @@ export default function WorkspaceView({ onBack }: { onBack: () => void }) {
                             key={e.path}
                             title={e.path}
                             style={
-                              grid || filter ? undefined : { paddingLeft: 14 + Math.max(0, e.depth - 1) * 20 }
+                              flat ? undefined : { paddingLeft: 14 + Math.max(0, e.depth - 1) * 20 }
                             }
                           >
                             <Icon size={grid ? 28 : 16} data-kind={e.type} />
                             <div>
                               <b>{e.name}</b>
-                              {(filter || grid) && e.name !== e.path && <small>{e.path}</small>}
+                              {flat && e.name !== e.path && <small>{e.path}</small>}
                             </div>
                             <span>{e.type === 'file' ? fmtBytes(e.size_bytes) : '目录'}</span>
+                            <CopyPath path={e.path} />
                           </li>
                         );
                       })}
