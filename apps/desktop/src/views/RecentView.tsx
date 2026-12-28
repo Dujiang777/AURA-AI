@@ -1,6 +1,7 @@
 import { ThemeMotion, type Scene } from '../components/Themes';
 import PromptLibrary from '../components/PromptLibrary';
 import { LaunchModel } from '../components/LaunchModel';
+import SmartRoute from '../components/SmartRoute';
 import { buildModelOptions, type ModelOption } from '../lib/types';
 import { useDraft } from '../lib/useDraft';
 import { useLocalSearch, type ActivityFilter } from '../lib/useLocalSearch';
@@ -291,6 +292,7 @@ export default function RecentView({
             </div>
             <PromptLibrary input={input} draft={prompt} surface={mode === 'task' ? 'task' : 'chat'}
               limit={limit} onInsert={setPrompt} disabled={creating || creatingTask} />
+            {mode==='chat' && hasProvider && <SmartRoute text={prompt.trim()} send={onNewChat} providers={enabledProviders} busy={!online||creating||creatingTask}/>}
             <LaunchModel options={models} current={selected} task={mode === 'task'} disabled={creating || creatingTask}
               choose={option => { choose(modelKey(option)); input.current?.focus(); }} manage={onOpenModels}/>
             <button

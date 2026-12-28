@@ -181,12 +181,13 @@ def normalize_base_url(kind: str, raw: str | None) -> str:
     return url.rstrip("/")
 
 
-def build_http_client(timeout: httpx.Timeout | None = None) -> httpx.AsyncClient:
+def build_http_client(timeout: httpx.Timeout | None = None, *, trust_env: bool = True) -> httpx.AsyncClient:
     """模型调用专用 HTTP 客户端：独立超时、不跟随重定向（避免被引向任意地址）。"""
     return httpx.AsyncClient(
         timeout=timeout
         or httpx.Timeout(connect=10.0, read=120.0, write=20.0, pool=10.0),
         follow_redirects=False,
+        trust_env=trust_env,
     )
 
 

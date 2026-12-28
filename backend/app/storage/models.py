@@ -18,6 +18,7 @@ from .account_tables import register_accounts_v1
 from .account_control_tables import register_account_controls
 from .prompt_tables import register_prompts
 from .reading_tables import register_reading
+from .studio_tables import register_studio
 from .skill_tables import register_skills_v1
 from .tower_tables import register_tower_v1
 
@@ -46,6 +47,7 @@ register_accounts_v1(Base.metadata)
 register_account_controls(Base.metadata)
 register_prompts(Base.metadata)
 register_reading(Base.metadata)
+register_studio(Base.metadata)
 register_tower_v1(Base.metadata)
 register_skills_v1(Base.metadata)
 
@@ -79,6 +81,7 @@ class Conversation(TimestampMixin, Base):
     )
     title: Mapped[str] = mapped_column(String(200), default="新对话", nullable=False)
     mode: Mapped[str] = mapped_column(String(10), default="chat", nullable=False)  # chat | task
+    route_lock: Mapped[str | None] = mapped_column(Text, nullable=True)
     model_provider_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
     model_name: Mapped[str] = mapped_column(String(120), default="", nullable=False)
     pinned: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)

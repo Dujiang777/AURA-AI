@@ -184,7 +184,11 @@ async function test() {
   await draft.fill('');
   await page.getByRole('button', { name: '快速查找' }).click();
   await search.getByRole('combobox').fill('模型');
-  await page.keyboard.press('ArrowDown');
+  const hits = await search.getByRole('option').allTextContents();
+  assert(hits.some(text => text.includes('AI 模型竞技场')));
+  const modelsIndex = hits.findIndex(text => text.includes('模型中心'));
+  assert(modelsIndex > 0);
+  for (let i=0; i<modelsIndex; i++) await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   await page.getByRole('heading', { name: '模型中心' }).waitFor();
   const panelButton = page.getByRole('button', { name: '任务面板', exact: true });

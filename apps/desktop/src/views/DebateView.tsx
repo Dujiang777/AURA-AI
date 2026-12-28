@@ -1,4 +1,5 @@
 import '../debate.css';
+import { DebateDesk, OpinionMap, formats } from '../components/DebateDesk';
 import { useDraft } from '../lib/useDraft';
 import PromptLibrary from '../components/PromptLibrary';
 import { ExcerptButton, useSaved } from '../components/ExcerptButton';
@@ -90,11 +91,14 @@ const strategies = [
     example: '给刚入行的开发者写一段 100 字以内的建议，主题是如何和 AI 结对编程。语气自然，只给正文。', template: '目标受众：\n语气与风格：\n字数与格式：' },
 ];
 
+strategies.push(...formats);
 function strategyOf(id: unknown) {
   return strategies.find(option => option.id === id) ?? strategies[0];
 }
 
 interface Props {
+  arena:()=>void;
+  handoff:(s:string)=>void;
   providers: Provider[];
   limits: DebateLimits | null;
   activeSessionId: string | null;
@@ -678,6 +682,8 @@ export default function DebateView({
   onActiveSessionChange,
   onOpenModels,
   onConversationsChanged,
+  arena,
+  handoff,
 }: Props) {
   const pickables = useMemo(() => buildPickables(providers), [providers]);
   const maxParticipants = limits?.max_participants ?? 5;
@@ -731,7 +737,12 @@ export default function DebateView({
   const [busy, setBusy] = useState<string | null>(null);
 
   // 讨论室的视图与筛选
-  const [viewChoice, setViewMode] = useState<'auto' | 'timeline' | 'columns' | 'graph' | 'result'>('auto');
+  const [viewChoice, setViewMode] = useState<'auto' | 'timeline' | 'columns' | 'graph' | 'result' | 'replay'>('auto');
+  const [focusPerson,focusOn]=useState('');
+  const [frame,seek]=useState(0);
+  const [play,animate]=useState(false);
+  const [more,expand]=useState(false);
+  const [followWho,followWith]=useState('');
   const [roundFilter, setRoundFilter] = useState<'all' | number>('all');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
@@ -797,6 +808,7 @@ export default function DebateView({
     setActionError(null);
     setRoundFilter('all');
     setViewMode('auto');
+    focusOn('');seek(0);animate(false);followWith('');
     setStageFilter('all');
     setSpeaker('');
     setMessageQuery('');
@@ -846,6 +858,7 @@ export default function DebateView({
                 if (disposed) return;
                 after = Math.max(after, ev.seq);
                 if (!terminal) setDetail((prev) => (prev ? applyEvent(prev, ev) : prev));
+                if (!terminal && (ev.type==='debate.votes'||ev.type==='debate.intervention')) void refresh().catch(()=>{});
                 const { entry, terminal: term } = describeDebateEvent(ev, (detailRef.current?.participants) || []);
                 pushLog(entry);
                 if (!terminal && ev.type === 'participant.delta') {
@@ -938,6 +951,10 @@ export default function DebateView({
       return;
     }
     const participants = buildParticipants();
+    if (participants.length<2 && ['sides','redblue','blind','tournament','vote'].includes(direction.id)) {
+      setFormError('该模式至少需要两个不同模型。');
+      return;
+    }
     if (participants.length === 0) {
       setFormError('请至少选择一个参与讨论的模型');
       return;
@@ -1089,6 +1106,12 @@ export default function DebateView({
   const isActive = Boolean(session && !DEBATE_TERMINAL_STATUSES.includes(session.status));
   const roundsInMessages = useMemo(() => Array.from(new Set(messages.map((m) => m.round))).sort((a, b) => a - b), [messages]);
   const viewMode = viewChoice === 'auto' ? (conclusion ? 'result' : 'timeline') : viewChoice;
+  useEffect(()=>{
+    if(!play||viewMode!=='replay')return;
+    if(frame>=messages.length-1){animate(false);return}
+    const timer=window.setTimeout(()=>seek(f=>f+1),3600);
+    return ()=>clearTimeout(timer);
+  },[play,frame,viewMode,messages.length]);
   const visibleMessages = useMemo(() => messages.filter(m =>
     (roundFilter === 'all' || m.round === roundFilter) &&
     (viewMode !== 'timeline' || (
@@ -1125,7 +1148,7 @@ export default function DebateView({
     .includes(historyFilter.trim().toLowerCase()));
 
   // Copy into the editor only. A new request always requires an explicit submission.
-  const reuse = (h: DebateSession, roster: DebateParticipant[], follow = false) => {
+  const reuse = (h: DebateSession, roster: DebateParticipant[], follow = false, issue='') => {
     const chosen = [...roster].sort((a, b) => a.position - b.position)
       .map(p => ({ id: p.id, key: p.provider_id + '::' + p.model }))
       .filter(p => pickables.some(option => option.key === p.key)).slice(0, maxParticipants);
@@ -1133,8 +1156,8 @@ export default function DebateView({
     const question = follow && conclusion?.summary
       ? '原议题\n' + h.goal.slice(0, 1550) + '\n\n上次公开结论\n' + conclusion.summary.slice(0, 2000) + '\n\n本次追问\n'
       : h.goal;
-    setGoal(question);
-    setStrategy(strategyOf(previous.strategy).id);
+    setGoal(issue?'请围绕以下争议点重新评审，说明可核实依据、反例与改变判断的条件。\n'+issue.slice(0,1450)+'\n原议题\n'+h.goal.slice(0,2400):question);
+    setStrategy((issue||roster.length===1&&follow)?'general':strategyOf(previous.strategy).id);
     setRounds(Math.min(maxRounds, h.rounds));
     setTokenBudget(previous.token_budget ?? limits?.token_budget ?? 32000);
     setCostBudget(previous.cost_budget ?? 0);
@@ -1157,7 +1180,7 @@ export default function DebateView({
     return (
       <div className="mx-auto w-full max-w-[1180px] px-7 pb-16 pt-3">
         <section className="fade-up glass rounded-[28px] p-7">
-          <ModuleHeader icon={Users} title="多模型讨论室"
+          <ModuleHeader icon={Users} title="多模型讨论室" badge="2.0"
             description="独立作答、交叉评审，再把不同观点整理成一份可用的答案。">
             <button type="button" className="ghost-btn" onClick={onOpenModels}>
                 模型中心
@@ -1179,14 +1202,18 @@ export default function DebateView({
         <div className="db-studio">
           <div className="db-editor">
             <div className="db-compose">
-            <h2 className="db-heading"><span>01</span>讨论方向</h2>
+            <h2 className="db-heading"><span>01</span>讨论方向
+              <button className="ghost-btn ml-auto" aria-expanded={more} onClick={()=>expand(!more)}>
+                {more?'收起':'全部 11 种模式'}<ChevronDown size={14}/></button>
+            </h2>
             <div className="db-kind" role="group" aria-label="讨论方向">
-              {strategies.map(({ id, label, icon: Icon, hint }) => (
+              {(more?strategies:strategies.filter((s,i)=>i<4||(s.id===direction.id))).map(({ id, label, icon: Icon, hint }) => (
                 <button key={id} type="button" data-kind={id} aria-pressed={direction.id === id}
                   onClick={() => { setStrategy(id); topicField.current?.focus(); }}>
                   <Icon size={17} /><span>{label}</span><small>{hint}</small>
                 </button>
               ))}
+              {more&&<button type="button" className="db-arena-link" onClick={arena}><ArrowRight size={17}/><span>去竞技场</span><small>人工盲评打分</small></button>}
             </div>
             <section className="db-pad">
               <div className="db-caption">
@@ -1548,6 +1575,8 @@ export default function DebateView({
       </section>
 
       {/* 主体：左侧讨论区 + 右侧参与模型实时状态 */}
+      <DebateDesk session={session} key={session.id} active={isActive} onNotes={notes=>setDetail(prev=>prev&&prev.session.id===session.id?
+        {...prev,session:{...prev.session,options:{...prev.session.options,notes}}}:prev)}/>
       <div className="debate-live mt-4 grid items-start gap-4">
         <div className="min-w-0">
           {/* 视图切换 + 轮次筛选 */}
@@ -1568,6 +1597,7 @@ export default function DebateView({
                 <Network size={12} className="mr-1.5" />
                 意见关系
               </button>
+              {messages.length>0&&<button className={'segmented-item '+(viewMode==='replay'?'active':'')} onClick={()=>setViewMode('replay')}><Play size={13}/>回放</button>}
             </div>
             {roundsInMessages.length > 1 && (viewMode === 'timeline' || viewMode === 'columns') && (
               <div className="flex flex-wrap items-center gap-1">
@@ -1730,9 +1760,18 @@ export default function DebateView({
             </div>
           )}
 
+          {viewMode==='replay'&&messages[frame]&&<>
+            <div className="db-scrub">
+              <button className="ghost-btn" onClick={()=>{if(frame===messages.length-1)seek(0);animate(!play)}}>{play?<Pause size={14}/>:<Play size={14}/>}{play?'暂停回放':'播放'}</button>
+              <input type="range" aria-label="回放进度" min={0} max={messages.length-1} value={frame} onChange={e=>{animate(false);seek(+e.target.value)}}/>
+              {frame+1} / {messages.length}
+            </div>
+            <MessageCard key={messages[frame].id} m={messages[frame]} participants={participants} revisions={revisions}/>
+          </>}
           {/* 意见关系 */}
           {viewMode === 'graph' && (
             <div className="rounded-2xl border border-line bg-panel p-4">
+              {opinions.length>0&&<OpinionMap people={participants} current={focusPerson} select={focusOn} opinions={opinions}/>}
               <div className="mb-3 flex flex-wrap items-center gap-2">
                 <span className="text-[13px] font-medium text-ink">不同意见与处理关系</span>
                 <span className="mono text-[10px] text-faint">{opinions.length} 条意见</span>
@@ -1753,7 +1792,7 @@ export default function DebateView({
                 </div>
               ) : (
                 <div className="flex flex-col gap-2">
-                  {opinions.map((o) => {
+                  {opinions.filter(o=>!focusPerson||[o.from_participant_id,o.target_participant_id].includes(focusPerson)).map((o) => {
                     const kt = opinionKindTone(o.kind);
                     const state = o.accepted === true ? { label: '已接受', fg: 'var(--ok)', bg: 'var(--ok-soft)' } : o.accepted === false ? { label: '已拒绝', fg: 'var(--danger)', bg: 'var(--danger-soft)' } : { label: '未回应', fg: 'var(--faint)', bg: 'var(--panel-strong)' };
                     const sev = SEVERITY_LABELS[o.severity] || o.severity;
@@ -1776,6 +1815,7 @@ export default function DebateView({
                           </span>
                         </div>
                         <div className="mt-2 text-[12.5px] font-medium leading-relaxed text-ink">{o.claim}</div>
+                        {!isActive&&<button className="ghost-btn" onClick={()=>reuse(session,participants,false,o.claim+'\n'+o.rationale)}>仅重议此点<ArrowRight size={12}/></button>}
                         {o.rationale && <div className="mt-1 text-[12px] leading-relaxed text-muted">理由：{o.rationale}</div>}
                         {o.response && (
                           <div className="mt-1.5 rounded-lg border border-line bg-panel px-2.5 py-1.5 text-[11.5px] leading-relaxed text-muted">
@@ -1794,6 +1834,14 @@ export default function DebateView({
           {/* 结论 */}
           {conclusion && viewMode === 'result' && (
             <div className="mt-4 scroll-mt-4" id="debate-conclusion">
+              <div className="db-transfer">
+                <select className="field" value={followWho} onChange={e=>followWith(e.target.value)} aria-label="追问对象">
+                  <option value="">原参与模型</option>
+                  {participants.map(p=><option key={p.id} value={p.id}>{p.model} · {p.provider_name}</option>)}
+                </select>
+                <button className="ghost-btn" onClick={()=>reuse(session,participants.filter(p=>!followWho||followWho===p.id),true)}><MessagesSquare size={14}/>定向追问</button>
+                <button className="primary-btn" onClick={()=>handoff(['请根据以下公开讨论结果拟订可审批的执行方案，先核对约束与风险。',...conclusion.tasks.map((t,i)=>(i+1)+'. '+t.title+' '+t.detail),'结论',conclusion.summary,'原议题',session.goal].join('\n'))}>转为任务草稿<ArrowRight size={14}/></button>
+              </div>
               <ConclusionCard session={session} goal={session.goal} follow={() => reuse(session, participants, true)} conclusion={conclusion} onExport={(f) => void exportDebate(f)} />
             </div>
           )}

@@ -34,7 +34,27 @@
 .db-kind button[data-kind=decision] {--kind:light-dark(#2464a9,#8ac2ff)}
 .db-kind button[data-kind=risk] {--kind:light-dark(#087769,#6bd6bb)}
 .db-kind button[data-kind=writing] {--kind:light-dark(#8848b9,#c898fa)}
+.db-kind :is([data-kind=sides],[data-kind=redblue],[data-kind=vote]) {--kind:light-dark(#b4486c,#f095af)}
+.db-kind :is([data-kind=ideas],[data-kind=tournament]) {--kind:light-dark(#945513,#ffc083)}
+.db-kind :is([data-kind=blind],[data-kind=experts]) {--kind:light-dark(#007b86,#79d7cc)}
+.db-inputs,.db-transfer,.db-scrub,.db-network {font-size:13px;display:flex;align-items:center;flex-wrap:wrap;padding:13px 15px;border:1px solid var(--line);border-radius:15px;gap:10px;background:linear-gradient(138deg,color-mix(in srgb,var(--accent) 7%,var(--bg-elev)),var(--bg-elev) 80%);margin:12px 0}
+.db-inputs details {cursor:pointer;color:var(--muted);overflow-wrap:anywhere}
+.db-add,.db-tally {width:100%;display:flex;align-items:center;gap:10px}
+.db-add>svg {color:var(--accent)}
+.db-add input,.db-scrub input {flex:1;min-width:0;accent-color:var(--accent);outline-offset:6px}
+.db-tally {flex-wrap:wrap}
+.db-tally span {border-radius:8px;color:var(--accent);background:var(--accent-soft);padding:5px 10px}
+.db-tally span[data-out=true]{color:var(--muted);background:var(--panel)}
+.db-transfer {margin:0 0 12px}
+.db-transfer select {max-width:100%;min-width:145px;flex:1}
+.db-room .db-switch .segmented {flex-wrap:wrap;height:auto}
+.db-network>svg {max-width:100%;width:260px;flex:1.4}
+.db-network>div {flex:1;min-width:132px;display:grid;gap:6px}
+.db-network button {display:flex;gap:8px;align-items:center;padding:5px;border-radius:7px;text-align:left;font-size:12px;min-width:0}
+.db-network button span {text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.db-network button:is(:hover,[aria-pressed=true]) {background:var(--accent-soft);color:var(--accent)}
 .db-kind button svg {color:var(--kind)}
+.db-kind button.db-arena-link {border-style:dashed;background:var(--accent-soft);color:var(--accent)}
 .db-kind small,.db-grid small,.db-empty small,.db-map small {display:block;color:var(--muted);font-size:12px;font-weight:400}
 .db-kind button[aria-pressed=true]::after {
   content:'';width:10px;height:10px;border-radius:50%;position:absolute;

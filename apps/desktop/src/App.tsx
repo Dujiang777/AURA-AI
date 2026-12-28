@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import ModuleBoundary, { loadView } from './components/ModuleBoundary';
-import { forgetDraft } from './lib/useDraft';
+import { forgetDraft, prepareTask } from './lib/useDraft';
 import { useNavigation } from './lib/useNavigation';
 import { itemStamp, useTaskPanel, type PanelItem } from './lib/useTaskPanel';
 import type { Resource } from './lib/useLocalSearch';
@@ -30,6 +30,7 @@ const ChatView = loadView(() => import('./views/ChatView'));
 const SettingsView = loadView(() => import('./views/SettingsView'));
 const WorkspaceView = loadView(() => import('./views/WorkspaceView'));
 const DebateView = loadView(() => import('./views/DebateView'));
+const StudioView = loadView(() => import('./views/StudioView'));
 const ReadingView = loadView(() => import('./views/ReadingView'));
 const ModelCenterView = loadView(() => import('./views/ModelCenterView'));
 const HistoryView = loadView(() => import('./views/HistoryView'));
@@ -258,7 +259,7 @@ export default function App() {
     setCreatingChat(true);
     try {
       const res = await apiPost<{ conversation: ConversationSummary }>('/api/v1/conversations',
-        option ? { provider_id: option.providerId, model: option.model } : {}, 20000);
+        option ? { provider_id: option.providerId, model: option.model, route_lock:option.routeLock } : {}, 20000);
       if (prompt) forgetDraft('home');
       forgetDraft('home-model');
       setPendingPrompt(prompt && prompt.trim() ? prompt.trim() : null);
@@ -429,6 +430,12 @@ export default function App() {
     setView(v);
   };
 
+  const handoff = (text:string) => {
+    if (!prepareTask(text)) return;
+    navigate('recent', true);
+    setNotice(text.length>4000 ? '已截取前 4000 字，请核对任务草稿后再发起' : '已填入任务草稿，请核对后发起。执行前仍需审批。');
+  };
+
   const openModels = () => {
     setMode('collab');
     setLastCollabView('models');
@@ -562,9 +569,13 @@ export default function App() {
         onOpenChat={goChatFromModels}
       />
     );
+  } else if (view === 'employees'||view === 'arena') {
+    content = <StudioView key={view} employee={view==='employees'} providers={providers} manage={openModels} handoff={handoff}/>;
   } else if (view === 'debate') {
     content = (
       <DebateView
+        arena={()=>navigate('arena')}
+        handoff={handoff}
         providers={providers}
         limits={status?.debate ?? null}
         activeSessionId={activeDebateId}

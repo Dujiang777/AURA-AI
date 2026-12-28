@@ -427,7 +427,7 @@ async def stream_chat(
         raise ModelError("invalid_base_url", "模型服务的 Base URL 为空")
     owned = client is None
     if client is None:
-        client = build_http_client()
+        client = build_http_client(trust_env=False) if httpx.URL(target.base_url).host in {"127.0.0.1", "::1"} else build_http_client()
     try:
         adapter = create_adapter(target.kind, base_url=target.base_url, api_key=target.api_key)
         from ..skills.runtime import assist

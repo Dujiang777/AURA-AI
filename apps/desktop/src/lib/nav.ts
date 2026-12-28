@@ -2,6 +2,8 @@ import {
   BookOpen,
   Bookmark,
   Bot,
+  Trophy,
+  BriefcaseBusiness,
   Cpu,
   FolderKanban,
   History,
@@ -18,6 +20,8 @@ import {
 } from 'lucide-react';
 
 export type ViewKey =
+  | 'arena'
+  | 'employees'
   | 'reading'
   | 'tower'
   | 'skills'
@@ -62,7 +66,9 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { key: 'skills', label: 'AI 技能中心', icon: Blocks },
       { key: 'agents', label: '智能体团队', icon: Bot },
+      { key: 'employees', label: 'AI 数字员工', icon: BriefcaseBusiness },
       { key: 'debate', label: '模型讨论室', icon: Swords },
+      { key: 'arena', label: 'AI 模型竞技场', icon: Trophy },
       { key: 'workflows', label: '工作流', icon: Workflow },
       { key: 'knowledge', label: '知识库', icon: BookOpen },
     ],

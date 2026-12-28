@@ -209,6 +209,10 @@ class DebateRun:
         self.currencies: set[str] = set()
         self.actors: list[Actor] = []
         self.latest_plans: dict[str, str] = {}
+        self.excluded: set[str] = set()
+        self.ballots: dict[str, str] = {}
+        self.tallies: list[dict[str, Any]] = []
+        self.notes: list[dict[str, Any]] = []
         self.stop_reason = ""
         self.reviewer_id = ""
 
@@ -242,6 +246,8 @@ class DebateRun:
                 return
             for key, value in fields.items():
                 setattr(row, key, value)
+            if "stage" in fields:
+                self.notes = list((row.options or {}).get("notes", []))
             row.updated_at = now_ms()
             await session.commit()
 
@@ -299,7 +305,29 @@ class DebateRun:
 
     async def _active_actors(self) -> list[Actor]:
         statuses = await self._status_map()
-        return [a for a in self.actors if statuses.get(a.id) not in {"removed", "cancelled", "failed"}]
+        return [a for a in self.actors if a.id not in self.excluded and statuses.get(a.id) not in {"removed", "cancelled", "failed"}]
+
+    def _label(self, actor: Actor) -> str:
+        return actor.ref if self.opts.get("strategy") == "blind" else actor.call_label
+
+    async def _count_votes(self, round_no: int) -> None:
+        active = await self._active_actors()
+        refs = {a.ref for a in active if a.id in self.latest_plans}
+        votes = {k:v for k,v in self.ballots.items() if k in refs and v in refs and k != v}
+        totals = {ref: list(votes.values()).count(ref) for ref in sorted(refs)}
+        out: list[str] = []
+        if self.opts["strategy"] == "tournament" and votes and len(votes)*2 > len(refs):
+            low = min(totals.values())
+            if low < max(totals.values()):
+                out = [ref for ref, n in totals.items() if n == low]
+                self.excluded.update(a.id for a in active if a.ref in out)
+        self.tallies.append({"round": round_no, "totals": totals, "votes": votes, "out": out})
+        async with exclusive(), get_sessionmaker()() as session:
+            row = await session.get(DebateSession, self.session_id)
+            if row:
+                row.options = {**row.options, "tallies": list(self.tallies)}
+                await session.commit()
+        await self._emit("debate.votes", self.tallies[-1])
 
     async def _get_participant(self, participant_id: str) -> DebateParticipant | None:
         async with get_sessionmaker()() as session:
@@ -580,8 +608,8 @@ class DebateRun:
         return [
             {
                 "id": r.id,
-                "from_label": r.from_label,
-                "target_label": r.target_label,
+                "from_label": self._peer_name(r.from_participant_id, r.from_label),
+                "target_label": self._peer_name(r.target_participant_id, r.target_label),
                 "kind": r.kind,
                 "claim": r.claim,
                 "rationale": r.rationale,
@@ -589,6 +617,11 @@ class DebateRun:
             }
             for r in rows
         ]
+
+    def _peer_name(self, ident: str, label: str) -> str:
+        if self.opts.get("strategy") == "blind":
+            return next((a.ref for a in self.actors if a.id == ident), "未指定")
+        return label
 
     async def _all_opinions(self) -> list[dict[str, Any]]:
         async with get_sessionmaker()() as session:
@@ -652,6 +685,10 @@ class DebateRun:
             target: ChatTarget = await resolve_target(session, provider_id=actor.provider_id, model=actor.model)
 
         system += stage_guidance(self.opts.get("strategy", "general"), actor.position, stage, len(self.actors))
+        if self.notes:
+            user += "\n【用户补充，按时间顺序】\n" + "\n".join(n["text"] for n in self.notes)
+        if stage == "review" and self.tallies:
+            user += "\n【实际票数，仅作偏好参考，不代表事实正确】\n" + str(self.tallies)
         turns = [ChatTurn("system", system), ChatTurn("user", user)]
         started = time.perf_counter()
         delta_state = {"marked": False, "last": 0.0, "chars": 0}
@@ -728,12 +765,12 @@ class DebateRun:
             kind = "analysis"
         elif stage == "cross_review":
             others = [
-                (a.call_label, self.latest_plans[a.id])
-                for a in self.actors
+                (self._label(a), self.latest_plans[a.id])
+                for a in await self._active_actors()
                 if a.id != actor.id and self.latest_plans.get(a.id)
             ]
             system = cross_review_system(actor.call_label, actor.provider_name, actor.model)
-            user = cross_review_user(self.goal, actor.call_label, own_plan, others)
+            user = cross_review_user(self.goal, self._label(actor), own_plan, others)
             if round_no > 1:
                 user += f"\n这是第 {round_no} 轮。仅检查最新稿仍存在的问题及改动引入的新风险，已解决的问题不要重复提出。"
             kind = "review"
@@ -744,7 +781,7 @@ class DebateRun:
             if not own_plan:
                 own_plan = await self._latest_plan_from_db(actor.id)
             system = revise_system(actor.call_label, actor.provider_name, actor.model)
-            user = revise_user(self.goal, actor.call_label, own_plan, incoming)
+            user = revise_user(self.goal, self._label(actor), own_plan, incoming)
             kind = "revision"
         else:  # pragma: no cover - 不会走到
             return False
@@ -778,6 +815,9 @@ class DebateRun:
 
         if stage == "cross_review":
             structured, opinions = parse_cross_review(text, actors=snapshots, self_id=actor.id)
+            if self.opts.get("strategy") in {"vote", "tournament"}:
+                ballot, _ = read_debate_object(text)
+                self.ballots[actor.ref] = str((ballot or {}).get("vote", "")).strip().upper()
             await self._create_message(
                 actor,
                 round_no,
@@ -1047,7 +1087,10 @@ class DebateRun:
             await self._set_status(reviewer.id, "reviewing", stage="review", round_no=self.rounds)
             system = review_system(reviewer.call_label, reviewer.provider_name, reviewer.model)
             opinions = await self._all_opinions()
-            plans = [(a.call_label, self.latest_plans[a.id]) for a in plan_actors]
+            for op in opinions:
+                op["from_label"] = self._peer_name(op["from_participant_id"], op["from_label"])
+                op["target_label"] = self._peer_name(op["target_participant_id"], op["target_label"])
+            plans = [(self._label(a), self.latest_plans[a.id]) for a in plan_actors]
             user = review_user(self.goal, plans, opinions)
             text = ""
             pt = ct = dur = 0
@@ -1193,7 +1236,10 @@ class DebateRun:
                         break
                 active = await self._active_actors()
                 if len(active) >= 2:
+                    self.ballots.clear()
                     await self._stage(round_no, "cross_review")
+                    if self.opts.get("strategy") in {"vote", "tournament"}:
+                        await self._count_votes(round_no)
                     if self.control.finish_requested:
                         self.stop_reason = "user_finished"
                         break
@@ -1202,6 +1248,8 @@ class DebateRun:
                     )
                     if has_opinions:
                         await self._stage(round_no, "revise")
+                elif self.excluded:
+                    break
 
             if self.stop_reason and not self.latest_plans:
                 await self._finalize_failed(self.stop_reason, "讨论在产出任何方案前提前结束")

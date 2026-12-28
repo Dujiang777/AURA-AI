@@ -75,7 +75,7 @@ class DebateParticipantIn(BaseModel):
 
 
 class DebateCreate(BaseModel):
-    strategy: Literal["general", "decision", "risk", "writing"] = "general"
+    strategy: Literal["general", "decision", "risk", "writing", "sides", "experts", "blind", "tournament", "redblue", "ideas", "vote"] = "general"
     goal: str = Field(min_length=1, max_length=4000)
     participants: list[DebateParticipantIn] = Field(min_length=1, max_length=8)
     conversation_id: str | None = None
@@ -254,6 +254,8 @@ async def get_debate(session_id: str) -> dict:
 
 @router.post("", status_code=201)
 async def create_debate(payload: DebateCreate) -> dict:
+    if payload.strategy in {"sides", "blind", "redblue", "vote", "tournament"} and len(payload.participants) < 2:
+        raise HTTPException(400, "该模式至少需要两个不同模型")
     goal = payload.goal.strip()
     if not goal:
         raise HTTPException(status_code=400, detail="讨论目标不能为空")
@@ -432,6 +434,38 @@ async def create_debate(payload: DebateCreate) -> dict:
 
 
 # --------------------------------------------------------------------------- 控制
+
+
+class Intervention(BaseModel):
+    text: str = Field(min_length=1, max_length=800)
+
+
+@router.post("/{session_id}/intervene")
+async def intervene(session_id: str, body: Intervention, request: Request) -> dict:
+    from ...debate.events import exclusive
+    from .accounts import restricted_projects
+
+    text = body.text.strip()
+    if not text:
+        raise HTTPException(400, "补充内容不能为空")
+    denied = restricted_projects(request)
+    async with exclusive(), get_sessionmaker()() as session:
+        row = await session.get(DebateSession, session_id)
+        if row is None:
+            raise HTTPException(404, "讨论不存在")
+        conv = await session.get(Conversation, row.conversation_id) if row.conversation_id else None
+        if conv and conv.project_id in denied:
+            raise HTTPException(403, "没有该项目的权限")
+        if row.status not in {"queued","running","paused"} or row.stage == "review":
+            raise HTTPException(409, "本次讨论已进入定稿或已结束")
+        notes = list(row.options.get("notes", []))
+        if len(notes) >= 6:
+            raise HTTPException(409, "每次讨论最多补充 6 条")
+        notes.append({"text": text, "at": now_ms(), "stage": row.stage, "round": row.round_no})
+        row.options = {**row.options, "notes": notes}
+        await session.commit()
+    await emit_debate_event(session_id, "debate.intervention", {"count": len(notes)})
+    return {"notes": notes}
 
 
 @router.post("/{session_id}/pause")

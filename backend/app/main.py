@@ -15,6 +15,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .agents.seed import seed_builtin_agents
+from .agents import studio
 from .api.router import api_router
 from .core.config import get_settings
 from .core.security import ensure_auth_token, extract_token, token_matches
@@ -39,6 +40,7 @@ async def lifespan(_app: FastAPI):
         created = await seed_builtin_agents(session)
     await bus.start()
     recover_skills()
+    studio.recover()
     interrupted = await recover_interrupted_tasks()
     interrupted_debates = await recover_interrupted_debates()
     logger.info(
@@ -54,6 +56,7 @@ async def lifespan(_app: FastAPI):
         yield
     finally:
         await shutdown_runners()
+        await studio.stop()
         await shutdown_debates()
         await shutdown_workflow_runs()
         await bus.stop()

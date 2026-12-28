@@ -4,11 +4,13 @@
 
 在一个窗口里与模型对话、检索项目资料、组织多个智能体评审方案。需要操作本机文件或运行命令时，你可以先检查执行计划，再决定是否批准。
 
-**下载 AURA AI v0.8.8**　Windows 10 / 11 x64 · EXE · 76.2 MiB
+**下载 AURA AI v0.8.9**　Windows 10 / 11 x64 · EXE · 76.2 MiB
 
-**[从 Gitee 下载](https://gitee.com/du-jiangjiang/aura-ai/releases/download/v0.8.8/AURA-AI-0.8.8-x64-setup.exe)**　·　**[从 GitHub 下载](https://github.com/Dujiang777/AURA-AI/releases/download/v0.8.8/AURA-AI-0.8.8-x64-setup.exe)**
+**[从 Gitee 下载](https://gitee.com/du-jiangjiang/aura-ai/releases/download/v0.8.9/AURA-AI-0.8.9-x64-setup.exe)**　·　**[从 GitHub 下载](https://github.com/Dujiang777/AURA-AI/releases/download/v0.8.9/AURA-AI-0.8.9-x64-setup.exe)**
 
-任选一个地址下载同一份安装包，双击安装，首次启动时按向导配置自己的模型。此版本未签名，可在 [Gitee 发行页](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.8) 或 [GitHub 发行页](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.8) 核对 SHA-256。
+任选一个地址下载同一份安装包，双击安装，首次启动时按向导配置自己的模型。此版本未签名，可在 [Gitee 发行页](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.9) 或 [GitHub 发行页](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.9) 核对 SHA-256。
+
+保留旧版 v0.8.8　[Gitee](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.8) · [GitHub](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.8)
 
 保留旧版 v0.8.7　[Gitee](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.7) · [GitHub](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.7)
 
@@ -29,6 +31,25 @@
 保留旧版 v0.7.0　[Gitee](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.7.0) · [GitHub](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.7.0)
 
 [快速开始](#快速开始) · [AI 技能中心](docs/SKILLS.md) · [AI 控制塔](docs/CONTROL_TOWER.md) · [用户手册](docs/user-guide.md) · [账户与权限](docs/ACCOUNTS.md) · [GitHub](https://github.com/Dujiang777/AURA-AI) · [Gitee](https://gitee.com/du-jiangjiang/aura-ai)
+
+## v0.8.9 · 让模型独立作答、互相评审，再把结论交给团队
+
+![多模型讨论室 2.0](docs/screenshots/studio/debate.png)
+
+| 目标 | 操作 |
+| --- | --- |
+| 让模型共同打磨一个答案 | 在「模型讨论室」展开 11 种模式，可以中途补充要求、查看票向、过滤往来意见、回放公开发言、追问指定模型，并把答案转成可编辑的任务草稿。 |
+| 为新问题选模型 | 在「最近对话」输入问题，点「智能路由」。按质量、首字速度、估算费用或本机范围筛选，核对服务后发送。 |
+| 对比模型能力 | 在「AI 模型竞技场」选择 2 至 4 个模型。可对同一批题目分别盲评，揭晓首字耗时、用量和费用，评分计入个人榜单。 |
+| 重复交付某类工作 | 在「AI 数字员工」从 8 个岗位模板开始，配置模型、技能、岗位备忘和派单限额。每位员工有独立的工作队列。 |
+
+[查看使用说明](docs/STUDIO.md) · [25 秒操作实录](docs/screenshots/studio/studio.webm) · [批量测试](docs/screenshots/studio/arena.png) · [智能路由](docs/screenshots/studio/route.png)
+
+| 竞技场揭晓结果 | 数字员工工作区 |
+| --- | --- |
+| ![双模型对比](docs/screenshots/studio/answers.png) | ![员工派单](docs/screenshots/studio/staff.png) |
+
+截图和演示使用隔离工作区，本机 CPU 运行两个小模型。星级为测试操作，费用未知表示没有账单或有效价格。升级前请结束任务并备份本地数据，首次启动会自动迁移到 0013。未登录时使用本机共享区。员工交付文字，执行工具仍需按原流程审批。
 
 ## v0.8.8 · 工作概览与任务动态
 

@@ -215,6 +215,13 @@ def agents(db, jobs, calls, tools):
     profiles = rows(
         db, "SELECT key id,name,role,enabled FROM agents ORDER BY created_at"
     )
+    # The global monitor may show activity but never a private brief, answer or staff name.
+    profiles.extend(rows(db, """SELECT DISTINCT s.id, '数字员工 · '||substr(s.id,1,6) name,
+        '员工派单' role,json_extract(s.profile,'$.enabled') enabled
+        FROM studio_staff s JOIN studio_jobs j ON j.staff=s.id"""))
+    profiles.extend(rows(db, """SELECT o.id,'竞技场 · '||substr(o.id,1,6) name,
+        '独立作答' role,1 enabled FROM studio_outputs o JOIN studio_jobs j ON j.id=o.job
+        WHERE j.kind='arena' AND j.status='running'"""))
     participants = rows(
         db,
         """SELECT p.id,p.display_name name,'讨论参与者' role,p.status,p.session_id task_id,

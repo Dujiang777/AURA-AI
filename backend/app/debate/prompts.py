@@ -24,6 +24,13 @@ STAGE_WORK_STATUS: dict[str, str] = {
 }
 
 STRATEGIES = {
+    "sides": "正反辩论：围绕同一命题分别提出最强论证和反例，评审区分事实、立场和改变判断的条件。",
+    "experts": "专家委员会：按专业分工检查方案，列出关键假设、责任人、相互依赖及验收方法。",
+    "blind": "匿名互评：不得透露或猜测模型身份。按同一标准评价证据、约束符合度与可执行性。",
+    "tournament": "淘汰赛：用相同约束比较所有在场方案，优先选择最可验证的版本。票数仅代表偏好。",
+    "redblue": "红蓝评审：对交付计划做压力测试，明确风险的发生前提、影响、修复验收及剩余风险。",
+    "ideas": "头脑风暴：提出互不重复、有辨识度的构想，先发散再收敛，交付低成本验证实验。",
+    "vote": "投票决策：依据用户约束评估每个候选方案，说明票数与证据的差别，保留少数观点。",
     "general": "综合讨论：识别真正要交付的内容。事实问题先给答案，开放问题列出前提、可执行建议和改变结论的条件。",
     "decision": "方案决策：用一致的标准比较候选方案，说明关键代价和适用边界。结论明确首选项及何时应改选，缺失的指标不得编造。",
     "risk": "风险审查：聚焦能改变决策的失败情景。说明触发条件、影响、如何验证和最小补救措施，区分已知问题与假设。",
@@ -37,8 +44,18 @@ LENSES = (
 
 def stage_guidance(strategy: str, position: int, stage: str, count: int) -> str:
     guide = STRATEGIES.get(strategy, STRATEGIES["general"])
-    if count > 1 and stage in {"independent", "cross_review"}:
+    roles = {
+        "sides": ("正方，阐明命题成立的前提", "反方，找出不成立的条件与替代方案"),
+        "experts": ("产品负责人", "技术架构师", "财务与成本顾问", "质量负责人", "用户研究员", "项目经理", "运营负责人", "合规顾问"),
+        "redblue": ("红队，构造可验证的业务失败场景", "蓝队，提出预防措施与恢复方案"),
+        "ideas": ("极简方案", "打破常规的方案", "跨领域借鉴", "反向思考与现有资源复用"),
+    }
+    if strategy in roles and stage != "review":
+        guide += "\n你的视角是" + roles[strategy][position % len(roles[strategy])] + "。不得为维持立场捏造证据。"
+    elif count > 1 and stage in {"independent", "cross_review"}:
         guide += f"\n本席重点关注{LENSES[position % len(LENSES)]}。仍需完整回答问题，无需宣告角色。"
+    if strategy in {"vote", "tournament"} and stage == "cross_review":
+        guide += '\n在同一个 JSON 对象的顶层额外提供 "vote":"P2"，填写你认为最佳的其他在场方案编号，禁止自投。无法判断填空字符串。'
     return "\n" + guide
 
 

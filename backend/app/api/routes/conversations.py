@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ...models.adapters import stream_chat
 from ...models.base import ChatTarget, ChatTurn, ModelError
 from ...models.registry import resolve_target
+from ...models.routing import verify_lock
 from ...storage.db import get_sessionmaker
 from ...orchestration.serialize import approval_dict, task_dict
 from ...storage.models import Base, Approval, Conversation, Message, Task, new_id, now_ms
@@ -188,6 +189,7 @@ async def _load_conversation(session: AsyncSession, conversation_id: str, denied
 
 
 class ConversationCreate(BaseModel):
+    route_lock: str | None = Field(default=None, pattern="^[a-f0-9]{64}$")
     title: str | None = Field(default=None, max_length=200)
     provider_id: str | None = None
     model: str | None = Field(default=None, max_length=120)
@@ -424,6 +426,7 @@ async def create_conversation(payload: ConversationCreate) -> dict:
     async with get_sessionmaker()() as session:
         try:
             target = await resolve_target(session, provider_id=payload.provider_id, model=payload.model)
+            verify_lock(target, payload.route_lock)
         except ModelError as exc:
             raise _http_from_model_error(exc) from exc
         title = (payload.title or "").strip() or DEFAULT_TITLE
@@ -431,6 +434,7 @@ async def create_conversation(payload: ConversationCreate) -> dict:
             id=new_id(),
             title=title[:200],
             mode="chat",
+            route_lock=payload.route_lock,
             model_provider_id=target.provider_id,
             model_name=target.model,
         )
@@ -511,6 +515,7 @@ async def update_conversation(conversation_id: str, payload: ConversationUpdate,
                 raise _http_from_model_error(exc) from exc
             conv.model_provider_id = target.provider_id
             conv.model_name = target.model
+            conv.route_lock = None
 
         conv.updated_at = now_ms()
         await session.commit()
@@ -539,6 +544,7 @@ async def send_message(conversation_id: str, payload: MessageCreate, denied: set
             target = await resolve_target(
                 session, provider_id=conv.model_provider_id, model=conv.model_name
             )
+            verify_lock(target, conv.route_lock)
         except ModelError as exc:
             raise _http_from_model_error(exc) from exc
 
@@ -629,6 +635,7 @@ async def regenerate(conversation_id: str, payload: RegenerateRequest | None = N
             target = await resolve_target(
                 session, provider_id=conv.model_provider_id, model=conv.model_name
             )
+            verify_lock(target, conv.route_lock)
         except ModelError as exc:
             raise _http_from_model_error(exc) from exc
 

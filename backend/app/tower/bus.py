@@ -23,6 +23,7 @@ extensions: dict[str, dict] = {}
 def connection(write=False):
     db = sqlite3.connect(get_settings().db_path, timeout=8)
     db.row_factory = sqlite3.Row
+    db.execute("PRAGMA foreign_keys=ON")
     try:
         with db:
             db.execute("BEGIN IMMEDIATE" if write else "BEGIN")

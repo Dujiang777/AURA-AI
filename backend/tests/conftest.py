@@ -84,5 +84,5 @@ def fake_llm(monkeypatch):
     fake = FakeLLM()
     from app.models import adapters
 
-    monkeypatch.setattr(adapters, "build_http_client", lambda timeout=None: fake.client(timeout))
+    monkeypatch.setattr(adapters, "build_http_client", lambda timeout=None, **kwargs: fake.client(timeout))
     return fake

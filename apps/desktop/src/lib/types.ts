@@ -226,6 +226,7 @@ export interface ChatErrorEvent {
 export type ChatEvent = ChatStartEvent | ChatDeltaEvent | ChatDoneEvent | ChatErrorEvent;
 
 export interface ModelOption {
+  routeLock?: string;
   providerId: string;
   vendor?: string;
   providerName: string;
@@ -568,6 +569,8 @@ export type ParticipantStatus =
   | string;
 
 export interface DebateOptions {
+  notes?: {text:string;round:number;stage:string;at:number}[];
+  tallies?: {round:number;totals:Record<string,number>;votes:Record<string,string>;out:string[]}[];
   rounds?: number;
   token_budget?: number;
   timeout_seconds?: number;
