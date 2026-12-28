@@ -356,6 +356,7 @@ def _stream_response(
 async def conversation_page(
     session: AsyncSession, *, query: str, limit: int, offset: int, denied: set,
     content: bool = False, mode: str = "", pinned: bool = False,
+    day_range: tuple[int, int] | None = None, by_message: bool = False,
 ) -> dict:
     """一条统计、一条分页查询。只在用户主动查找时匹配消息正文。"""
     filters = []
@@ -366,6 +367,15 @@ async def conversation_page(
     if pinned:
         filters.append(Conversation.pinned.is_(True))
     messages = select(Message.id).where(Message.conversation_id == Conversation.id).correlate(Conversation)
+    if day_range:
+        start, end = day_range
+        if by_message:
+            messages = messages.where(
+                Message.role != "system", Message.created_at >= start, Message.created_at < end
+            )
+            filters.append(messages.exists())
+        else:
+            filters.extend([Conversation.created_at >= start, Conversation.created_at < end])
     latest = messages.order_by(Message.created_at.desc(), Message.updated_at.desc(), Message.id.desc())
     preview = latest
     if query:

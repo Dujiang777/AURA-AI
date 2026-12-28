@@ -75,21 +75,6 @@ try {
 }
 
 Write-Host "==> [4/4] 产物校验" -ForegroundColor Cyan
-$Bundle = Join-Path $Root "apps\desktop\src-tauri\target\release\bundle"
-$Nsis = Get-ChildItem -Path (Join-Path $Bundle "nsis") -Filter "*.exe" -ErrorAction SilentlyContinue
-$Msi = Get-ChildItem -Path (Join-Path $Bundle "msi") -Filter "*.msi" -ErrorAction SilentlyContinue
-if (-not $Nsis) { throw "未找到 NSIS 安装包：$Bundle\nsis" }
-if (-not $Msi) { throw "未找到 MSI 安装包：$Bundle\msi" }
-
-Write-Host ""
-Write-Host "构建成功：" -ForegroundColor Green
-foreach ($f in $Nsis) {
-    $mb = [math]::Round($f.Length / 1MB, 1)
-    Write-Host "  NSIS: $($f.FullName) - ${mb} MB"
-}
-foreach ($f in $Msi) {
-    $mb = [math]::Round($f.Length / 1MB, 1)
-    Write-Host "  MSI : $($f.FullName) - ${mb} MB"
-}
+& (Join-Path $PSScriptRoot "verify-installer.ps1")
 Write-Host ""
 Write-Host "手动验收：安装后首次启动应出现向导（欢迎 → 环境检查 → 配置模型 → 完成）；/healthz 返回 status=ok。"

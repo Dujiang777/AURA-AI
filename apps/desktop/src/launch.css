@@ -80,38 +80,12 @@
   text-wrap:balance;
   letter-spacing:-.046em;
 }
-.launch-art {
-  position: absolute;
-  inset: -15% -3% -15% 41%;
-  pointer-events: none;
-  z-index: -1;
-  background: radial-gradient(ellipse closest-side at 66% 49%, var(--accent-soft), transparent);
+.launch-art {position:absolute;pointer-events:none;z-index:-1}
+.aura-symbol {width:232px;height:164px;display:block}
+@container launch (max-width:470px) {
+  .launch-title {max-width:70%}
+  .launch-intro h1 {font-size:22px}
 }
-.aura-symbol {width: 232px; height: 164px; display: block}
-.launch-art .aura-symbol {position: absolute; height: 96%; width: 60%; right: 5%; top: 2%}
-.launch-waves {
-  position: absolute;
-  width: 100%;
-  height: 100%;
-  color: var(--accent);
-  stroke: currentColor;
-  stroke-width: .8px;
-  opacity: .2;
-  mask-image: linear-gradient(to right, transparent, black 33%, transparent 53%, transparent 78%, black 93%, transparent);
-  transition: opacity .4s ease;
-}
-.launch-hero:focus-within .launch-waves {opacity: .4}
-@container launch (max-width: 630px) {
-  .launch-art {left: 54%}
-  .launch-art .aura-symbol {width: 85%;right: 1%}
-  .launch-waves {display: none}
-}
-@container launch (max-width: 470px) {
-  .launch-title {max-width: 70%}
-  .launch-art {left: 66%}
-  .launch-intro h1 {font-size: 22px}
-}
-
 .resume-chat {
   width:fit-content;max-width:100%;display:flex;align-items:center;gap:7px;
   font-size:13px;margin:-8px 0 14px;border:1px solid var(--line);

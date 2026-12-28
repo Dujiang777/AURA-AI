@@ -3,7 +3,8 @@ import PromptLibrary from '../components/PromptLibrary';
 import { LaunchModel } from '../components/LaunchModel';
 import { buildModelOptions, type ModelOption } from '../lib/types';
 import { useDraft } from '../lib/useDraft';
-import { useLocalSearch } from '../lib/useLocalSearch';
+import { useLocalSearch, type ActivityFilter } from '../lib/useLocalSearch';
+import WorkspaceBrief, { type BriefProps } from '../components/WorkspaceBrief';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUp, ChevronLeft, ChevronRight, CornerUpLeft, X,
@@ -29,7 +30,7 @@ import type { ConversationSummary, Provider, SystemStatus } from '../lib/types';
 import { PHASES } from '../lib/nav';
 
 import { Horizon } from '../components/Horizon';
-import { AuraSymbol } from '../components/AuraSymbol';
+
 
 const dateFormat = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric' });
 const weekdayFormat = new Intl.DateTimeFormat('zh-CN', { weekday: 'long' });
@@ -88,7 +89,8 @@ const starters = [
 ] as const;
 
 
-interface Props {
+interface Props extends Pick<BriefProps, 'feed' | 'onOpenTask' | 'onHistory'> {
+  conversationError: boolean;
   scene: Scene;
   taskEntry?: boolean;
   status: SystemStatus | null;
@@ -130,6 +132,7 @@ function formatTime(ts: number): string {
 }
 
 export default function RecentView({
+  feed, onOpenTask, onHistory, conversationError,
   scene,
   taskEntry = false,
   status,
@@ -180,8 +183,16 @@ export default function RecentView({
   const over = prompt.trim().length - limit;
   const online = Boolean(status) && !error;
 
-  const remote = !!(query.trim() || kind || onlyPinned || page);
-  const search = useLocalSearch(query, kind, onlyPinned, false, page, conversations, remote && online);
+  const [activity, setActivity] = useState<ActivityFilter>();
+  const remote = !!(query.trim() || kind || onlyPinned || page || activity);
+  const search = useLocalSearch(query, kind, onlyPinned, false, page, conversations, remote && online, activity);
+  const clearFilters = () => {
+    setActivity(undefined);
+    setOnlyPinned(false);
+    setKind('');
+    setQuery('');
+    setPage(0);
+  };
   const filtered = remote ? search.conversations : conversations.slice(0, search.limit);
   const count = remote ? search.total : total;
   const pages = Math.ceil(count / search.limit);
@@ -205,25 +216,16 @@ export default function RecentView({
   return (
     <div className="launch" data-scene={scene}>
       {scene === 'range' && <Horizon />}
-      {scene !== 'classic' && <ThemeMotion />}
+      {scene === 'classic' ? <div className="launch-art" aria-hidden="true"><ThemeMotion task={mode === 'task'} /></div> : <ThemeMotion />}
       <section className="launch-hero fade-up">
         <div className="launch-intro">
           <div className="launch-title">
             <Today />
             <h1 key={mode} className="fade-up">
-              {mode === 'task' ? '想让团队完成什么？' : '今天想完成什么？'}
+              {mode === 'task' ? '想让团队' : '今天想'}<span>完成什么？</span>
             </h1>
           </div>
-          {scene === 'classic' && <div className="launch-art" aria-hidden="true">
-            <ThemeMotion />
-            <svg className="launch-waves" viewBox="0 0 600 160" fill="none">
-              {Array.from({ length: 22 }, (_, i) => (
-                <path key={i} d={`M0 ${95 + i * 1.9} C130 ${-15 + i * 7} 168 ${210 - i * 6} 305 ${82 - i * 1.6}
-                  S491 ${177 - i * 7} 600 ${35 + i * 2.5}`} />
-              ))}
-            </svg>
-            <AuraSymbol task={mode === 'task'} />
-          </div>}
+
         </div>
         {resume && (
           <button type="button" className="resume-chat" onClick={() => onOpenConversation(resume.id)}>
@@ -373,7 +375,17 @@ export default function RecentView({
           </div>
         </div>
 
-        {search.error ? <div role="alert" className="p-5 text-center text-danger">{search.error}</div> :
+        {activity && <div className="day-filter">
+          <CalendarDays size={14} /> {activity.day} · {activity.metric === 'created' ? '新建对话' : '有消息的对话'}
+          {online && !search.loading && !search.error && <span>{count} 条</span>}
+          <button type="button" onClick={() => { setActivity(undefined); setPage(0); }} aria-label="清除日期筛选"><X size={15} /></button>
+        </div>}
+        {search.error || (!online && remote) || (conversationError && !remote) ? (
+          <div role="alert" className="brief-error">
+            {search.error || (online ? '读取对话失败' : '恢复连接后即可筛选对话')}
+            <button type="button" onClick={online ? onRefreshConversations : onRetry}>重试</button>
+          </div>
+        ) :
           search.loading || (conversationsLoading && conversations.length === 0) ? (
           <div className="glass flex items-center gap-2 rounded-2xl px-5 py-6 text-[12.5px] text-muted">
             <RefreshCw size={14} className="animate-spin" />
@@ -392,8 +404,8 @@ export default function RecentView({
             className="rounded-2xl border border-dashed px-5 py-8 text-center text-[12.5px] text-muted"
             style={{ borderColor: 'var(--line-strong)' }}
           >
-            {query.trim() || kind ? '没有符合当前条件的对话。' : '还没有置顶的对话。'}
-            <button className="ml-2 text-accent" onClick={() => { setOnlyPinned(false); setKind(''); setQuery(''); setPage(0); }}>清除筛选</button>
+            {query.trim() || kind || activity ? '没有符合当前条件的对话。' : '还没有置顶的对话。'}
+            <button className="ml-2 text-accent" onClick={clearFilters}>清除筛选</button>
           </div>
         ) : (
           <ul className="conversation-list">
@@ -431,7 +443,7 @@ export default function RecentView({
                     </span>
                     <span className="conv-meta">
                       <span className="truncate">{c.model_name || '未指定模型'}</span>
-                      <span>{c.message_count ?? 0} 条消息</span>
+                      <span>{activity?.metric === 'messages' && '当天 '}{c.message_count ?? 0} 条消息</span>
                     </span>
                   </span>
                 </button>
@@ -502,6 +514,13 @@ export default function RecentView({
           <button type="button" aria-label="下一页" disabled={page + 1 >= pages} onClick={() => turn(page + 1)}><ChevronRight size={15} /></button>
         </div>}
       </section>
+      <WorkspaceBrief {...{feed, onOpenTask, onHistory, online, conversations, activity}} onFilter={filter => {
+        setActivity(filter);
+        setPage(0);
+        if (list.current && list.current.getBoundingClientRect().top > innerHeight - 160) {
+          list.current.scrollIntoView({ block: 'start' });
+        }
+      }} />
       <aside className="launch-shortcuts fade-up">
         <h2><WandSparkles size={18} />快速开始</h2>
         <div className="starter-grid">

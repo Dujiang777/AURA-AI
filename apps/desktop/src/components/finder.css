@@ -145,3 +145,21 @@
 .finder kbd:nth-child(n + 3) {
   margin-left: 9px;
 }
+.finder-scopes {
+  display:flex;gap:4px;align-items:center;overflow:auto;padding:11px 15px 4px;scrollbar-width:thin;
+}
+.finder-scopes button {
+  flex:none;padding:7px 13px;color:var(--muted);font-size:13px;border-radius:9px;
+  transition:background .15s;
+}
+.finder-scopes button:hover {background:var(--panel)}
+.finder-scopes button[aria-pressed=true] {background:var(--accent-soft);color:var(--accent);font-weight:600}
+.finder[open] {max-height:calc(var(--window-height) * .81);overflow:auto}
+.finder .finder-scopes + section {max-height:min(var(--window-height) * .81 - 196px,416px);min-height:50px}
+.finder .finder-scopes + section:empty {min-height:0}
+.finder [role=option] i {color:var(--accent)}
+.finder [role=option] > span {min-width:0}
+.finder [role=option] > svg {flex-shrink:0}
+@media(max-width:620px) {
+  .finder-scopes button {padding-inline:8px}
+}

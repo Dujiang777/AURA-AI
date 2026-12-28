@@ -2,9 +2,10 @@
  * 首次启动向导（阶段六）：欢迎 → 环境检查 → 模型配置引导 → 完成。
  * 完成标记写 localStorage（aura.wizard.done）；设置页可重新打开。
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { LogoMark } from './Logo';
-import { ArrowLeft, ArrowRight, Check, ExternalLink, Loader2, ShieldCheck, X } from 'lucide-react';
+import { ThemeGrid, ThemeMotion } from './Themes';
+import { ArrowLeft, ArrowRight, Check, ExternalLink, Loader2, ShieldCheck, X, MessagesSquare, Network, Wrench } from 'lucide-react';
 import { fetchSystemEnvironment } from '../lib/api';
 import type { EnvironmentInfo } from '../lib/types';
 
@@ -57,16 +58,30 @@ export default function FirstRunWizard({
   onClose: () => void;
   onGoModels?: () => void;
 }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const request = useRef(0);
   const [step, setStep] = useState(0);
+  useEffect(() => {
+    const el = dialog.current!;
+    el.showModal();
+    return () => el.close();
+  }, []);
+  useEffect(() => {
+    dialog.current?.scrollTo(0, 0);
+    dialog.current?.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
+  }, [step]);
   const [env, setEnv] = useState<EnvironmentInfo | null>(null);
   const [envError, setEnvError] = useState('');
 
   const loadEnv = useCallback(async () => {
+    const current = ++request.current;
     setEnvError('');
+    setEnv(null);
     try {
-      setEnv(await fetchSystemEnvironment());
+      const result = await fetchSystemEnvironment();
+      if (current === request.current) setEnv(result);
     } catch {
-      setEnvError('无法获取环境信息，请确认后端已启动');
+      if (current === request.current) setEnvError('无法获取环境信息，请确认后端已启动');
     }
   }, []);
 
@@ -80,17 +95,12 @@ export default function FirstRunWizard({
   };
 
   return (
-    <div className="wizard-layer fixed inset-0 z-[60] flex items-center justify-center p-6">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="首次启动向导"
-        className="modal-card fade-up w-full max-w-[620px] max-h-[88vh] overflow-y-auto rounded-[24px] p-7"
-      >
+    <dialog ref={dialog} className="wizard-layer" aria-label="首次启动向导" onCancel={finish}>
+      <div className="modal-card fade-up">
         {/* 步骤条 */}
-        <div className="mb-6 flex items-center gap-2">
+        <div className="wizard-steps">
           {STEPS.map((s, i) => (
-            <div key={s} className="flex items-center gap-2">
+            <div key={s} aria-current={i === step ? "step" : undefined} className="flex items-center gap-2">
               <div
                 className={`flex h-7 w-7 items-center justify-center rounded-full text-[11px] ${
                   i < step
@@ -114,23 +124,25 @@ export default function FirstRunWizard({
         {step === 0 && (
           <div>
             <div className="welcome-hero">
-              <LogoMark size={30} />
-              <h2>
+              <ThemeMotion preview="classic" />
+              <LogoMark size={32} />
+              <h2 tabIndex={-1}>
                 欢迎使用 <span className="grad-text">AURA AI</span>
               </h2>
             </div>
             <p className="mt-2 text-[13px] leading-relaxed text-muted">
-              在本机管理对话和任务，按需连接模型。API Key 由系统凭据库保管，高风险操作需要你亲自批准。
+              对话和任务保存在本机。使用在线模型时，请求内容会发给你选择的供应商。
             </p>
-            <div className="mt-5 grid gap-2.5 sm:grid-cols-3">
+            <div className="welcome-paths">
               {[
-                { t: '智能体协作', d: '拆解目标，审批团队方案' },
-                { t: '多模型讨论', d: '比较不同模型的分析与结论' },
-                { t: '工具执行', d: '按权限读写文件、运行命令' },
+                { icon: Network, t: '智能体协作', d: '拆解目标，审核执行方案' },
+                { icon: MessagesSquare, t: '多模型讨论', d: '对比模型观点，交叉评审' },
+                { icon: Wrench, t: '工具执行', d: '按权限读写文件和执行命令' },
               ].map((c) => (
-                <div key={c.t} className="rounded-xl border border-line bg-panel px-3.5 py-3">
-                  <div className="text-[12.5px] text-ink">{c.t}</div>
-                  <div className="mt-1 text-[11px] leading-relaxed text-faint">{c.d}</div>
+                <div key={c.t}>
+                  <c.icon size={20} />
+                  <strong>{c.t}</strong>
+                  <span>{c.d}</span>
                 </div>
               ))}
             </div>
@@ -141,7 +153,7 @@ export default function FirstRunWizard({
           <div>
             <div className="flex items-center gap-2">
               <ShieldCheck size={18} className="text-[var(--accent)]" />
-              <h2 className="text-[17px] font-medium text-ink">环境检查</h2>
+              <h2 tabIndex={-1} className="text-[17px] font-medium text-ink">环境检查</h2>
               <button type="button" className="chip ml-auto cursor-pointer" onClick={() => void loadEnv()}>
                 重新检测
               </button>
@@ -205,16 +217,14 @@ export default function FirstRunWizard({
 
         {step === 2 && (
           <div>
-            <h2 className="text-[17px] font-medium text-ink">配置一个模型服务</h2>
+            <h2 tabIndex={-1} className="text-[17px] font-medium text-ink">配置一个模型服务</h2>
             <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
-              AURA 本身不带模型。到「模型中心」添加一家供应商（DeepSeek / OpenAI / 智谱 / 月之暗面…），粘贴
-              API Key 即可——Key 只存系统凭据库，不进数据库明文。
+              在「模型中心」连接本地或在线模型。使用在线服务时，API Key 由系统凭据库保管。
             </p>
             <div className="mt-4 rounded-xl border border-line bg-panel px-4 py-3.5 text-[12px] leading-relaxed text-muted">
               <div className="text-[12.5px] text-ink">没有 Key？</div>
               <div className="mt-1">
-                可先用本地 Ollama（若已安装），或到对应厂商控制台申请 Key。开发模式下若已注入环境变量{' '}
-                <code className="mono text-[11px] text-[var(--accent)]">DEEPSEEK_API_KEY</code>，会自动可用。
+                如果你已经安装 Ollama 并下载了模型，可以直接连接本机服务。也可以先跳过，稍后再配置。
               </div>
             </div>
             <button
@@ -232,14 +242,9 @@ export default function FirstRunWizard({
 
         {step === 3 && (
           <div>
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-400">
-              <Check size={22} />
-            </div>
-            <h2 className="mt-4 text-[18px] font-medium text-ink">一切就绪</h2>
-            <p className="mt-2 text-[13px] leading-relaxed text-muted">
-              向导完成。侧栏可进入讨论室、工具中心、项目与知识库；本向导随时可在「设置 →
-              重新运行启动向导」再次打开。
-            </p>
+            <h2 tabIndex={-1} className="text-[18px] font-semibold">选择工作台主题</h2>
+            <p className="mt-2 mb-4 text-[13px] text-muted">从右上角的调色盘随时更换主题或调整动效。</p>
+            <ThemeGrid />
           </div>
         )}
 
@@ -271,6 +276,6 @@ export default function FirstRunWizard({
           </div>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

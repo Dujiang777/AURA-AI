@@ -2,6 +2,8 @@
 
 import asyncio
 import json
+from datetime import date, datetime, time, timedelta
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
@@ -132,6 +134,49 @@ def snapshot(request, watch=""):
 @router.get("")
 def get_panel(request: Request, watch: str = Query("", max_length=32)):
     return snapshot(request, watch)
+
+
+def local_midnight(day: date) -> int:
+    # Resolve each calendar boundary independently, including days with DST changes.
+    return int(datetime.combine(day, time.min).timestamp()) * 1000
+
+
+@router.get("/activity")
+def activity(request: Request, period: Literal["7", "30"] = "7"):
+    """Daily counts for the whole visible workspace, independent of list pagination."""
+    today = date.today()
+    first = today - timedelta(days=int(period) - 1)
+    bins = {
+        (first + timedelta(days=i)).isoformat(): {"messages": 0, "created": 0}
+        for i in range(int(period))
+    }
+    with accounts.database() as db:
+        denied = denied_projects(db, request)
+        args = {
+            "start": local_midnight(first),
+            "end": local_midnight(today + timedelta(days=1)),
+            "blocked": json.dumps(sorted(denied)),
+        }
+        rows = db.execute(
+            """
+            WITH blocked AS (SELECT value FROM json_each(:blocked))
+            SELECT date(c.created_at / 1000, 'unixepoch', 'localtime') day, 'created', count(*)
+              FROM conversations c
+             WHERE c.created_at >= :start AND c.created_at < :end
+               AND (c.project_id IS NULL OR c.project_id NOT IN (SELECT value FROM blocked))
+             GROUP BY day
+            UNION ALL
+            SELECT date(m.created_at / 1000, 'unixepoch', 'localtime') day, 'messages', count(*)
+              FROM messages m JOIN conversations c ON c.id=m.conversation_id
+             WHERE m.created_at >= :start AND m.created_at < :end AND m.role != 'system'
+               AND (c.project_id IS NULL OR c.project_id NOT IN (SELECT value FROM blocked))
+             GROUP BY day
+            """,
+            args,
+        )
+        for day, metric, count in rows:
+            bins[day][metric] = count
+    return {"days": [{"day": day, **counts} for day, counts in bins.items()]}
 
 
 @router.get("/stream")

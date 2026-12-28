@@ -29,6 +29,17 @@ module.exports = async function checkPanel(page) {
     await job(observer,two).getByText('等待审批').waitFor();
     await observer.locator('.record-link').filter({hasText:'整理产品反馈'}).getByText('等待审批').waitFor();
     assert.equal(await observer.locator('.tq-badge').textContent(),'2');
+    await nav(page, '最近对话');
+    const queue = page.locator('.workspace-brief[data-priority=true] .brief-jobs');
+    await queue.locator('[data-bucket=waiting]').filter({hasText:'2'}).waitFor();
+    await queue.locator('[data-bucket=paused]').click();
+    await queue.getByText('该状态下暂无任务').waitFor();
+    await queue.locator('[data-bucket=waiting]').click();
+    await queue.locator('.brief-items button').filter({hasText:'整理产品反馈'}).click();
+    await button(page, '批准方案').waitFor();
+    await button(page, '收起任务面板').click();
+    assert.equal(await observer.locator('.tq-badge').textContent(), '2');
+    console.log('PASS live dashboard, approval priority, filters and jump without implicit approval');
     await observer.screenshot({path:'.selftest/task-panel084.png'});
     await job(observer,one).click();
     await button(observer,'批准方案').waitFor();

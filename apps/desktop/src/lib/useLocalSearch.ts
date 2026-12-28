@@ -3,6 +3,8 @@ import { apiPost } from './api';
 import type { ConversationSummary } from './types';
 
 export type Resource = { view: 'projects' | 'workflows' | 'history'; id: string; name: string };
+export type ActivityFilter = { day: string; metric: 'messages' | 'created' };
+export type SearchScope = Resource['view'] | 'chats' | '';
 export type SearchResult = { conversations: ConversationSummary[]; total: number; resources: Resource[] };
 const empty: SearchResult = { conversations: [], total: 0, resources: [] };
 
@@ -10,10 +12,11 @@ const empty: SearchResult = { conversations: [], total: 0, resources: [] };
 export function useLocalSearch(
   query: string, mode: string, pinned: boolean, workspace: boolean, page: number,
   revision: ConversationSummary[], enabled = true,
+  filters?: ActivityFilter | { scope: SearchScope },
 ) {
   const q = query.trim();
   const limit = workspace ? 12 : 20;
-  const key = JSON.stringify({ q, mode, pinned, workspace, limit, offset: page * limit });
+  const key = JSON.stringify({ q, mode, pinned, workspace, limit, offset: page * limit, ...filters });
   const [state, setState] = useState({ key: '', result: empty, error: '', revision });
   useEffect(() => {
     if (!enabled) return;

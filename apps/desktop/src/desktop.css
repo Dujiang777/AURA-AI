@@ -409,7 +409,7 @@
  .sk-grid[data-list] .sk-card > small br {display:none}
 }
 @media (prefers-reduced-motion:reduce) {
-  .launch-waves,.aura-shell .nav-label svg,.ct-counters button {transition:none}
+  .aura-shell .nav-label svg,.ct-counters button {transition:none}
 }
 .directory-toolbar {flex-wrap:wrap;gap:9px}
 .directory-toolbar select.field {width:auto;font-size:12px;height:33px;padding-block:4px}

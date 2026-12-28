@@ -6,6 +6,7 @@ import { applyDisplay } from './components/AccountSettings';
 import './desktop.css';
 import './space.css';
 import './themes.css';
+import './workbench.css';
 
 applyDisplay();
 window.addEventListener('storage', ({ key }) => {

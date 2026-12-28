@@ -1,10 +1,13 @@
 import type { Scene } from './Themes';
+import { silk } from './silk';
 
 type Pen = CanvasRenderingContext2D;
 export interface Frame {
   ctx: Pen;
   dark: boolean;
   preview: boolean;
+  task?: boolean;
+  section?: string;
   sun?: { x: number; y: number };
   w: number;
   h: number;
@@ -356,5 +359,5 @@ export const painters: Record<Scene, (frame: Frame) => void> = {
   ink: petals,
   range: mountains,
   plain: f => waves(f, true),
-  classic: f => waves(f, false),
+  classic: silk,
 };

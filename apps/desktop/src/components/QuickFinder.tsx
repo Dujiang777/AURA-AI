@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, CornerDownLeft, FolderKanban, ListChecks, Maximize, MessageCircle,
   Search, SearchX, Star, SunMoon, Workflow, X, type LucideIcon } from 'lucide-react';
 import { NAV_GROUPS, type ViewKey } from '../lib/nav';
-import { useLocalSearch, type Resource } from '../lib/useLocalSearch';
+import { useLocalSearch, type Resource, type SearchScope } from '../lib/useLocalSearch';
 import type { ConversationSummary } from '../lib/types';
 import './finder.css';
 
@@ -32,6 +32,11 @@ const resources = {
   history: ['任务', ListChecks],
   workflows: ['工作流', Workflow],
 } as const;
+const categories = {
+  '': '全部', chats: '对话', projects: '项目', history: '任务', workflows: '工作流', local: '功能与操作',
+};
+type Category = SearchScope | 'local';
+const categoryKeys = Object.keys(categories) as Category[];
 
 export default function QuickFinder({ conversations, onNavigate, onConversation, onClose,
   onResource, onTask, onTheme, onFocusMode, focusMode }: Props) {
@@ -39,8 +44,16 @@ export default function QuickFinder({ conversations, onNavigate, onConversation,
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
   const [index, setIndex] = useState(0);
+  const [scope, setScope] = useState<Category>('');
+  function selectScope(value: Category) {
+    setScope(value);
+    setIndex(0);
+    input.current?.focus();
+  }
   const needle = query.trim().toLowerCase();
-  const result = useLocalSearch(query, '', false, true, 0, conversations, !!needle);
+  const search = scope !== 'local' && (!!needle || !!scope);
+  const result = useLocalSearch(query, '', false, true, 0, conversations, search,
+    scope === 'local' ? undefined : { scope });
   const pages: Entry[] = NAV_GROUPS.flatMap((g) => g.items
     .filter((p) => [p.label, g.label, p.key].join(' ').toLowerCase().includes(needle))
     .map((p) => ({ id: p.key, name: p.label, icon: p.icon, group: g.label, run: () => onNavigate(p.key) })));
@@ -53,14 +66,14 @@ export default function QuickFinder({ conversations, onNavigate, onConversation,
     id: hit.view + hit.id, name: hit.name, icon: resources[hit.view][1], group: resources[hit.view][0],
     run: () => onResource(hit),
   }));
-  const chats: Entry[] = (needle ? result.conversations : conversations.slice(0, 4)).map((c) => ({
+  const chats: Entry[] = (search ? result.conversations : conversations.slice(0, 4)).map((c) => ({
     id: 'chat' + c.id, name: c.title, group: c.mode === 'debate' ? '讨论' : c.mode === 'task' ? '任务对话' : '对话',
     icon: c.pinned ? Star : MessageCircle, hint: needle ? c.last_message_preview : undefined,
     run: () => onConversation(c, query),
   }));
-  const entries = needle
-    ? [...pages, ...actions.filter((a) => a.name.includes(needle)), ...records, ...chats]
-    : [...chats, ...actions, ...pages];
+  const commands = actions.filter(a => (a.name + ' ' + a.group).toLowerCase().includes(needle));
+  const entries = scope === 'local' ? [...commands, ...pages] : scope ? [...records, ...chats]
+    : needle ? [...pages, ...commands, ...records, ...chats] : [...chats, ...commands, ...pages];
   const current = Math.min(index, entries.length - 1);
   useEffect(() => {
     const el = dialog.current!;
@@ -70,7 +83,7 @@ export default function QuickFinder({ conversations, onNavigate, onConversation,
   }, []);
   useEffect(() => {
     dialog.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' });
-  }, [current, query]);
+  }, [current, query, scope]);
   const open = (item: Entry) => {
     onClose();
     item.run();
@@ -86,9 +99,16 @@ export default function QuickFinder({ conversations, onNavigate, onConversation,
             onChange={(e) => { setQuery(e.target.value); setIndex(0); }}
             role="combobox" aria-label="查找功能或对话" aria-controls="finder-options" aria-expanded="true"
             aria-autocomplete="list" aria-activedescendant={current >= 0 ? 'found-' + current : undefined}
-            placeholder="搜索对话正文、项目、任务、工作流或功能…" autoComplete="off"
+            placeholder={scope ? '搜索' + categories[scope] + '…' : '搜索对话正文、项目、任务、工作流或功能…'} autoComplete="off"
             onKeyDown={(e) => {
-              if (e.nativeEvent.isComposing || !entries.length) return;
+              if (e.nativeEvent.isComposing) return;
+              if (e.altKey && ['ArrowRight', 'ArrowLeft'].includes(e.key)) {
+                e.preventDefault();
+                const next = categoryKeys.indexOf(scope) + (e.key === 'ArrowRight' ? 1 : -1);
+                selectScope(categoryKeys[(next + categoryKeys.length) % categoryKeys.length]);
+                return;
+              }
+              if (!entries.length) return;
               if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
                 e.preventDefault();
                 setIndex((current + (e.key === 'ArrowDown' ? 1 : -1) + entries.length) % entries.length);
@@ -98,6 +118,10 @@ export default function QuickFinder({ conversations, onNavigate, onConversation,
           />
           <button type="button" className="icon-btn" onClick={onClose} aria-label="关闭快速查找"><X size={17} /></button>
         </header>
+        <div className="finder-scopes" role="group" aria-label="搜索范围" title="Alt + 左右方向键切换范围">
+          {categoryKeys.map(key => <button type="button" key={key} aria-pressed={scope === key}
+            onClick={() => selectScope(key)}>{categories[key]}</button>)}
+        </div>
         <section role="listbox" id="finder-options" aria-label="查找结果" aria-busy={result.loading}>
           {entries.map((item, i) => (
             <div role="option" key={item.id} id={'found-' + i} aria-selected={current === i}
@@ -112,12 +136,12 @@ export default function QuickFinder({ conversations, onNavigate, onConversation,
           ))}
         </section>
         {result.error ? <p role="status">{result.error}</p> : !entries.length && (
-          <p role="status">{result.loading ? '查找本地记录…' : <><SearchX size={24} />没有匹配结果，换个关键词试试</>}</p>
+          <p role="status">{result.loading ? '查找本地记录…' : <><SearchX size={24} />{needle ? '没有匹配结果，换个关键词试试' : '暂无相关记录'}</>}</p>
         )}
         <footer>
           <kbd><ArrowUp size={13} /></kbd><kbd><ArrowDown size={13} /></kbd>
           选择 <kbd>Enter</kbd>打开 <kbd>Esc</kbd>关闭
-          <span className="ml-auto">{result.loading ? '查找中…' : '仅搜索本机'}</span>
+          <span className="ml-auto">{result.loading ? '查找中…' : scope && scope !== 'local' ? '本机 · 最近 ' + entries.length + ' 项' : '仅搜索本机'}</span>
         </footer>
       </div>
     </dialog>

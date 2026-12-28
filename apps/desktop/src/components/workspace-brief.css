@@ -1,0 +1,96 @@
+.workspace-brief {display:grid;gap:22px;min-width:0;align-items:start}
+.brief-toggle {display:none}
+.workspace-brief > section {min-width:0}
+.workspace-brief header,.workspace-brief header > button,.brief-buckets button,.brief-queue p,
+.brief-error,.day-filter,.periods,.activity-totals {display:flex;align-items:center;gap:7px}
+.workspace-brief header {min-height:36px;margin-bottom:14px}
+.workspace-brief h2 {font-size:17px;font-weight:640;letter-spacing:-.02em;margin-right:auto}
+.workspace-brief header > button {font-size:12px;color:var(--muted)}
+.workspace-brief header > button:hover {color:var(--accent)}
+.workspace-brief header .icon-btn {width:29px;height:30px}
+.periods {gap:1px;padding:3px;background:var(--panel-strong);border-radius:10px}
+.periods button {font-size:12px;border-radius:7px;padding:4px 10px;color:var(--muted);font-weight:550}
+.periods button[aria-pressed=true] {background:var(--bg-elev);box-shadow:0 1px 4px #192e591a;color:var(--accent)}
+.activity-card,.brief-queue {
+  border:1px solid var(--line);border-radius:var(--radius);background:var(--bg-elev);box-shadow:var(--shadow);
+}
+.activity-card {
+  min-height:197px;display:flex;flex-direction:column;justify-content:center;gap:16px;
+  padding:16px 19px 14px;
+  background:linear-gradient(151deg,color-mix(in srgb,var(--accent) 6%,var(--bg-elev)),var(--bg-elev) 68%);
+}
+.activity-totals {gap:18px}
+.activity-totals button {display:grid;text-align:left;gap:2px;min-width:0}
+.activity-totals span {display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px}
+.activity-totals span::before {content:'';width:8px;height:8px;border-radius:3px;background:var(--line-strong)}
+.activity-totals [aria-pressed=true] span::before {background:var(--accent)}
+.activity-totals button:hover span {color:var(--accent)}
+.activity-totals [aria-pressed=true] b {color:var(--accent)}
+.activity-totals b {font-size:25px;font-weight:650;line-height:1.32;letter-spacing:-.035em;overflow-wrap:anywhere}
+.activity-totals small {font-size:12px;text-align:right;color:var(--muted);margin-left:auto;line-height:1.9}
+.activity-bars {
+  display:flex;align-items:end;height:76px;margin-bottom:23px;
+  background:repeating-linear-gradient(var(--line) 0 1px,transparent 1px 25px);
+}
+.activity-bars button {position:relative;flex:1;height:100%;display:flex;align-items:end;justify-content:center;min-width:0}
+.activity-bars i {
+  background:linear-gradient(to top,color-mix(in srgb,var(--accent) 70%,#579fff),color-mix(in srgb,var(--accent) 53%,#ced9ff));
+  width:58%;max-width:26px;border-radius:6px 6px 2px 2px;min-height:3px;
+}
+.activity-bars [data-empty=true] {background:var(--line-strong)}
+.activity-bars button:is(:hover,:focus-visible,[aria-pressed=true]) i {background:var(--accent)}
+.activity-bars button[aria-pressed=true] {background:var(--accent-soft);border-radius:7px}
+.activity-bars span {position:absolute;top:calc(100% + 6px);font-size:10.5px;color:var(--faint);white-space:nowrap}
+.activity-bars [aria-pressed=true] span,.activity-bars button:hover span {color:var(--accent);font-weight:620}
+.activity-bars[data-period="30"] span {font-size:10px}
+.activity-bars[data-period="30"] i {border-radius:3px;width:68%}
+.activity-bars button:first-child span {left:1px}
+.activity-bars button:last-child span {right:1px}
+.brief-queue {padding:13px}
+.brief-buckets {display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.brief-buckets button {
+  color:var(--muted);font-size:12px;border-radius:10px;flex-wrap:wrap;justify-content:center;gap:4px;
+  padding:8px;line-height:1.5;
+}
+.brief-buckets [data-bucket=waiting] {--job-color:var(--amber)}
+.brief-buckets [data-bucket=active] {--job-color:var(--accent)}
+.brief-buckets [data-bucket=paused] {--job-color:var(--muted)}
+.brief-buckets svg {color:var(--job-color)}
+.brief-buckets button:hover,.brief-buckets button[aria-pressed=true],
+[data-priority=true] .brief-buckets [data-bucket=waiting] {background:color-mix(in srgb,var(--job-color) 8%,transparent)}
+.brief-buckets button[aria-pressed=true] {box-shadow:inset 0 0 0 1px var(--job-color)}
+.brief-buckets b {font-size:20px;font-weight:630;color:var(--text);width:100%}
+.brief-items,.brief-queue p {border-top:1px solid var(--line);margin-top:9px}
+.brief-queue p {justify-content:center;color:var(--faint);padding:13px 0 3px;font-size:12px}
+.brief-items {max-height:213px;overflow:auto;overscroll-behavior:contain;padding-top:6px}
+.brief-items button {
+  display:grid;grid-template-columns:1fr auto;align-items:center;width:100%;padding:8px;text-align:left;border-radius:10px;
+}
+.brief-items button:hover {background:var(--panel)}
+.brief-items strong {font-size:13px;font-weight:570}
+.brief-items :is(small,svg) {font-size:12px;color:var(--muted)}
+.brief-error {padding:16px;justify-content:center;color:var(--muted);font-size:13px}
+.brief-error button,.day-filter {color:var(--accent)}
+.day-filter {width:fit-content;margin:0 0 12px;padding:5px 6px 5px 11px;border-radius:9px;background:var(--accent-soft);font-size:12px}
+.day-filter button {padding:4px;border-radius:6px}
+.day-filter button:hover {background:var(--bg-elev)}
+@media(prefers-reduced-motion:no-preference) {
+  html:not([data-motion=still]) .activity-bars i {transition:height .35s cubic-bezier(.25,1,.4,1)}
+}
+@container launch (max-width:830px) {
+  .workspace-brief {grid-row:2;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  .workspace-brief[data-expanded=false] > section {display:none}
+  .workspace-brief .brief-toggle {
+    display:flex;grid-column:1 / -1;gap:8px;align-items:center;background:var(--bg-elev);color:var(--muted);
+    border:1px solid var(--line);border-radius:12px;padding:11px 14px;box-shadow:var(--shadow);font-size:13px;
+  }
+  .brief-toggle :is(svg:first-child,b) {color:var(--accent)}
+  .brief-toggle svg:last-child {margin-left:auto}
+  .brief-toggle[aria-expanded=true] svg:last-child {transform:rotate(180deg)}
+  .workspace-brief header {margin-bottom:9px}
+  .workspace-brief .brief-queue {min-height:197px;display:grid;align-content:center}
+}
+@container launch (max-width:594px) {
+  .workspace-brief {grid-template-columns:1fr}
+  .workspace-brief .brief-queue {min-height:0}
+}

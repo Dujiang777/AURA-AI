@@ -40,7 +40,11 @@ async function detectRuntime(): Promise<RuntimeInfo> {
 }
 
 function getRuntime(): Promise<RuntimeInfo> {
-  if (!runtimePromise) runtimePromise = detectRuntime().catch(() => ({ baseUrl: '', token: null }));
+  if (!runtimePromise) runtimePromise = detectRuntime().catch(() => {
+    // On cold start, retry the host handshake on the next scheduled health check.
+    runtimePromise = null;
+    throw new ApiError('桌面服务尚未就绪，请稍后重试', 'runtime', 0);
+  });
   return runtimePromise;
 }
 
@@ -78,6 +82,7 @@ export async function request<T>(method: string, path: string, body?: unknown, t
       try {
         data = JSON.parse(raw);
       } catch {
+        if (res.ok) throw new ApiError('本地服务返回了无法读取的内容', 'invalid_response', res.status);
         data = null;
       }
     }

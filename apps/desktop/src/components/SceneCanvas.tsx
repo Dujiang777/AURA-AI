@@ -7,13 +7,15 @@ export type Motion = 'still' | 'gentle' | 'vivid';
 type Props = {
   scene: Scene;
   surface: 'preview' | 'section' | 'hero';
-  motion: Exclude<Motion, 'still'>;
+  motion: Motion;
+  task?: boolean;
+  section?: string;
   dark: boolean;
 };
 
 // Only the visible strip of sky is rasterized. Scrolling it out of view or opening
 // a dialog stops the workbench clock without interrupting the small live previews.
-export const SceneCanvas = memo(function SceneCanvas({ scene, surface, motion, dark }: Props) {
+export const SceneCanvas = memo(function SceneCanvas({ scene, surface, motion, dark, task, section }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const el = canvas.current;
@@ -25,9 +27,9 @@ export const SceneCanvas = memo(function SceneCanvas({ scene, surface, motion, d
     let visible = false, disposed = false;
     let paint: ((frame: Frame) => void) | undefined;
     let raf = 0, last = 0, targetX = 0, targetY = 0;
-    const frame: Frame = { ctx, dark, preview, w: 0, h: 0, time: 0, x: 0, y: 0 };
+    const frame: Frame = { ctx, dark, preview, w: 0, h: 0, time: 0, x: 0, y: 0, task, section };
     const tick = (now: number) => {
-      raf = requestAnimationFrame(tick);
+      if (motion !== 'still') raf = requestAnimationFrame(tick);
       if (last && now - last < 1000 / fps - 1) return;
       const dt = last ? Math.min(.12, (now - last) / 1000) : 0;
       last = now;
@@ -77,7 +79,7 @@ export const SceneCanvas = memo(function SceneCanvas({ scene, surface, motion, d
     };
     const reset = () => { targetX = targetY = 0; };
     size.observe(el);
-    if (!preview && !gentle) {
+    if (!preview && motion === 'vivid') {
       window.addEventListener('pointermove', move, { passive: true });
       document.addEventListener('pointerleave', reset);
     }
@@ -94,6 +96,7 @@ export const SceneCanvas = memo(function SceneCanvas({ scene, surface, motion, d
       window.removeEventListener('pointermove', move);
       document.removeEventListener('pointerleave', reset);
     };
-  }, [scene, motion, dark, surface]);
-  return <canvas className="scene-canvas" data-surface={surface} data-art={scene} ref={canvas} aria-hidden="true" />;
+  }, [scene, motion, dark, surface, task, section]);
+  return <canvas className={motion === 'still' ? 'scene-print' : 'scene-canvas'}
+    data-surface={surface} data-art={scene} ref={canvas} aria-hidden="true" />;
 });

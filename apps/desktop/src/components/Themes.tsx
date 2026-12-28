@@ -1,7 +1,6 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { Activity, Check, Feather, Monitor, Moon, Palette, Pause, Sparkles, Sun, X } from 'lucide-react';
-import { AuraSymbol } from './AuraSymbol';
 import { Horizon } from './Horizon';
 import { SceneCanvas, type Motion } from './SceneCanvas';
 
@@ -124,10 +123,10 @@ export function MotionControls() {
   );
 }
 
-export function ThemeMotion({ preview, section }: { preview?: Scene; section?: boolean }) {
+export function ThemeMotion({ preview, section, task }: { preview?: Scene; section?: string; task?: boolean }) {
   const { scene, theme, motion } = useContext(ThemeContext)!;
-  if (motion === 'still') return null;
-  return <SceneCanvas scene={preview ?? scene} motion={motion}
+  if (motion === 'still' && (preview ?? scene) !== 'classic') return null;
+  return <SceneCanvas scene={preview ?? scene} motion={motion} task={task} section={section}
     dark={(preview ? themes[preview].mode : theme) === 'dark'}
     surface={preview ? 'preview' : section ? 'section' : 'hero'} />;
 }
@@ -159,7 +158,6 @@ export function ThemeGrid({ onSelect }: { onSelect?: () => void }) {
           }}>
           <span className="theme-thumb" aria-hidden="true">
             {id === 'range' && <Horizon />}
-            {id === 'classic' && <AuraSymbol task={false} />}
             {id === 'plain' && <span className="theme-paper" />}
             <ThemeMotion preview={id} />
           </span>

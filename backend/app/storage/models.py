@@ -71,6 +71,7 @@ class Project(TimestampMixin, Base):
 
 class Conversation(TimestampMixin, Base):
     __tablename__ = "conversations"
+    __table_args__ = (Index("ix_conversations_created_project", "created_at", "project_id"),)
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     project_id: Mapped[str | None] = mapped_column(
@@ -100,7 +101,10 @@ class Message(TimestampMixin, Base):
     token_in: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     token_out: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
-    __table_args__ = (Index("ix_messages_conversation_created", "conversation_id", "created_at"),)
+    __table_args__ = (
+        Index("ix_messages_conversation_created", "conversation_id", "created_at"),
+        Index("ix_messages_created_chat_role", "created_at", "conversation_id", "role"),
+    )
 
 
 # --------------------------------------------------------------------------- Agent 与任务

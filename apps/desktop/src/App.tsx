@@ -1,7 +1,5 @@
 import { ThemeContext, ThemeMotion, useWorkspaceTheme } from './components/Themes';
 import {
-  lazy,
-  Suspense,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -10,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import ModuleBoundary, { loadView } from './components/ModuleBoundary';
 import { forgetDraft } from './lib/useDraft';
 import { useNavigation } from './lib/useNavigation';
 import { itemStamp, useTaskPanel, type PanelItem } from './lib/useTaskPanel';
@@ -23,24 +22,24 @@ import TopBar, { type AppMode } from './components/TopBar';
 import { ApiError, apiDelete, apiGet, apiPatch, apiPost, fetchSystemStatus } from './lib/api';
 import { MODULES, NAV_GROUPS, type ViewKey } from './lib/nav';
 import type { ConversationSummary, ModelOption, Provider, SystemStatus, TaskInfo, TaskViewState } from './lib/types';
-import AgentsView from './views/AgentsView';
-import ChatView from './views/ChatView';
 import PlannedView from './views/PlannedView';
 import RecentView from './views/RecentView';
-import SettingsView from './views/SettingsView';
-import WorkspaceView from './views/WorkspaceView';
 
-const DebateView = lazy(() => import('./views/DebateView'));
-const ReadingView = lazy(() => import('./views/ReadingView'));
-const ModelCenterView = lazy(() => import('./views/ModelCenterView'));
-const HistoryView = lazy(() => import('./views/HistoryView'));
-const KnowledgeView = lazy(() => import('./views/KnowledgeView'));
-const SkillsView = lazy(() => import('./views/SkillsView'));
-const TowerView = lazy(() => import('./views/TowerView'));
-const McpView = lazy(() => import('./views/McpView'));
-const ProjectsView = lazy(() => import('./views/ProjectsView'));
-const ToolsView = lazy(() => import('./views/ToolsView'));
-const WorkflowsView = lazy(() => import('./views/WorkflowsView'));
+const AgentsView = loadView(() => import('./views/AgentsView'));
+const ChatView = loadView(() => import('./views/ChatView'));
+const SettingsView = loadView(() => import('./views/SettingsView'));
+const WorkspaceView = loadView(() => import('./views/WorkspaceView'));
+const DebateView = loadView(() => import('./views/DebateView'));
+const ReadingView = loadView(() => import('./views/ReadingView'));
+const ModelCenterView = loadView(() => import('./views/ModelCenterView'));
+const HistoryView = loadView(() => import('./views/HistoryView'));
+const KnowledgeView = loadView(() => import('./views/KnowledgeView'));
+const SkillsView = loadView(() => import('./views/SkillsView'));
+const TowerView = loadView(() => import('./views/TowerView'));
+const McpView = loadView(() => import('./views/McpView'));
+const ProjectsView = loadView(() => import('./views/ProjectsView'));
+const ToolsView = loadView(() => import('./views/ToolsView'));
+const WorkflowsView = loadView(() => import('./views/WorkflowsView'));
 
 /** 在线时低频心跳；离线时快速重试，后端（sidecar）刚启动的那几秒能自动恢复 */
 const POLL_ONLINE_MS = 15_000;
@@ -57,6 +56,7 @@ function locate(view: ViewKey): { group: string; label: string } {
 export default function App() {
   const preferences = useWorkspaceTheme();
   const { theme, scene, appearance } = preferences;
+  const [workspaceSession, setWorkspaceSession] = useState(0);
   const [view, setView] = useState<ViewKey>('recent');
   const [taskEntry, setTaskEntry] = useState(false);
   const [finderOpen, setFinderOpen] = useState(false);
@@ -185,6 +185,7 @@ export default function App() {
     }
   }, []);
 
+  const [conversationError, setConversationError] = useState(false);
   const conversationRequest = useRef(0);
   const loadConversations = useCallback(async () => {
     const serial = ++conversationRequest.current;
@@ -196,9 +197,10 @@ export default function App() {
       if (mounted.current && conversationRequest.current === serial) {
         setConversations(res.conversations);
         setConversationTotal(res.total);
+        setConversationError(false);
       }
     } catch {
-      /* 同上 */
+      if (mounted.current && conversationRequest.current === serial) setConversationError(true);
     } finally {
       if (mounted.current && conversationRequest.current === serial) setConversationsLoading(false);
     }
@@ -213,6 +215,11 @@ export default function App() {
   useEffect(() => {
     const reset = () => {
       setFinderOpen(false);
+      setChatTitle('');
+      setPendingPrompt(null);
+      setShowChat(false);
+      setConversationError(false);
+      setWorkspaceSession(s => s + 1);
       setConversations([]);
       setTaskView(null);
       setApprovalTask('');
@@ -540,31 +547,6 @@ export default function App() {
     content = <SkillsView providers={providers} navigate={navigate} />;
   } else if (view === 'tower') {
     content = <TowerView onNavigate={navigate} openConversation={openConversation} />;
-  } else if (view === 'recent') {
-    content = inChat ? null : (
-      <RecentView scene={scene}
-        taskEntry={taskEntry}
-        status={status}
-        loading={loading}
-        error={error}
-        latencyMs={latencyMs}
-        providers={providers}
-        conversations={conversations}
-        total={conversationTotal}
-        resume={activeChatId ? { id: activeChatId, title: chatTitle } : null}
-        conversationsLoading={conversationsLoading}
-        creating={creatingChat}
-        creatingTask={creatingTask}
-        onRetry={() => void load(true)}
-        onNewChat={startNewChat}
-        onNewTask={(goal) => startNewTask(goal)}
-        onOpenConversation={openConversation}
-        onDeleteConversation={(id) => deleteConversation(id)}
-        onTogglePin={togglePin}
-        onOpenModels={openModels}
-        onRefreshConversations={() => void loadConversations()}
-      />
-    );
   } else if (view === 'models') {
     content = (
       <ModelCenterView
@@ -612,11 +594,14 @@ export default function App() {
       feed={feed} onViewTask={showTask} onNewTask={() => navigate('recent', true)} />;
   } else if (view === 'workflows') {
     content = <WorkflowsView key={workflowRun || currentResource?.id} initialRun={workflowRun} initialId={currentResource?.id} onBack={() => setView('recent')} />;
+  } else if (inChat) {
+    content = null;
   } else if (moduleInfo) {
     content = <PlannedView module={moduleInfo} onBack={() => setView('recent')} />;
   } else {
     content = (
-      <RecentView scene={scene}
+      <RecentView taskEntry={taskEntry} scene={scene} feed={feed} onOpenTask={showTask}
+        onHistory={() => showHistory()} conversationError={conversationError}
         status={status}
         loading={loading}
         error={error}
@@ -688,17 +673,16 @@ export default function App() {
           onRefresh={() => {feed.refresh();void load(true);}}
         />
         <main ref={main} className={`min-h-0 flex-1 ${inChat ? 'overflow-hidden' : 'overflow-y-auto'}`}>
-          {view !== 'recent' && !inChat && <ThemeMotion section />}
-          {trackedChat && <div style={{display:inChat?'contents':'none'}}>{trackedChat}</div>}
-          <Suspense key={view}
-            fallback={
-              <div role="status" className="module-loading">
-                正在打开{label}…
-              </div>
-            }
-          >
+          {view !== 'recent' && !inChat && <ThemeMotion section={view} />}
+          {trackedChat && <div style={{display:inChat?'contents':'none'}}>
+            <ModuleBoundary key={activeChatId} label="当前对话" onHome={backToRecent}>
+              {trackedChat}
+            </ModuleBoundary>
+          </div>}
+          <ModuleBoundary key={workspaceSession + ':' + view + ':' + inChat} label={label}
+            onHome={() => { setShowChat(false); navigate('recent'); }}>
             {content}
-          </Suspense>
+          </ModuleBoundary>
         </main>
       </div>
 

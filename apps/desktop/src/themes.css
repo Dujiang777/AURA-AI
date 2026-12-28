@@ -64,7 +64,6 @@
 .theme-thumb .horizon {height:100%;mask-image:none;color-scheme:light}
 .theme-thumb .horizon .sun-disc {width:11%;top:31%}
 .theme-thumb .horizon .sky-flight {display:block}
-.theme-thumb .aura-symbol {width:100%;height:100%}
 [data-preview=space] .theme-thumb {background-image:url('/aura-orbit.png')}
 [data-preview=ink] .theme-thumb {background-image:url('/aura-ink.png')}
 [data-preview=aurora] .theme-thumb {background-image:url('/aura-aurora.png')}
@@ -90,103 +89,6 @@
 }
 @media(max-width:540px) {
   .theme-dialog .theme-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
-}
-
-/* Classic keeps the inset canvas, ribbon and horizontal starter row. */
-.aura-shell[data-scene=classic] {
-  --bar-height:59px;
-  background:linear-gradient(150deg,color-mix(in srgb,var(--accent) 3%,var(--rail)),var(--rail) 55%);
-  & .workspace-shell {
-    margin:9px 9px 9px 0;
-    border-radius:17px;
-    border:none;
-    box-shadow:0 0 0 1px color-mix(in srgb,var(--line) 85%,var(--line-strong)),0 3px 12px #121b3506;
-  }
-  & .workspace-shell > main:has(.launch) {
-    background:radial-gradient(ellipse 65% 380px at 65% 0,color-mix(in srgb,var(--accent) 6%,transparent),transparent),
-      linear-gradient(to bottom,var(--bg-elev),transparent 560px);
-  }
-  & .side-rail {background:transparent}
-  & .side-brand {margin-top:4px}
-  & .side-brand strong {font-size:18px}
-  & .side-brand .aura-mark {width:28px;height:28px}
-  & .side-rail .side-new {
-    height:36px;border-radius:10px;color:white;
-    background:linear-gradient(120deg,#2f3544,#1d2130 80%,color-mix(in srgb,var(--action) 25%,#191c29));
-    box-shadow:inset 0 1px #ffffff26,0 2px 5px #191c3724;
-    border:1px solid #19204035;font-size:13.5px;
-  }
-  & .side-rail .side-new:hover:not(:disabled) {background:color-mix(in srgb,var(--action) 30%,#222735)}
-  & .side-rail .side-new svg {color:white}
-  & .side-nav .nav-item {gap:10px;padding-inline:12px}
-  & .side-nav .nav-item svg {color:inherit;width:16px;height:16px}
-  & .side-nav .nav-item.active {color:var(--accent)}
-  & .side-nav .nav-item.active::before {
-    background:color-mix(in srgb,var(--accent) 10%,var(--bg-elev));
-    box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 6%,transparent);
-  }
-  & .side-rail:not(.is-collapsed) .nav-item.active::after {width:3px;height:46%;position:absolute;left:0;border-radius:4px}
-  & .side-rail .local-state {border:0}
-  & .side-rail .acct-trigger {background:color-mix(in srgb,var(--bg-elev) 75%,transparent);box-shadow:var(--shadow)}
-  & .side-rail .acct-trigger:hover {background:var(--bg-elev)}
-  & .app-bar .top-actions {border-left:0;padding-left:0}
-  & .app-bar .workspace-mode {height:33px}
-  & .app-bar .workspace-mode .segmented-item {height:auto}
-}
-[data-theme=dark] .aura-shell[data-scene=classic] .side-rail .side-new {background:var(--action-fill)}
-[data-density=compact] .aura-shell[data-scene=classic] {--bar-height:51px}
-.aura-shell[data-scene=classic][data-focus] .workspace-shell {margin:0;border-radius:0;box-shadow:none}
-.launch[data-scene=classic] {
-  max-width:950px;
-  margin:auto;
-  padding:0 clamp(18px,3.6cqw,42px) 36px;
-  & .launch-hero {padding-top:clamp(22px,5.5vh,78px)}
-  & .launch-intro {min-height:clamp(120px,17vh,182px);margin-bottom:10px;isolation:isolate}
-  & .launch-intro h1 {font-size:clamp(26px,4.1cqw,36px);font-weight:650;line-height:1.32}
-  & .launch-title {padding-left:4px}
-  & .launch-date {font-size:13px;letter-spacing:.025em;margin-bottom:12px}
-  & .quick-composer {
-    padding:20px 18px 15px;
-    border-radius:20px;
-    background:linear-gradient(var(--bg-elev),var(--bg-elev)) padding-box,
-      linear-gradient(115deg,color-mix(in srgb,var(--accent) 35%,var(--line)),var(--line-strong) 40%,color-mix(in srgb,var(--accent) 18%,var(--line))) border-box;
-    border-color:transparent;box-shadow:0 16px 42px -16px #27346724,0 2px 4px #17172c05;
-  }
-  & .quick-composer:focus-within {border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
-  & .quick-input {min-height:86px}
-  & .launch-body {grid-template-columns:minmax(0,1fr);gap:clamp(28px,4.7vh,54px);margin-top:18px}
-  & .launch-shortcuts {grid-row:1}
-  & .launch-shortcuts h2 {display:none}
-  & .starter-grid {grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-  & .launch-starter {padding:var(--row-pad) 12px;gap:9px;min-height:calc(52px + var(--row-pad) * 2)}
-  & .launch-starter strong {font-size:14px}
-  & .launch-starter .starter-figure {opacity:.32;right:-15px;bottom:-12px}
-  & .launch-starter i {height:34px;width:34px;border-radius:10px}
-  & .launch-starter small {display:block;font-size:11.5px}
-}
-@container launch (max-width:805px) {
-  .launch[data-scene=classic] .launch-starter :is(small,.starter-arrow) {display:none}
-}
-@container launch (max-width:610px) {
-  .launch[data-scene=classic] .starter-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
-}
-@media(max-height:785px) {
-  .launch[data-scene=classic] {
-    & .launch-hero {padding-top:9px}
-    & .launch-intro {min-height:108px;margin-bottom:7px}
-    & .launch-intro h1 {font-size:26px}
-    & .quick-input {min-height:66px}
-    & .quick-composer {padding:14px}
-    & .launch-starter {padding:10px;min-height:65px}
-    & .launch-body {gap:28px}
-  }
-}
-[data-density=compact] .launch[data-scene=classic] {
-  & .launch-hero {padding-top:12px}
-  & .launch-intro {min-height:104px;margin-bottom:8px}
-  & .launch-intro h1 {font-size:clamp(22px,3.5cqw,28px)}
-  & .quick-input {min-height:60px}
-  & .launch-body {gap:24px;margin-top:12px}
 }
 
 /* Paper, mineral pigments, evergreen accents. */
@@ -316,7 +218,7 @@ html[data-scene=range] {
 }
 
 /* Animated illustrations sit under the controls and scroll with the page header. */
-.scene-canvas {
+.scene-canvas,.scene-print {
   display:block;
   position:absolute;
   pointer-events:none;
@@ -334,13 +236,11 @@ html[data-scene=range] {
 .launch :is(.scene-canvas[data-art=space],.scene-canvas[data-art=aurora]) {
   mask-image:linear-gradient(90deg,#0003,#0005 26%,black 42%),linear-gradient(black 92%,transparent);
 }
-.launch-art .scene-canvas {inset:10% 0;height:80%;opacity:.8}
-.launch-art .scene-canvas + .launch-waves,
 .launch:has(.scene-canvas) .sky-flight,
 .theme-thumb:has(.scene-canvas) .sky-flight {display:none}
 .theme-thumb .scene-canvas {opacity:.97}
 .theme-thumb .scene-canvas[data-art=plain] {opacity:.58}
-.theme-thumb .scene-canvas[data-art=classic] {opacity:.45}
+.theme-thumb canvas[data-art=classic] {opacity:1}
 html[data-theme=light] .launch > .scene-canvas:is([data-art=space],[data-art=aurora]) {opacity:.82}
 .workspace-shell main > .scene-canvas {
   display:none;

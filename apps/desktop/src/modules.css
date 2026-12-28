@@ -1397,7 +1397,6 @@ main .glass:has(> .module-header) {
 .model-layer .modal-card .field:focus {
   outline: 0;
 }
-.aura-shell .wizard-layer,
 .aura-shell .model-layer {
   background: rgb(18 19 24 / 0.22);
   backdrop-filter: blur(3px);
@@ -1406,36 +1405,41 @@ main .glass:has(> .module-header) {
   border-radius: 15px;
   box-shadow: var(--float-shadow);
 }
+.wizard-layer {
+  width:min(664px,var(--window-width) - 40px);
+  max-height:calc(var(--window-height) - 52px);
+  border-radius:22px;
+  margin:auto;
+  border:none;
+  background:var(--bg-elev);
+  color:var(--text);
+  box-shadow:var(--float-shadow);
+  overscroll-behavior:contain;
+}
+.wizard-layer::backdrop {background:light-dark(#15275640,#03091599);backdrop-filter:blur(9px)}
+.aura-shell .wizard-layer .modal-card {padding:24px 29px;border:0;box-shadow:none;overflow-wrap:anywhere}
+.wizard-layer h2:focus {outline:none}
+.wizard-steps {display:flex;align-items:center;gap:8px;margin-bottom:22px}
+.wizard-steps > div[aria-current] > div:first-child {color:white;background:var(--action-fill)}
+.wizard-steps > div[aria-current] span {font-weight:600}
 .welcome-hero {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 32px 0 14px;
+  display:flex;align-items:center;isolation:isolate;position:relative;overflow:hidden;gap:12px;
+  min-height:137px;background:linear-gradient(120deg,var(--panel),var(--accent-soft));
+  margin-bottom:18px;border-radius:16px;padding:0 25px;
 }
-.welcome-hero h2 {
-  font-size: 23px;
-  letter-spacing: -0.035em;
-  font-weight: 600;
-}
-.wizard-layer .modal-card:has(.welcome-hero) .grid {
-  display: block;
-  border-block: 1px solid var(--line);
-}
-.wizard-layer .modal-card:has(.welcome-hero) .grid > div {
-  border-radius: 0;
-  border: 0;
-  background: transparent;
-  display: grid;
-  align-items: center;
-  grid-template-columns: 130px 1fr;
-  padding: 14px 0;
-}
-.wizard-layer .modal-card:has(.welcome-hero) .grid > div + div {
-  border-top: 1px solid var(--line);
-}
-.wizard-layer .modal-card:has(.welcome-hero) .grid > div > div {
-  font-size: 13px;
-  margin-top: 0;
+.welcome-hero canvas {z-index:-1;mask-image:linear-gradient(90deg,transparent 28%,black 80%);left:24%}
+.welcome-hero h2 {font-size:25px;letter-spacing:-.03em;font-weight:670}
+.welcome-paths {display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:20px}
+.welcome-paths > div {background:var(--panel);display:grid;align-content:start;gap:7px;padding:16px;border-radius:13px}
+.welcome-paths svg {color:var(--accent);margin-bottom:5px}
+.welcome-paths strong {font-size:14px;font-weight:620}
+.welcome-paths span {font-size:12px;color:var(--muted);line-height:1.6}
+@media(max-width:650px) {
+  .wizard-steps > div > div:last-child,.wizard-steps > div:not([aria-current]) span {display:none}
+  .welcome-paths {grid-template-columns:1fr}
+  .welcome-paths > div {grid-template-columns:auto 1fr;align-items:center;padding:10px}
+  .welcome-paths span {grid-column:2}
+  .welcome-paths svg {margin:0}
 }
 [data-theme='light'] .aura-shell :is(.text-red-300, .text-red-400, .text-rose-300, .text-rose-400) {
   color: var(--danger);

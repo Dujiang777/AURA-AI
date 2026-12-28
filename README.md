@@ -4,11 +4,13 @@
 
 在一个窗口里与模型对话、检索项目资料、组织多个智能体评审方案。需要操作本机文件或运行命令时，你可以先检查执行计划，再决定是否批准。
 
-**下载 AURA AI v0.8.7**　Windows 10 / 11 x64 · EXE · 76.2 MiB
+**下载 AURA AI v0.8.8**　Windows 10 / 11 x64 · EXE · 76.2 MiB
 
-**[从 Gitee 下载](https://gitee.com/du-jiangjiang/aura-ai/releases/download/v0.8.7/AURA-AI-0.8.7-x64-setup.exe)**　·　**[从 GitHub 下载](https://github.com/Dujiang777/AURA-AI/releases/download/v0.8.7/AURA-AI-0.8.7-x64-setup.exe)**
+**[从 Gitee 下载](https://gitee.com/du-jiangjiang/aura-ai/releases/download/v0.8.8/AURA-AI-0.8.8-x64-setup.exe)**　·　**[从 GitHub 下载](https://github.com/Dujiang777/AURA-AI/releases/download/v0.8.8/AURA-AI-0.8.8-x64-setup.exe)**
 
-任选一个地址下载同一份安装包，双击安装，首次启动时按向导配置自己的模型。此版本未签名，可在 [Gitee 发行页](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.7) 或 [GitHub 发行页](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.7) 核对 SHA-256。
+任选一个地址下载同一份安装包，双击安装，首次启动时按向导配置自己的模型。此版本未签名，可在 [Gitee 发行页](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.8) 或 [GitHub 发行页](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.8) 核对 SHA-256。
+
+保留旧版 v0.8.7　[Gitee](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.7) · [GitHub](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.7)
 
 保留旧版 v0.8.6　[Gitee](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.6) · [GitHub](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.6)
 
@@ -27,6 +29,24 @@
 保留旧版 v0.7.0　[Gitee](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.7.0) · [GitHub](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.7.0)
 
 [快速开始](#快速开始) · [AI 技能中心](docs/SKILLS.md) · [AI 控制塔](docs/CONTROL_TOWER.md) · [用户手册](docs/user-guide.md) · [账户与权限](docs/ACCOUNTS.md) · [GitHub](https://github.com/Dujiang777/AURA-AI) · [Gitee](https://gitee.com/du-jiangjiang/aura-ai)
+
+## v0.8.8 · 工作概览与任务动态
+
+下图和 [工作台操作实录](docs/screenshots/workbench/workbench-tour.webm) 来自独立的本地测试工作区。升级前请结束运行中的任务并备份数据。首次启动将自动执行数据库迁移 0012，为按日期汇总记录增加索引。
+
+![经典主题工作台、对话列表和工作概览](docs/screenshots/workbench/activity.png)
+
+| 想做什么 | 在哪里操作 |
+| --- | --- |
+| 找回某一天的对话 | 在「最近对话 → 工作概览」切换 7 天或 30 天，选「消息」或「新对话」，点选日期柱。可叠加置顶、对话类型和关键词筛选。 |
+| 查看工作量 | 点击概览右上角下载按钮导出当前周期的 CSV。只含日期、消息数和新建对话数。 |
+| 处理待审批任务 | 「任务动态」优先展示待审批任务，点击记录回到原任务查看方案。审批仍在原页面进行。小窗口下点击「工作概览与任务动态」展开。 |
+| 精确查找项目或任务 | 用 Ctrl + K 打开查找框，按 Alt + 左右方向键切换搜索范围，上下键选择，Enter 进入。 |
+| 选择主题 | 在启动向导最后一步预览主题，也可以在顶栏调色盘随时调整。 |
+
+工作概览按本机自然日汇总当前可见的本地记录。消息统计排除系统消息，活跃天数按存在非系统消息的天数计算。新建对话包含尚未发言的空对话。删除对话后，相应统计会随记录变化。统计无需调用模型。
+
+[控制塔实景](docs/screenshots/workbench/activity-tower.png) · [技能中心实景](docs/screenshots/workbench/activity-skills.png)
 
 ## v0.8.7 动态主题
 

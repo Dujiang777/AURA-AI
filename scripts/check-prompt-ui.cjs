@@ -114,6 +114,7 @@ module.exports = async function testPrompts(page) {
     await click('移除摘录');
     await click('确认移除');
     await click('查看最近对话');
+    await require('./check-workbench.cjs')(page);
     assert.equal(calls.length,1);
     console.log('PASS save, note, Markdown download, return to source, quote, search, outline, branch and original draft');
     await click('任务 · 多智能体');
