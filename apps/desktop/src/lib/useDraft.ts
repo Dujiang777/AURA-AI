@@ -6,6 +6,10 @@ window.addEventListener('aura-session-change', () => drafts.clear());
 export function forgetDraft(key: string) {
   drafts.delete(key);
 }
+export function prepareStudio(kind: 'arena' | 'employee', id: string, staff?: string | null) {
+  drafts.set('studio-' + kind + '-job', id);
+  if (staff) drafts.set('studio-staff', staff);
+}
 export function prepareTask(text:string) {
   const current = drafts.get('home');
   if (current && !window.confirm('工作台已有未发送的草稿。用本次结果替换它？')) return false;

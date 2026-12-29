@@ -29,12 +29,21 @@ export interface Employee {
   used: number;
   profile: Profile;
 }
+export interface Destination {
+  id: string;
+  kind: 'employee' | 'arena' | 'debate';
+  staff?: string | null;
+}
+export type Visit = (destination: Destination) => void;
+export type Source = Omit<Destination, 'id'> & { id: string | null; seat: number; excerpt: string };
+export type Standing = { provider: string; model: string; score: number; votes: number };
 export interface Dashboard {
   scope: string;
   models: Option[];
   employees: Employee[];
   skills: { title: string; name: string }[];
-  ranking: { provider: string; model: string; score: number; votes: number }[];
+  ranking: Standing[];
+  categories: Record<string, Standing[]>;
 }
 export interface Entry {
   id: string;
@@ -64,6 +73,9 @@ export interface Output {
   metrics?: Metrics | null;
 }
 export interface Job extends Omit<Entry, 'title' | 'rated'> {
+  category: string;
+  source: Source | null;
+  children: (Destination & { title: string; status: string; seat: number })[];
   prompt: string;
   items: Output[];
   hidden: boolean;

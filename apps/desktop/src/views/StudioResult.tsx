@@ -1,8 +1,29 @@
 import { useState } from 'react';
-import { Check, Copy, Star, Square, Trash2, ArrowUpRight, RotateCcw, Eye } from 'lucide-react';
+import {
+  Check,
+  Copy,
+  Star,
+  Square,
+  Trash2,
+  ArrowUpRight,
+  RotateCcw,
+  Eye,
+  Download,
+  CornerDownRight,
+  GitBranch,
+} from 'lucide-react';
 import Markdown from '../components/Markdown';
 import { ProviderMark } from '../components/ModuleArt';
-import { pending, statusText, time, type Job, type Metrics } from '../lib/studio';
+import {
+  pending,
+  statusText,
+  time,
+  type Job,
+  type Metrics,
+  type Visit,
+  type Employee,
+} from '../lib/studio';
+import RelayButton, { sourceName } from './RelayButton';
 import type { Provider } from '../lib/types';
 
 function Stats({ data: m }: { data: Metrics }) {
@@ -40,7 +61,18 @@ function Stats({ data: m }: { data: Metrics }) {
     </div>
   );
 }
+function download(job: Job, index: number) {
+  const item = job.items[index];
+  const url = URL.createObjectURL(new Blob([item.answer], { type: 'text/markdown;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'AURA-' + job.kind + '-' + job.id.slice(0, 8) + '-' + 'ABCD'[index] + '.md';
+  a.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
 export default function StudioResult({
+  visit,
+  employees,
   job,
   providers,
   busy,
@@ -49,6 +81,8 @@ export default function StudioResult({
   handoff,
 }: {
   job: Job;
+  visit: Visit;
+  employees: Employee[];
   providers: Provider[];
   busy: boolean;
   act: (what: 'cancel' | 'erase' | 'score', scores?: number[]) => void;
@@ -58,6 +92,8 @@ export default function StudioResult({
   const [scores, set] = useState(() => job.items.map(() => 0));
   const [copied, mark] = useState(-1);
   const ready = !pending(job.status);
+  const source = job.source;
+  const recipient = (id?: string | null) => employees.find((s) => s.id === id)?.profile.name;
   const rating = job.kind === 'arena' && ['completed', 'partial'].includes(job.status) && !job.scores;
   const chosen = job.items.every((o, i) => o.status !== 'completed' || scores[i] > 0);
   return (
@@ -66,14 +102,15 @@ export default function StudioResult({
         <header>
           <h3>
             <span className="st-tag">{statusText[job.status]}</span>
-            {time(job.created)}
+            {job.kind === 'arena' ? job.category : recipient(job.staff)}
+            <small>{time(job.created)}</small>
           </h3>
           <div className="st-row">
             {ready ? (
               <>
                 <button onClick={again}>
                   <RotateCcw size={14} />
-                  复用题目
+                  {source ? '仅复用要求' : '复用题目'}
                 </button>
                 <button disabled={busy} onClick={() => act('erase')} title="删除记录" aria-label="删除记录">
                   <Trash2 size={14} />
@@ -87,7 +124,46 @@ export default function StudioResult({
             )}
           </div>
         </header>
+        {source && (
+          <div className="st-origin">
+            <header>
+              <h3>
+                <GitBranch size={15} />
+                {recipient(source.staff) || sourceName(source)}
+                <ArrowUpRight size={14} />
+                {recipient(job.staff)}
+              </h3>
+              {source.id ? (
+                <button onClick={() => visit({ ...source, id: source.id! })}>
+                  查看来源
+                  <ArrowUpRight size={13} />
+                </button>
+              ) : (
+                <small>来源已删除</small>
+              )}
+            </header>
+            <details>
+              <summary>随单资料 · {source.excerpt.length.toLocaleString()} 字</summary>
+              <div className="st-question">{source.excerpt}</div>
+            </details>
+          </div>
+        )}
         <div className="st-question">{job.prompt}</div>
+        {job.children.length > 0 && (
+          <div className="st-children">
+            {job.children.map((c) => (
+              <button key={c.id} onClick={() => visit(c)}>
+                <CornerDownRight size={14} />
+                <b>
+                  {job.kind === 'arena' ? '回答 ' + 'ABCD'[c.seat] + ' → ' : ''}
+                  {recipient(c.staff)}
+                </b>
+                <span>{c.title}</span>
+                <small>{statusText[c.status]}</small>
+              </button>
+            ))}
+          </div>
+        )}
         {job.hidden && (
           <p className="st-note">
             盲评期间隐藏身份和用量。模型可能在正文中透露身份。每个有效回答可评 1 到 5 星。
@@ -102,7 +178,7 @@ export default function StudioResult({
             <article className="st-card st-result" key={i} data-seat={i}>
               <header>
                 <h3>
-                  <span className="st-letter">{'ABCD'[i]}</span>
+                  {job.kind === 'arena' && <span className="st-letter">{'ABCD'[i]}</span>}
                   {item.model && <ProviderMark vendor={p?.vendor || p?.kind || ''} />}
                   <span>
                     {item.model || '匿名回答'}
@@ -151,10 +227,32 @@ export default function StudioResult({
                     {copied === -2 ? '请手动复制' : ''}
                   </button>
                   {!job.hidden && (
+                    <button
+                      className="ghost-btn"
+                      onClick={() => download(job, i)}
+                      title="下载 Markdown"
+                      aria-label="下载 Markdown"
+                    >
+                      <Download size={15} />
+                    </button>
+                  )}
+                  {!job.hidden && (
                     <button className="ghost-btn" onClick={() => handoff(item.answer)}>
                       <ArrowUpRight size={14} />
                       转任务
                     </button>
+                  )}
+                  {!job.hidden && ready && ['completed', 'partial'].includes(job.status) && (
+                    <RelayButton
+                      visit={visit}
+                      source={{
+                        kind: job.kind,
+                        id: job.id,
+                        staff: job.staff,
+                        seat: i,
+                        excerpt: item.answer,
+                      }}
+                    />
                   )}
                 </footer>
               )}
@@ -165,7 +263,7 @@ export default function StudioResult({
       {rating && (
         <div className="st-card">
           <footer>
-            <span className="st-note">评分会用于个人榜单和路由推荐，提交后不可更改。</span>
+            <span className="st-note">评分计入个人榜单和「{job.category}」路由推荐，提交后不可更改。</span>
             <button className="ghost-btn" disabled={busy} onClick={() => act('score', [])}>
               <Eye size={15} />
               {job.hidden ? '跳过评分并揭晓' : '不评分'}

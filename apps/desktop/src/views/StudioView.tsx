@@ -32,6 +32,7 @@ import {
   type Entry,
   type Profile,
   type Job,
+  type Visit,
 } from '../lib/studio';
 import EmployeeEditor from './EmployeeEditor';
 import StudioResult from './StudioResult';
@@ -46,10 +47,16 @@ const samples = [
   ['内容创作', '为一款本地优先的桌面 AI 助手写一段 80 字以内的产品介绍，面向第一次接触 AI 的人。'],
   ['事实核对', '评估「用户留存率提升了 20%，说明新设计有效」这句话。列出至少三个还需核对的数据及理由。'],
 ];
-type Props = { employee: boolean; providers: Provider[]; manage: () => void; handoff: (s: string) => void };
+type Props = {
+  employee: boolean;
+  providers: Provider[];
+  manage: () => void;
+  handoff: (s: string) => void;
+  visit: Visit;
+};
 type HistoryPage = { items: Entry[]; more: boolean };
 
-export default function StudioView({ employee, providers, manage, handoff }: Props) {
+export default function StudioView({ employee, providers, manage, handoff, visit }: Props) {
   const kind = employee ? 'employee' : 'arena';
   const [data, setData] = useState<Dashboard>();
   const [members, choose] = useState<string[]>([]);
@@ -66,6 +73,10 @@ export default function StudioView({ employee, providers, manage, handoff }: Pro
   const [revision, bump] = useState(0);
   const [busy, lock] = useState(false);
   const [filter, search] = useState('');
+  const [keyword, find] = useState('');
+  const [state, filterBy] = useState('');
+  const [category, rankBy] = useState('');
+  const ranking = data?.categories[category] ?? data?.ranking ?? [];
   const top = useRef<HTMLDivElement>(null);
   const staff = data?.employees.find((s) => s.id === staffId) ?? data?.employees[0];
   const profile = staff?.profile;
@@ -90,6 +101,21 @@ export default function StudioView({ employee, providers, manage, handoff }: Pro
     edit(undefined);
     show(undefined);
     fail('');
+    focus();
+  };
+  const follow: Visit = (to) => {
+    if (to.kind !== kind) {
+      visit(to);
+      return;
+    }
+    if (to.staff) select(to.staff);
+    edit(undefined);
+    show(undefined);
+    open(to.id);
+    turn(0);
+    find('');
+    filterBy('');
+    refresh();
     focus();
   };
   const vendor = (id: string) => {
@@ -119,22 +145,31 @@ export default function StudioView({ employee, providers, manage, handoff }: Pro
     const fetchPage = async () => {
       try {
         const r = await apiGet<HistoryPage>(
-          studio + '/jobs?kind=' + kind + '&page=' + page + (employee ? '&staff=' + staff?.id : ''),
+          studio +
+            '/jobs?' +
+            new URLSearchParams({
+              kind,
+              page: String(page),
+              staff: employee ? (staff?.id ?? '') : '',
+              q: keyword.trim(),
+              state,
+            }),
         );
         if (!live) return;
         list(r);
         if (!r.items.length && page > 0) turn(page - 1);
-        if (r.items.some((i) => pending(i.status))) timer = window.setTimeout(fetchPage, 1800);
+        if (r.items.some((i) => pending(i.status)) || pending(result?.status))
+          timer = window.setTimeout(fetchPage, 1800);
       } catch (e) {
         if (live && e instanceof Error) fail(e.message);
       }
     };
-    void fetchPage();
+    timer = window.setTimeout(fetchPage, keyword ? 220 : 0);
     return () => {
       live = false;
       clearTimeout(timer);
     };
-  }, [revision, page, kind, staff?.id, employee]);
+  }, [revision, page, kind, staff?.id, employee, keyword, state, result?.status]);
   useEffect(() => {
     if (!selected) return;
     let live = true,
@@ -144,7 +179,8 @@ export default function StudioView({ employee, providers, manage, handoff }: Pro
         const r = await apiGet<Job>(studio + '/jobs/' + selected);
         if (!live) return;
         show(r);
-        if (pending(r.status)) timer = window.setTimeout(load, 600);
+        if (pending(r.status) || r.children.some((c) => pending(c.status)))
+          timer = window.setTimeout(load, pending(r.status) ? 600 : 1800);
       } catch (e) {
         if (live && e instanceof Error) {
           fail(e.message);
@@ -184,6 +220,8 @@ export default function StudioView({ employee, providers, manage, handoff }: Pro
         scope: data?.scope,
       });
       setDraft('');
+      find('');
+      filterBy('');
       batch(false);
       open(r.id);
       turn(0);
@@ -355,6 +393,8 @@ export default function StudioView({ employee, providers, manage, handoff }: Pro
                     act={act}
                     again={again}
                     handoff={handoff}
+                    employees={data.employees}
+                    visit={follow}
                   />
                 ) : (
                   <div className="st-card">正在读取记录…</div>
@@ -581,11 +621,24 @@ export default function StudioView({ employee, providers, manage, handoff }: Pro
                     <Medal />
                     个人排行榜
                   </h2>
+                  {!!data.ranking.length && (
+                    <select
+                      className="st-choice"
+                      value={data.categories[category] ? category : ''}
+                      aria-label="排行分类"
+                      onChange={(e) => rankBy(e.target.value)}
+                    >
+                      <option value="">综合</option>
+                      {Object.keys(data.categories).map((c) => (
+                        <option key={c}>{c}</option>
+                      ))}
+                    </select>
+                  )}
                 </header>
                 {!data.ranking.length && (
-                  <p className="st-note">完成首次评分后，这里将按个人平均星级排序，并用于智能路由。</p>
+                  <p className="st-note">完成评分后可查看分类排名，智能路由只参考同类任务评分。</p>
                 )}
-                {data.ranking.map((r, i) => (
+                {ranking.map((r, i) => (
                   <div className="st-line" key={r.provider + r.model}>
                     <em>{(i + 1).toString().padStart(2, '0')}</em>
                     <span>
@@ -606,7 +659,42 @@ export default function StudioView({ employee, providers, manage, handoff }: Pro
                   {employee ? '工作队列' : '历史对局'}
                 </h2>
               </header>
-              {!history?.items.length && <p className="st-note">暂无记录</p>}
+              <div className="st-query">
+                <input
+                  type="search"
+                  aria-label="搜索题目或回答"
+                  maxLength={120}
+                  value={keyword}
+                  placeholder="搜索题目或回答"
+                  onChange={(e) => {
+                    find(e.target.value);
+                    turn(0);
+                  }}
+                />
+                <select
+                  className="st-choice"
+                  aria-label="按状态筛选"
+                  value={state}
+                  onChange={(e) => {
+                    filterBy(e.target.value);
+                    turn(0);
+                  }}
+                >
+                  <option value="">全部</option>
+                  <option value="active">进行中</option>
+                  {(employee
+                    ? ['completed', 'failed', 'cancelled']
+                    : ['completed', 'partial', 'failed', 'cancelled']
+                  ).map((k) => (
+                    <option key={k} value={k}>
+                      {statusText[k]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {!history?.items.length && (
+                <p className="st-note">{keyword || state ? '没有匹配的记录' : '暂无记录'}</p>
+              )}
               {history?.items.map((r) => (
                 <button
                   key={r.id}

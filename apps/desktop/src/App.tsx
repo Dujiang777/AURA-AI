@@ -9,7 +9,8 @@ import {
   type ReactNode,
 } from 'react';
 import ModuleBoundary, { loadView } from './components/ModuleBoundary';
-import { forgetDraft, prepareTask } from './lib/useDraft';
+import { forgetDraft, prepareStudio, prepareTask } from './lib/useDraft';
+import type { Visit } from './lib/studio';
 import { useNavigation } from './lib/useNavigation';
 import { itemStamp, useTaskPanel, type PanelItem } from './lib/useTaskPanel';
 import type { Resource } from './lib/useLocalSearch';
@@ -430,6 +431,15 @@ export default function App() {
     setView(v);
   };
 
+  const visitStudio:Visit = ({id,kind,staff}) => {
+    if (kind === 'debate') {
+      setActiveDebateId(id);
+      navigate('debate');
+      return;
+    }
+    prepareStudio(kind,id,staff);
+    navigate(kind === 'arena' ? 'arena' : 'employees');
+  };
   const handoff = (text:string) => {
     if (!prepareTask(text)) return;
     navigate('recent', true);
@@ -570,10 +580,11 @@ export default function App() {
       />
     );
   } else if (view === 'employees'||view === 'arena') {
-    content = <StudioView key={view} employee={view==='employees'} providers={providers} manage={openModels} handoff={handoff}/>;
+    content = <StudioView key={view} employee={view==='employees'} providers={providers} manage={openModels} handoff={handoff} visit={visitStudio}/>;
   } else if (view === 'debate') {
     content = (
       <DebateView
+        visit={visitStudio}
         arena={()=>navigate('arena')}
         handoff={handoff}
         providers={providers}

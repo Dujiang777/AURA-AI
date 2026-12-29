@@ -14,6 +14,93 @@ from tests.test_debate import (
 BASE = "/api/v1/studio"
 
 
+def dispatch(c, target, scope="shared", headers=None):
+    profile = {
+        "name": "June",
+        "role": "editor",
+        "target": target,
+        "instructions": "prepare a checklist",
+    }
+    key = c.post(
+        BASE + "/staff", headers=headers, json={"scope": scope, "profile": profile}
+    ).json()["id"]
+    employee = c.get(BASE, headers=headers).json()["employees"][0]
+    return {
+        "scope": scope,
+        "staff": key,
+        "updated": employee["updated"],
+        "prompt": "check facts",
+    }
+
+
+def test_relay(desk, fake_llm):
+    c, t, _ = desk
+    url = BASE + "/jobs"
+    body = dispatch(c, t[0])
+    fake_llm.push(["answer"])
+    fake_llm.push(["alternative"])
+    key = c.post(
+        url, json={"targets": t, "scope": "shared", "prompt": "写一段文案"}
+    ).json()["id"]
+    source = wait(c, key)
+    relay = {
+        "kind": "arena",
+        "id": key,
+        "seat": 1,
+        "receipt": "a" * 32,
+        "excerpt": source["items"][1]["answer"],
+    }
+    order = {**body, "relay": relay}
+    assert c.post(url, json=order).status_code == 409
+    assert c.post(f"{url}/{key}/score", json={"scores": [1, 5]}).is_success
+    assert c.get(BASE).json()["categories"]["写作"][0]["score"] == 5
+    for prompt, expected in [
+        ("润色", True),
+        ("Write a story", True),
+        ("python", False),
+    ]:
+        choices = c.post(
+            BASE + "/route", json={"prompt": prompt, "policy": "quality"}
+        ).json()["choices"]
+        assert ("写作个人评分" in str(choices)) == expected
+    for invalid in [
+        {"seat": 3},
+        {"kind": "employee"},
+        {"excerpt": "password=not-a-credential"},
+    ]:
+        assert c.post(
+            url, json={**body, "relay": {**relay, **invalid}}
+        ).status_code in (400, 409)
+    fake_llm.push(["Deliverable"])
+    child = c.post(url, json=order).json()["id"]
+    assert c.post(url, json=order).json()["id"] == child
+    assert wait(c, child)["source"]["id"] == key
+    messages = fake_llm.requests[-1]["body"]["messages"]
+    assert json.loads(messages[-1]["content"]) == {
+        "assignment": "check facts",
+        "reference": relay["excerpt"],
+    }
+    assert len(fake_llm.requests) == 3
+    assert wait(c, key)["children"][0]["id"] == child
+    query = url + "?kind=employee&q=DELIVER&state="
+    assert c.get(query + "completed").json()["items"][0]["id"] == child
+    assert c.get(query + "active").json()["items"] == []
+    fake_llm.push(["final"])
+    step = {
+        **relay,
+        "id": child,
+        "kind": "employee",
+        "seat": 0,
+        "receipt": "b" * 32,
+        "excerpt": "Deliverable",
+    }
+    final = c.post(url, json={**body, "relay": step}).json()["id"]
+    assert wait(c, final)["source"]["id"] == child
+    assert c.delete(url + "/" + key).is_success
+    assert wait(c, child)["source"]["id"] is None
+    assert wait(c, child)["source"]["excerpt"] == relay["excerpt"]
+
+
 def test_real_elimination_changes_reviewer(desk, fake_llm, auth_headers):
     c, _, providers = desk
     providers.append(make_provider(c, auth_headers, name="Third", model="third"))
@@ -58,6 +145,16 @@ def test_owner_isolation(desk, fake_llm):
         json={"targets": targets, "scope": scope, "prompt": "private"},
     ).json()["id"]
     assert c.get(BASE + "/jobs/" + key, headers=a).status_code == 200
+    wait_status_url = BASE + "/jobs/" + key
+    second = dispatch(c, targets[0], c.get(BASE, headers=b).json()["scope"], b)
+    second["relay"] = {
+        "kind": "arena",
+        "id": key,
+        "receipt": "c" * 32,
+        "excerpt": "sample",
+    }
+    assert c.post(BASE + "/jobs", json=second, headers=b).status_code == 404
+    assert c.get(wait_status_url, headers=a).json()["children"] == []
     for headers in [b, {}]:
         assert c.get(BASE + "/jobs/" + key, headers=headers).status_code == 404
         assert (
@@ -126,7 +223,7 @@ def test_blocked_model_and_endpoint_changes(desk, fake_llm):
 
 
 def test_blind_debate_labels(desk, fake_llm, auth_headers):
-    c, _, providers = desk
+    c, targets, providers = desk
     for p in providers:
         for text in ("draft", '{"reviews":[],"opinions":[]}', conclusion_json()):
             fake_llm.push([text], match_model=p["default_model"])
@@ -140,6 +237,16 @@ def test_blind_debate_labels(desk, fake_llm, auth_headers):
     for call in fake_llm.requests:
         body = json.dumps(call["body"]["messages"])
         assert "sapphire" not in body and "ruby-coder" not in body
+    order = dispatch(c, targets[0])
+    order["relay"] = {
+        "kind": "debate",
+        "id": key,
+        "receipt": "d" * 32,
+        "excerpt": "confirmed summary",
+    }
+    fake_llm.push(["finished"], match_model=targets[0]["model"])
+    child = c.post(BASE + "/jobs", json=order).json()["id"]
+    assert wait(c, child)["source"]["id"] == key
 
 
 @pytest.fixture()

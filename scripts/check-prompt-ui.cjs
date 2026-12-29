@@ -158,7 +158,7 @@ module.exports = async function testPrompts(page) {
     await require('./check-panel-ui.cjs')(page);
     assert.equal(calls.length,5); // one chat and two local analyze / plan pairs
     await require('./check-studio.cjs')(page, loopback.address().port);
-    assert.equal(calls.length,10); // two questions x two models plus one employee assignment
+    assert.equal(calls.length,11); // two questions x two models, one assignment and one relay
   } finally {
     loopback.close();
   }

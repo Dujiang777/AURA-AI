@@ -76,6 +76,9 @@ import {
   vendorLabel,
 } from '../lib/debate';
 
+import RelayButton from './RelayButton';
+import type { Visit } from '../lib/studio';
+
 const strategies = [
   { id: 'general', label: '综合讨论', icon: MessagesSquare, hint: '多角度求解',
     placeholder: '描述你想解决的问题、背景和期望结果…', guide: '先给答案，再说明依据',
@@ -97,6 +100,7 @@ function strategyOf(id: unknown) {
 }
 
 interface Props {
+  visit:Visit;
   arena:()=>void;
   handoff:(s:string)=>void;
   providers: Provider[];
@@ -676,6 +680,7 @@ function ConclusionCard({ goal, conclusion, onExport, follow, session }: { goal:
 }
 
 export default function DebateView({
+  visit,
   providers,
   limits,
   activeSessionId,
@@ -1840,6 +1845,8 @@ export default function DebateView({
                   {participants.map(p=><option key={p.id} value={p.id}>{p.model} · {p.provider_name}</option>)}
                 </select>
                 <button className="ghost-btn" onClick={()=>reuse(session,participants.filter(p=>!followWho||followWho===p.id),true)}><MessagesSquare size={14}/>定向追问</button>
+                {session.status==='completed' && <RelayButton visit={visit} source={{kind:'debate',id:session.id,seat:0,
+                  excerpt:[conclusion.summary,...conclusion.tasks.map((t,i)=>(i+1)+'. '+t.title+' '+t.detail)].join('\n')}}/>}
                 <button className="primary-btn" onClick={()=>handoff(['请根据以下公开讨论结果拟订可审批的执行方案，先核对约束与风险。',...conclusion.tasks.map((t,i)=>(i+1)+'. '+t.title+' '+t.detail),'结论',conclusion.summary,'原议题',session.goal].join('\n'))}>转为任务草稿<ArrowRight size={14}/></button>
               </div>
               <ConclusionCard session={session} goal={session.goal} follow={() => reuse(session, participants, true)} conclusion={conclusion} onExport={(f) => void exportDebate(f)} />

@@ -29,6 +29,7 @@ EXPECTED_TABLES = {
     "models",
     "projects",
     "settings",
+    "studio_relays",
     "task_events",
     "tasks",
     "tool_calls",

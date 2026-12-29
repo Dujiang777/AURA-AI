@@ -336,6 +336,7 @@
   margin: 12px 0 4px;
 }
 .st .st-result {
+  container: answer / inline-size;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -378,7 +379,8 @@
 }
 .st .st-metrics {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  overflow-wrap: anywhere;
   gap: 6px;
   padding: 10px;
   border-radius: 11px;
@@ -504,6 +506,279 @@
   .st .st-layout > aside .st-card {
     max-height: 325px;
     overflow: auto;
+  }
+}
+.st-dialog.st-relay {
+  width: min(608px, 94vw);
+  background:
+    radial-gradient(ellipse at 84% 0%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 42%),
+    var(--bg-elev);
+}
+.st-relay > section {
+  padding: 23px 26px 0;
+  max-height: 92dvh;
+  gap: 17px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.st-relay header h2 {
+  font-size: 21px;
+  letter-spacing: -0.04em;
+}
+.st-relay .st-path,
+.st-recipient > div:nth-child(2) > div {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  font-size: 12px;
+}
+.st-relay .st-path {
+  color: var(--accent);
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.st-relay fieldset,
+.st-relay .st-unavailable {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+.st-relay .st-unavailable {
+  padding: 24px 0 35px;
+  justify-items: center;
+}
+.st-relay .st-recipient {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 14px;
+  border-radius: 16px;
+  background: linear-gradient(115deg, color-mix(in srgb, #26b3ac 10%, var(--bg-elev)), var(--st-soft));
+  border: 1px solid color-mix(in srgb, #26b3ac 25%, var(--line));
+}
+.st-recipient > div:nth-child(2) > div {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.st-relay .st-recipient .st-avatar {
+  display: grid;
+  place-items: center;
+  border-radius: 15px;
+  width: 44px;
+  height: 44px;
+  font-size: 19px;
+  font-weight: 650;
+}
+.st-recipient select {
+  display: block;
+  max-width: 100%;
+  font-weight: 680;
+  font-size: 15px;
+  line-height: 1.65;
+  cursor: pointer;
+  color: var(--text);
+  background: transparent;
+  border: none;
+}
+.st-recipient option,
+.st-choice option {
+  background: var(--bg-elev);
+  color: var(--text);
+}
+.st-recipient > div:last-child {
+  display: grid;
+  font-size: 11px;
+  text-align: right;
+  color: var(--muted);
+}
+.st-recipient > div:last-child b {
+  font-size: 15px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.st-relay .st-row button {
+  flex: 1;
+  justify-content: center;
+  white-space: nowrap;
+}
+.st-relay label {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+.st-relay label span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.st-relay label small {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.st-relay .field {
+  background: var(--bg-elev);
+  line-height: 1.72;
+}
+.st-relay details,
+.st-origin details {
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.st-relay details p {
+  white-space: pre-wrap;
+  margin-top: 6px;
+}
+.st-relay summary,
+.st-origin summary {
+  cursor: pointer;
+}
+.st-relay footer {
+  padding: 15px 0 20px;
+  border-top: 1px solid var(--line);
+  position: sticky;
+  bottom: 0;
+  background: var(--bg-elev);
+}
+.st .st-origin {
+  background: linear-gradient(110deg, var(--st-soft), color-mix(in srgb, #27c3a6 7%, var(--bg-elev)));
+  padding: 13px 16px;
+  border-radius: 13px;
+  margin: 14px 0;
+}
+.st-origin header {
+  margin-bottom: 5px;
+}
+.st-origin h3 {
+  font-size: 13px;
+}
+.st-origin button,
+.st-origin h3 svg {
+  color: var(--accent);
+}
+.st-origin .st-question {
+  font-size: 13px;
+  line-height: 1.8;
+}
+.st-children {
+  display: grid;
+  gap: 5px;
+  max-height: 150px;
+  overflow: auto;
+  margin-top: 10px;
+}
+.st .st-children button {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  text-align: left;
+  font-size: 12px;
+  background: var(--panel);
+  padding: 9px 13px;
+  border-radius: 10px;
+}
+.st-children :is(svg, b) {
+  color: var(--accent);
+}
+.st-children span,
+.st-children b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.st-children b {
+  max-width: 180px;
+}
+.st .st-choice,
+.st .st-query {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 10px;
+  padding: 5px 7px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.st .st-query {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0 6px;
+  padding: 5px 7px 5px 11px;
+}
+.st .st-query input {
+  width: 0;
+  flex: 1;
+  background: transparent;
+  color: var(--text);
+  border: 0;
+  outline: none;
+}
+.st .st-query:focus-within {
+  border-color: var(--accent);
+}
+.st .st-query select {
+  border: 0;
+  border-left: 1px solid var(--line);
+  border-radius: 0;
+  padding: 3px 0 3px 6px;
+}
+.st .st-choice {
+  cursor: pointer;
+}
+.st .st-relay-trigger,
+.db-transfer .st-relay-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 18%, var(--line));
+  background: var(--accent-soft);
+}
+.st .st-result footer {
+  gap: 5px;
+  justify-content: flex-end;
+}
+.st .st-result footer .ghost-btn {
+  padding: 7px 9px;
+  font-size: 12px;
+}
+@media (max-width: 530px) {
+  .st-relay > section {
+    padding: 16px 15px 0;
+  }
+  .st-relay .st-recipient {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .st-relay .st-recipient .st-avatar {
+    display: none;
+  }
+  .st-relay .st-row button {
+    padding-inline: 4px;
+  }
+  .st-relay footer {
+    position: static;
+  }
+}
+@container answer (max-width: 402px) {
+  .st .st-result footer:has(.st-relay-trigger) .st-stars {
+    width: 100%;
+    border-top: 1px solid var(--line);
+    padding-top: 9px;
+    margin-bottom: 2px;
+  }
+  .st .st-result footer:has(.st-relay-trigger) > button[aria-label='下载 Markdown'] {
+    margin-right: auto;
+  }
+}
+@container answer (max-width: 342px) {
+  .st .st-metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 @container studio (max-width:580px) {

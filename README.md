@@ -1,14 +1,34 @@
 # AURA AI
 
-**本地优先的 Windows 多智能体工作台**
+**本地优先的 Windows 多智能体工作台**　·　[操作演示](docs/screenshots/studio/relay.webm)　·　[用户手册](docs/user-guide.md)　·　[从源码运行](#快速开始)
 
-在一个窗口里与模型对话、检索项目资料、组织多个智能体评审方案。需要操作本机文件或运行命令时，你可以先检查执行计划，再决定是否批准。
+在一个窗口里对比模型、组织讨论，再把选定的答案交给数字员工。对话和任务记录保存在本机。需要读写文件或运行命令时，先检查执行计划，再决定是否批准。
 
-**下载 AURA AI v0.8.9**　Windows 10 / 11 x64 · EXE · 76.2 MiB
+**下载 AURA AI v0.8.10**　Windows 10 / 11 x64 · EXE · 76.2 MiB
 
-**[从 Gitee 下载](https://gitee.com/du-jiangjiang/aura-ai/releases/download/v0.8.9/AURA-AI-0.8.9-x64-setup.exe)**　·　**[从 GitHub 下载](https://github.com/Dujiang777/AURA-AI/releases/download/v0.8.9/AURA-AI-0.8.9-x64-setup.exe)**
+**[从 Gitee 下载](https://gitee.com/du-jiangjiang/aura-ai/releases/download/v0.8.10/AURA-AI-0.8.10-x64-setup.exe)**　·　**[从 GitHub 下载](https://github.com/Dujiang777/AURA-AI/releases/download/v0.8.10/AURA-AI-0.8.10-x64-setup.exe)**
 
-任选一个地址下载同一份安装包，双击安装，首次启动时按向导配置自己的模型。此版本未签名，可在 [Gitee 发行页](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.9) 或 [GitHub 发行页](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.9) 核对 SHA-256。
+两个地址提供同一份安装包。桌面版已内置本地服务，无需安装 Python、Node.js 或 Rust。模型需自行配置。
+
+<details>
+<summary>文件校验与升级说明</summary>
+
+本版未签名。请在下载目录打开 PowerShell，核对文件摘要。两个仓库均提供校验文件，可从 [Gitee 发行页](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.10) 或 [GitHub 发行页](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.10) 下载。
+
+```powershell
+Get-FileHash -Algorithm SHA256 -LiteralPath .\AURA-AI-0.8.10-x64-setup.exe
+```
+
+SHA-256　`a71cf4c9294179298e35f054f640b47782ed466cdca89a15e9223d9698f07240`
+
+升级前请等待工作队列结束，退出旧版，备份数据目录。新版首次启动自动迁移至 0014。已有的模型设置、对话和工作记录继续保留。
+
+</details>
+
+<details>
+<summary>下载历史版本 · v0.7.0 至 v0.8.9</summary>
+
+保留旧版 v0.8.9　[Gitee](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.9) · [GitHub](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.9)
 
 保留旧版 v0.8.8　[Gitee](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.8) · [GitHub](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.8)
 
@@ -30,7 +50,37 @@
 
 保留旧版 v0.7.0　[Gitee](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.7.0) · [GitHub](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.7.0)
 
-[快速开始](#快速开始) · [AI 技能中心](docs/SKILLS.md) · [AI 控制塔](docs/CONTROL_TOWER.md) · [用户手册](docs/user-guide.md) · [账户与权限](docs/ACCOUNTS.md) · [GitHub](https://github.com/Dujiang777/AURA-AI) · [Gitee](https://gitee.com/du-jiangjiang/aura-ai)
+</details>
+
+## v0.8.10 · 把讨论结论交给数字员工
+
+拿到一份上线方案后，可以交给测试工程师找遗漏，再交给产品经理整理成稿。每一步都能修改要发送的内容、核对模型和剩余额度，并在确认后派单。
+
+![讨论室的派单预览](docs/screenshots/studio/relay.png)
+
+- **讨论室和竞技场**　在公开结论或已揭晓的回答下点「交给数字员工」，选择拆解行动项、独立复核或整理成稿。
+- **数字员工**　查看随单资料，沿着记录返回上一步，也可以继续转交、下载 Markdown 正文或转成任务草稿。执行操作仍需审批。
+- **模型选择**　在个人榜单查看不同类型的得分。智能路由按同类任务参考你的评分，历史对局和工作队列支持关键词与状态筛选。
+
+[查看操作录屏](docs/screenshots/studio/relay.webm) · [派单与数据保留说明](docs/STUDIO.md) · [测试报告](docs/TEST_REPORT.md)
+
+<details>
+<summary>查看按写作任务排名的竞技场和后续工单</summary>
+
+![分类榜单与回答的后续工作](docs/screenshots/studio/category.png)
+
+</details>
+
+## 第一次使用
+
+1. 双击安装包，启动后在「模型中心」连接已有的本机模型或配置自己的供应商。选择外部模型时，请先确认哪些资料可以发给该服务。
+2. **只有一个模型**时，可以直接对话或在「AI 数字员工」创建一个岗位。**已有两个或更多模型**时，试试「AI 模型竞技场」里的示例题，读完再揭晓模型。
+3. 想让模型互相评审，打开「模型讨论室」。要看调用、用量和费用，打开「AI 控制塔」。
+
+[讨论与派单](docs/STUDIO.md) · [AI 技能中心](docs/SKILLS.md) · [AI 控制塔](docs/CONTROL_TOWER.md) · [账户与权限](docs/ACCOUNTS.md) · [GitHub](https://github.com/Dujiang777/AURA-AI) · [Gitee](https://gitee.com/du-jiangjiang/aura-ai)
+
+<details>
+<summary>展开历史更新与功能截图 · v0.8.0 至 v0.8.9</summary>
 
 ## v0.8.9 · 让模型独立作答、互相评审，再把结论交给团队
 
@@ -177,6 +227,8 @@
 - 在「最终答案」点「继续追问」，先检查可编辑的原议题和公开结论，确认后再发送。也可从历史记录复用模型和预算。
 - 用 `Ctrl + K` 搜索本地对话正文、项目、工作流和任务。用 `Alt + ← / →` 前后导航，`Ctrl + Shift + F` 切换专注模式。
 
+</details>
+
 ## 从一个目标开始
 
 > 为下周的产品发布做一次评审。先梳理需求，再从用户体验和技术风险两个角度分析，最后给出发布建议和需要解决的问题。
@@ -279,6 +331,7 @@ npm.cmd --prefix apps/desktop run dev
 
 - **账户可选**。未登录也能使用本地工作台。首个注册账户为本机超级管理员，邮箱可选，密码长度为 **8–128 个字符**。请单独保管一次性恢复码。
 - **身份与权限**。从「设置」管理多因素验证、Passkey、设备会话和通知。授权用户还能管理角色、团队和项目访问权限。
+- **对局与派单**。未登录时保存在本机共享区，登录后按账户隔离。转交会在新工单中保存用户确认的资料副本，删除来源后仍会保留副本。
 - **数据范围**。Windows 桌面版默认使用 `%LOCALAPPDATA%\com.aura.ai`，独立启动的后端默认使用 `%LOCALAPPDATA%\AURA-AI`。同一本地工作区的账户共享对话、任务和模型配置。需要隔离资料时，请分别使用独立的系统用户和数据目录。
 - **模型请求**。注册账户不会上传工作区。使用远程模型时，参与推理的内容会发送到所选服务。模型 API Key 存入系统凭据库。
 

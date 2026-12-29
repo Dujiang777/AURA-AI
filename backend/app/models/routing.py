@@ -26,9 +26,9 @@ def verify_lock(target, lock):
 
 def intent(text):
     groups = {
-        "编程": "代码|函数|编程|调试|python|javascript|typescript|rust|sql|debug",
-        "分析": "分析|推理|数学|证明|决策|比较|研究|计算|评估",
-        "写作": "写作|文案|写一|文章|翻译|润色|改写|故事",
+        "编程": r"代码|函数|编程|调试|python|javascript|typescript|sql|debug|\b(?:code|coding|rust|function|refactor)\b",
+        "分析": r"分析|推理|数学|证明|决策|比较|研究|计算|评估|逻辑|判断|\b(?:analy[sz]e|analysis|compare|evaluate|calculate)\b",
+        "写作": r"写作|文案|写一|文章|翻译|润色|改写|故事|\b(?:write|story|rewrite|translate|summarize|draft)\b",
     }
     return next(
         (k for k, v in groups.items() if re.search(v, text, re.IGNORECASE)),
@@ -37,16 +37,26 @@ def intent(text):
 
 
 def rankings(db, owner):
-    data = defaultdict(list)
-    for p, m, i, raw in db.execute(
-        """SELECT o.provider,o.model,o.seat,j.scores
+    data = defaultdict(lambda: defaultdict(list))
+    last_job = None
+    for p, m, i, key, raw, prompt in db.execute(
+        """SELECT o.provider,o.model,o.seat,j.id,j.scores,j.prompt
         FROM studio_jobs j JOIN studio_outputs o ON o.job=j.id
-        WHERE j.owner IS ? AND j.kind='arena' AND j.scores IS NOT NULL AND o.status='completed'""",
+        WHERE j.owner IS ? AND j.kind='arena' AND j.scores IS NOT NULL AND o.status='completed'
+        ORDER BY j.rowid""",
         (owner,),
     ):
-        scores = json.loads(raw)
+        if key != last_job:
+            scores = json.loads(raw)
+            category = intent(prompt)
+            last_job = key
         if scores:
-            data[p, m].append(scores[i])
+            data["all"][p, m].append(scores[i])
+            data[category][p, m].append(scores[i])
+    return {category: leaderboard(group) for category, group in data.items()}
+
+
+def leaderboard(data):
     return sorted(
         [
             {
@@ -106,7 +116,9 @@ def catalog(db):
 
 def recommend(db, owner, body):
     category = intent(body.prompt)
-    scores = {(r["provider"], r["model"]): r for r in rankings(db, owner)}
+    scores = {
+        (r["provider"], r["model"]): r for r in rankings(db, owner).get(category, [])
+    }
     metrics = {
         (r[0], r[1]): r
         for r in db.execute("""SELECT provider_id,model_id,
@@ -172,7 +184,9 @@ def recommend(db, owner, body):
         if match:
             reasons.append(category + "方向匹配")
         if votes:
-            reasons.append(f"个人评分 {votes['score']}/5 · {votes['votes']} 次")
+            reasons.append(
+                f"{category}个人评分 {votes['score']}/5 · {votes['votes']} 次"
+            )
         if stats:
             reasons.append(f"近 {stats[3]} 次成功率 {rate}%")
         if latency is not None:

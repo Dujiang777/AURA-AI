@@ -70,9 +70,9 @@ def resolve_safe_path(root: Path, target: str | Path) -> Path:
         if any(ch in part for ch in ("\x00",)):
             raise PathSecurityError("路径中包含非法字符")
         current = current / part
-        if current.exists() or current.is_symlink():
-            if _is_reparse(current):
-                raise PathSecurityError("路径经过符号链接或 junction，已拒绝")
+        # exists() follows junctions and can fail on Windows before the safety check.
+        if _is_reparse(current):
+            raise PathSecurityError("路径经过符号链接或 junction，已拒绝")
 
     # 3) 规范化后再做一次包含性校验（兜底）
     resolved = Path(os.path.realpath(current))

@@ -8,7 +8,7 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from ...agents import studio
-from ...models.routing import catalog, rankings, recommend
+from ...models.routing import catalog, intent, rankings, recommend
 from ...skills.registry import installed
 from ...storage.models import new_id, now_ms
 from ...tools.sanitize import scrub_secrets
@@ -55,7 +55,16 @@ class Staff(Body):
     scope: str
 
 
+class Relay(Body):
+    kind: Literal["arena", "employee", "debate"]
+    id: str = Field(min_length=1, max_length=32)
+    seat: int = Field(default=0, ge=0, le=3)
+    excerpt: str = Field(min_length=1, max_length=10000)
+    receipt: str = Field(pattern="^[a-f0-9]{32}$")
+
+
 class Run(Body):
+    relay: Relay | None = None
     extra: list[str] = Field(default_factory=list, max_length=4)
     scope: str
     targets: list[Target] = Field(default_factory=list, max_length=4)
@@ -106,10 +115,12 @@ def route(body: Route, request: Request):
 def dashboard(request: Request):
     with database() as db:
         owner = owner_id(db, request)
+        board = rankings(db, owner)
         return {
             "scope": owner or "shared",
             "models": list(catalog(db)),
-            "ranking": rankings(db, owner),
+            "ranking": board.pop("all", []),
+            "categories": board,
             "skills": [
                 {"name": name, "title": item["bundle"].title}
                 for name, item in installed(db).items()
@@ -225,6 +236,36 @@ def remove(key: str, request: Request):
     return {"ok": True}
 
 
+def check_source(db, request, relay):
+    if relay.kind == "debate":
+        row = one(
+            db, "SELECT status, conclusion FROM debate_sessions WHERE id=?", relay.id
+        )
+        check(
+            row
+            and row["status"] == "completed"
+            and json.loads(row["conclusion"] or "null")
+            and relay.seat == 0,
+            "请先完成讨论并生成结论",
+            409,
+        )
+        return
+    parent = job_for(db, request, relay.id)
+    check(
+        parent["kind"] == relay.kind
+        and parent["status"] in {"completed", "partial"}
+        and (not parent["blind"] or parent["scores"] is not None)
+        and one(
+            db,
+            "SELECT 1 FROM studio_outputs WHERE job=? AND seat=? AND status='completed'",
+            relay.id,
+            relay.seat,
+        ),
+        "请选择已完成并揭晓的回答",
+        409,
+    )
+
+
 @router.post("/jobs", status_code=201)
 async def create(body: Run, request: Request):
     prompts = [body.prompt, *body.extra]
@@ -238,6 +279,34 @@ async def create(body: Run, request: Request):
     with database() as db:
         db.execute("BEGIN IMMEDIATE")
         owner = owned(db, request, body.scope)
+        relay = body.relay
+        if relay:
+            check(
+                body.staff
+                and not body.targets
+                and len(relay.excerpt) + len(body.prompt) <= 12000
+                and relay.excerpt == scrub_secrets(relay.excerpt),
+                "请指定员工，移除资料中的凭据并将总长度控制在 12000 字内",
+                400,
+            )
+            existing = one(
+                db,
+                """SELECT j.id FROM studio_relays r JOIN studio_jobs j ON j.id=r.job
+              WHERE receipt=? AND j.owner IS ? AND j.staff=?""",
+                relay.receipt,
+                owner,
+                body.staff,
+            )
+            if existing:
+                return {"id": existing[0], "ids": [existing[0]]}
+            check(
+                not one(
+                    db, "SELECT 1 FROM studio_relays WHERE receipt=?", relay.receipt
+                ),
+                "请重新打开派单窗口",
+                409,
+            )
+            check_source(db, request, relay)
         check(
             one(
                 db,
@@ -308,6 +377,22 @@ async def create(body: Run, request: Request):
                     now_ms(),
                 ),
             )
+            if relay:
+                debate = relay.kind == "debate"
+                db.execute(
+                    """INSERT INTO studio_relays(job,kind,parent,debate,seat,excerpt,receipt)
+                       VALUES(?,?,?,?,?,?,?)""",
+                    (
+                        key,
+                        relay.kind,
+                        None if debate else relay.id,
+                        relay.id if debate else None,
+                        relay.seat,
+                        relay.excerpt,
+                        relay.receipt,
+                    ),
+                )
+                bus.record(db, "employee.relay", "queued", task=key, agent=body.staff)
             for i, t in enumerate(targets):
                 db.execute(
                     "INSERT INTO studio_outputs VALUES(?,?,?,?,?,?,?,?,?)",
@@ -334,16 +419,25 @@ async def create(body: Run, request: Request):
 
 @router.get("/jobs")
 def history(
-    request: Request, kind: Literal["arena", "employee"], staff: str = "", page: int = 0
+    request: Request,
+    kind: Literal["arena", "employee"],
+    staff: str = "",
+    page: int = 0,
+    q: str = "",
+    state: Literal["", "active", "completed", "failed", "cancelled", "partial"] = "",
 ):
     with database() as db:
         owner = owner_id(db, request)
         check(0 <= page <= 100000, "页码超出范围", 400)
+        check(len(q) <= 120, "关键词过长", 400)
         records = db.execute(
             """SELECT id,staff,substr(prompt,1,64) title,created,status,blind,scores IS NOT NULL rated
                FROM studio_jobs WHERE owner IS ? AND kind=? AND (?='' OR staff=?)
+               AND (?='' OR status=? OR (?='active' AND status IN ('queued','running')))
+               AND (?='' OR instr(lower(prompt),lower(?))>0 OR EXISTS
+                    (SELECT 1 FROM studio_outputs o WHERE o.job=studio_jobs.id AND instr(lower(o.answer),lower(?))>0))
                ORDER BY created DESC,rowid DESC LIMIT 21 OFFSET ?""",
-            (owner, kind, staff, staff, page * 20),
+            (owner, kind, staff, staff, state, state, state, q, q, q, page * 20),
         ).fetchall()
         return {"items": [dict(r) for r in records[:20]], "more": len(records) > 20}
 
@@ -383,8 +477,25 @@ def detail(key: str, request: Request):
             elif item["error"]:
                 item["error"] = "此回答失败，揭晓后可查看原因"
             items.append(item)
+        source = one(
+            db,
+            """SELECT r.kind,r.seat,r.excerpt,coalesce(p.id,r.debate) id,p.staff
+                FROM studio_relays r LEFT JOIN studio_jobs p ON p.id=r.parent AND p.owner IS ?
+                WHERE r.job=?""",
+            row["owner"],
+            key,
+        )
+        children = db.execute(
+            """SELECT j.id,j.kind,j.staff,j.status,substr(j.prompt,1,64) title,r.seat
+                FROM studio_relays r JOIN studio_jobs j ON j.id=r.job
+                WHERE r.parent=? AND j.owner IS ? ORDER BY j.created DESC""",
+            (key, row["owner"]),
+        )
         return {
             **dict(row),
+            "category": intent(row["prompt"]),
+            "source": dict(source) if source else None,
+            "children": [dict(r) for r in children],
             "scores": json.loads(row["scores"]) if row["scores"] else None,
             "hidden": hidden,
             "items": items,

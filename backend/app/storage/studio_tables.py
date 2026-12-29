@@ -61,3 +61,30 @@ def register_studio(metadata):
         sa.Column("error", sa.Text, nullable=False),
     )
     return staff, jobs, outputs
+
+
+def register_relays(metadata):
+    return sa.Table(
+        "studio_relays",
+        metadata,
+        sa.Column(
+            "job",
+            sa.Text,
+            sa.ForeignKey("studio_jobs.id", ondelete="CASCADE"),
+            primary_key=True,
+        ),
+        sa.Column("kind", sa.Text, nullable=False),
+        sa.Column(
+            "parent",
+            sa.Text,
+            sa.ForeignKey("studio_jobs.id", ondelete="SET NULL"),
+            index=True,
+        ),
+        sa.Column(
+            "debate", sa.Text, sa.ForeignKey("debate_sessions.id", ondelete="SET NULL")
+        ),
+        sa.Column("seat", sa.Integer, nullable=False),
+        sa.Column("excerpt", sa.Text, nullable=False),
+        sa.Column("receipt", sa.Text, nullable=False),
+        sa.UniqueConstraint("receipt", name="uq_studio_relays_receipt"),
+    )
