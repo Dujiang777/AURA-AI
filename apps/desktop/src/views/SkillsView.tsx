@@ -13,6 +13,18 @@ import {
   Presentation,
   Compass,
   ShieldCheck,
+  AudioLines,
+  ListChecks,
+  ClipboardList,
+  Megaphone,
+  SearchCheck,
+  MessagesSquare,
+  Camera,
+  Clapperboard,
+  MousePointerClick,
+  Activity,
+  Headset,
+  CalendarRange,
   ArrowRight,
   Store as Shop,
   PackageCheck,
@@ -57,7 +69,7 @@ import {
   type Config,
   type Review,
 } from '../lib/skills';
-import { Creator, Lab } from './SkillStudio';
+import { Creator, Lab, SheetPreview } from './SkillStudio';
 import './tower.css';
 import './skills.css';
 
@@ -77,8 +89,23 @@ const marks: Record<string, [LucideIcon, string]> = {
   'PPT 制作': [Presentation, '#cc6238'],
   文档处理: [FileText, '#4873b7'],
 };
+const specialty: Record<string, [LucideIcon, string]> = {
+  'quality-check': [ShieldCheck, '#238679'],
+  'meeting-minutes': [AudioLines, '#268777'],
+  'product-brief': [ClipboardList, '#5563d7'],
+  'acceptance-tests': [ListChecks, '#3577bb'],
+  'release-notes': [Megaphone, '#ce6540'],
+  'seo-page-review': [SearchCheck, '#148372'],
+  'social-copy': [MessagesSquare, '#aa517e'],
+  'product-shot-list': [Camera, '#8c52c2'],
+  'video-storyboard': [Clapperboard, '#b95173'],
+  'browser-workflow': [MousePointerClick, '#217daa'],
+  'incident-review': [Activity, '#c45c35'],
+  'customer-reply': [Headset, '#2877aa'],
+  'weekly-briefing': [CalendarRange, '#8155c5'],
+};
 function skillMark(p: Skill): [LucideIcon, string] {
-  return p.name === 'quality-check' ? [ShieldCheck, '#238679'] : marks[p.category] || [Blocks, '#635bcb'];
+  return specialty[p.name] || marks[p.category] || [Blocks, '#635bcb'];
 }
 function Mark({ p }: { p: Skill }) {
   const [Icon, color] = skillMark(p);
@@ -174,61 +201,59 @@ export function ProjectSkills({ project }: { project: { id: string; name: string
     </>
   );
 }
-function Art() {
+const highlights = [
+  { id: 'meeting-minutes', title: '把会议记录整理成行动清单', format: 'DOCX', icon: FileText },
+  { id: 'acceptance-tests', title: '把产品需求拆成验收用例', format: 'XLSX', icon: Sheet },
+  { id: 'weekly-briefing', title: '用一组幻灯片讲清项目进展', format: 'PPTX', icon: Presentation },
+];
+
+function Showcase({ catalog, installed, details, lab }: {
+  catalog: Skill[];
+  installed: Entry[];
+  details: (p: Skill) => void;
+  lab: (p: Skill, draft: boolean) => void;
+}) {
+  const [index, setIndex] = useState(0);
+  const items = highlights.filter(h => catalog.some(p => p.name === h.id));
+  if (!items.length) return null;
+  const current = items[index] ?? items[0];
+  const skill = catalog.find(p => p.name === current.id)!;
+  const entry = installed.find(p => p.name === current.id);
+  const canTest = entry ? entry.enabled : !skill.tools.length && skill.tests.length > 0;
   return (
-    <svg viewBox="0 0 360 154" className="sk-art" aria-hidden="true">
-      <defs>
-        <pattern id="skdots" width="14" height="14" patternUnits="userSpaceOnUse">
-          <circle cx="2" cy="2" r=".8" fill="currentColor" opacity=".26" />
-        </pattern>
-        <linearGradient id="skface" x2=".85" y2="1">
-          <stop stopColor="#a1a7ff" />
-          <stop offset=".6" stopColor="#6e6de0" />
-          <stop offset="1" stopColor="#5253bc" />
-        </linearGradient>
-      </defs>
-      <rect width="360" height="154" fill="url(#skdots)" />
-      {[1, -1].map((d) => (
-        <g key={d} transform={'translate(187 77) scale(' + d + ' 1)'} stroke="currentColor" fill="none">
-          <path opacity=".3" d="M54 -9H87l20 -26h52M40 10h50l23 21h54M77 1h65" />
-          <circle cx="107" cy="-35" r="3" fill="var(--bg-elev)" />
-          <circle cx="113" cy="31" r="3" fill="var(--bg-elev)" />
-        </g>
-      ))}
-      {[2, 1, 0].map((i) => (
-        <g key={i} transform={'translate(187 ' + (55 + i * 23) + ')'}>
-          <path
-            d="M-64 0V5Q-64 9 -56 13L-9 36Q0 40 9 36L56 13Q64 9 64 5V0Z"
-            fill={i ? '#bcbef0' : '#494da9'}
-            opacity=".86"
-          />
-          <path
-            d="M-56 -7L-9 -30Q0 -34 9 -30L56 -7Q71 0 56 7L9 30Q0 34 -9 30L-56 7Q-71 0 -56 -7Z"
-            stroke={i ? '#aaaee1' : '#9394ec'}
-            fill={i ? '#ebeefe' : 'url(#skface)'}
-          />
-          {i === 0 && (
-            <g transform="scale(1 .5) rotate(45)" stroke="white" fill="none" strokeWidth="3.5">
-              {[-21, 3].flatMap((x) =>
-                [-21, 3].map((y) => (
-                  <rect
-                    key={x + '-' + y}
-                    x={x}
-                    y={y}
-                    width="17"
-                    height="17"
-                    rx="4"
-                    fill={x > 0 && y < 0 ? '#fff' : 'none'}
-                  />
-                )),
-              )}
-            </g>
+    <section className="sk-showcase" aria-label="精选技能示例" data-format={current.format}>
+      <div className="sk-intro" aria-live="polite">
+        <div className="sk-eyebrow"><current.icon size={15} /> 技能精选 · {current.format}</div>
+        <h2>{current.title}</h2>
+        <p>{skill.description}</p>
+        <div className="sk-wrap">
+          <button className="sk-open" onClick={() => details(skill)}>
+            查看示例 <ArrowRight size={15} />
+          </button>
+          {canTest && (
+            <button className="sk-demo" onClick={() => lab(entry?.bundle ?? skill, !entry)}>
+              <FlaskConical size={15} /> {entry ? '测试技能' : '试用技能'}
+            </button>
           )}
-        </g>
-      ))}
-    </svg>
+        </div>
+      </div>
+      <div className="sk-deck" role="group" aria-label="按交付格式切换示例">
+        {items.map(({ id, icon: Icon, format, title }, i) => (
+          <button key={id} title={title} aria-label={title} aria-pressed={current.id === id}
+            data-format={format} data-position={(i - index + items.length) % items.length}
+            onClick={() => setIndex(i)}>
+            <span className="sk-paper" aria-hidden="true">
+              <Icon size={23} />
+              <span className="sk-ink"><i /><i /><i /><i /></span>
+              <span className="sk-stamp">{format}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }
+
 function Summary({ p }: { p: Skill }) {
   return (
     <dl className="sk-meta">
@@ -465,18 +490,31 @@ function Center({ providers, navigate }: Props) {
       setBusy(false);
     }
   }
-  function go(n: number) {
+  const lastLibrary = useRef(0);
+  const lastScroll = useRef(0);
+  function go(n: number, restore = false) {
     fail('');
     notice('');
+    if (tab < 2 && n === 2) {
+      lastLibrary.current = tab;
+      lastScroll.current = root.current?.closest('main')?.scrollTop || 0;
+    }
     select(n);
-    search('');
-    category('');
-    setOnlyFavorites(false);
-    root.current?.scrollIntoView({ block: 'start' });
+    if (n < 2 && !restore) {
+      search('');
+      category('');
+      setOnlyFavorites(false);
+    }
+    if (restore) {
+      requestAnimationFrame(() => root.current?.closest('main')?.scrollTo(0, lastScroll.current));
+    } else root.current?.scrollIntoView({ block: 'start' });
   }
-  function details(p: Skill) {
+  function details(p: Skill, example = false) {
     focus(p);
     go(2);
+    if (example) requestAnimationFrame(() =>
+      root.current?.querySelector('.sk-example')?.scrollIntoView({ block: 'nearest' }),
+    );
   }
   function lab(p?: Skill, isDraft = false) {
     test(isDraft ? p : undefined);
@@ -559,13 +597,14 @@ function Center({ providers, navigate }: Props) {
   const selected = item ?? all[0],
     entry = find(selected.name);
   const pool = tab === 0 ? data.catalog : data.installed.map((x) => x.bundle);
+  const featured = new Set(tab === 0 ? data.featured : []);
   const available = new Map<string, number>();
   for (const p of pool) available.set(p.category, (available.get(p.category) || 0) + 1);
   const filtered = pool.filter(
     (p) =>
       (!onlyFavorites || favorites.includes(p.name)) &&
-      (!cat || p.category === cat) &&
-      [p.name, p.title, p.author, p.category, p.description, ...p.keywords]
+      (!cat || (cat === '@team' ? featured.has(p.name) : p.category === cat)) &&
+      [p.name, p.title, p.author, p.category, p.description, p.artifact, ...p.keywords]
         .join(' ')
         .toLowerCase()
         .includes(q.toLowerCase().trim()),
@@ -708,13 +747,8 @@ function Center({ providers, navigate }: Props) {
       />
       <header className="sk-header">
         <div className="sk-id">
-          <span className="ct-logo">
-            <Blocks size={24} />
-          </span>
-          <div>
-            <h1>AI 技能中心</h1>
-            <small>本地技能库 · 已安装 {data.installed.length} 项</small>
-          </div>
+          <h1>AI 技能中心</h1>
+          <small>已安装 {data.installed.length} 项</small>
         </div>
         <div className="sk-wrap">
           <button
@@ -759,17 +793,7 @@ function Center({ providers, navigate }: Props) {
       )}
       {busy && !dialog && <small className="sk-loading">正在处理…</small>}
       {tab === 0 && (
-        <section className="sk-banner">
-          <Art />
-          <div>
-            <span className="sk-kicker">SKILL STUDIO</span>
-            <h2>把常用流程，变成可复用的技能</h2>
-            <p>用自然语言描述目标，生成专业指令、执行步骤和测试用例。</p>
-            <button onClick={() => go(3)}>
-              打开技能创建器 <ArrowRight size={14} />
-            </button>
-          </div>
-        </section>
+        <Showcase catalog={data.catalog} installed={data.installed} details={(p) => details(p, true)} lab={lab} />
       )}
       {tab < 2 && (
         <>
@@ -780,6 +804,8 @@ function Center({ providers, navigate }: Props) {
             <div className="sk-search">
               <Search size={15} />
               <input
+                type="search"
+                aria-label="搜索技能"
                 placeholder="搜索技能、作者或关键词"
                 value={q}
                 onChange={(e) => search(e.target.value)}
@@ -787,6 +813,7 @@ function Center({ providers, navigate }: Props) {
             </div>
             <select aria-label="技能分类" value={cat} onChange={(e) => category(e.target.value)}>
               <option value="">全部分类</option>
+              {!!featured.size && <option value="@team">团队精选 · {featured.size}</option>}
               {data.categories.map((x) => (
                 <option key={x}>{x}</option>
               ))}
@@ -812,9 +839,15 @@ function Center({ providers, navigate }: Props) {
             )}
           </div>
           {available.size > 1 && (
-            <div className="sk-categories" role="group" aria-label="按技能分类浏览">
+            <div className="sk-categories" role="group" aria-label="常用技能分类">
               <button type="button" aria-pressed={!cat} onClick={() => category('')}>全部 <span>{pool.length}</span></button>
-              {Array.from(available, ([name, count]) => (
+              {!!featured.size && (
+                <button type="button" className="sk-featured" aria-pressed={cat === '@team'}
+                  onClick={() => category(cat === '@team' ? '' : '@team')}>
+                  团队精选 <span>{featured.size}</span>
+                </button>
+              )}
+              {Array.from(available).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([name, count]) => (
                 <button type="button" key={name} aria-pressed={cat === name}
                   onClick={() => category(cat === name ? '' : name)}>
                   {name} <span>{count}</span>
@@ -838,6 +871,13 @@ function Center({ providers, navigate }: Props) {
                 <article key={p.name} className="sk-card" style={{ '--skill-color': skillMark(p)[1] } as CSSProperties}>
                   <div className="sk-between">
                     <Mark p={p} />
+                    <div className="sk-identity">
+                      <button className="sk-name" onClick={() => details(tab === 1 ? p : it?.bundle || p)}>
+                        {p.title}
+                        <ArrowUpRight size={13} />
+                      </button>
+                      <small>{p.category} <span>·</span> v{p.version}</small>
+                    </div>
                     <button type="button" className="sk-fav" aria-label={'收藏 ' + p.title}
                       title={favorites.includes(p.name) ? '取消收藏' : '收藏技能'}
                       onClick={() => favorite(p.name)} aria-pressed={favorites.includes(p.name)}>
@@ -858,24 +898,22 @@ function Center({ providers, navigate }: Props) {
                         <Check size={12} />
                         已安装
                       </span>
-                    ) : (
-                      <small>v{p.version}</small>
-                    )}
+                    ) : null}
                   </div>
-                  <button className="sk-name" onClick={() => details(tab === 1 ? p : it?.bundle || p)}>
-                    {p.title}
-                    <ArrowUpRight size={14} />
-                  </button>
                   <p>{p.description}</p>
                   {tab === 1 && it && (
                     <small>
-                      v{it.version} · {it.uses} 次 · {when(it.last)}
+                      使用 {it.uses} 次 · {when(it.last)}
                       <br />
                       {it.settings.grants.map(permit).join('、') || '无额外权限'}
                     </small>
                   )}
                   <footer>
-                    {tab === 1 && it ? installedActions(it) : <small>{p.category}</small>}
+                    {tab === 1 && it ? installedActions(it) : (
+                      <button className="sk-open-detail" onClick={() => details(it?.bundle || p, !!p.artifact)}>
+                        <BookOpen size={14} /> {p.artifact ? p.artifact.toUpperCase() + ' 示例' : '查看详情'}
+                      </button>
+                    )}
                     {act(p)}
                   </footer>
                 </article>
@@ -888,9 +926,9 @@ function Center({ providers, navigate }: Props) {
       {tab === 2 && (
         <>
           <div className="sk-tools">
-            <button className="sk-link" onClick={() => go(0)}>
+            <button className="sk-link" onClick={() => go(lastLibrary.current, true)}>
               <ChevronLeft size={14} />
-              技能市场
+              返回{tabs[lastLibrary.current][0]}
             </button>
             <select
               value={selected.name}
@@ -923,18 +961,20 @@ function Center({ providers, navigate }: Props) {
               <p>{selected.description}</p>
               <h3>使用方法</h3>
               <div className="sk-text">{selected.instructions}</div>
-              {selected.workflow.map((v, i) => (
-                <div className="sk-line" key={i}>
-                  <span>{i + 1}</span>
-                  {v}
-                </div>
-              ))}
+              <div className="sk-process">
+                {selected.workflow.map((v, i) => (
+                  <div className="sk-line" key={i}>
+                    <span>{i + 1}</span>
+                    {v}
+                  </div>
+                ))}
+              </div>
               {selected.examples.map((v, i) => (
-                <div key={i}>
+                <div key={i} className="sk-example">
                   <h3>输入示例</h3>
                   <pre>{String(v.input.text || json(v.input))}</pre>
                   <h3>预期输出</h3>
-                  <p>{v.expected}</p>
+                  {selected.artifact === 'xlsx' ? <SheetPreview text={v.expected} /> : <p>{v.expected}</p>}
                 </div>
               ))}
               <details>
@@ -952,6 +992,11 @@ function Center({ providers, navigate }: Props) {
                 <small>{entry?.origin || '内置目录'}</small>
                 <Summary p={selected} />
                 {entry && installedActions(entry)}
+                {!entry && !selected.tools.length && !!selected.tests.length && (
+                  <button className="primary-btn" onClick={() => lab(selected, true)}>
+                    <FlaskConical size={14} />安装前试用
+                  </button>
+                )}
                 <button
                   className="ghost-btn"
                   onClick={() => {

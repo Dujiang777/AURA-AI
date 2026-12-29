@@ -4,29 +4,31 @@
 
 在一个窗口里对比模型、组织讨论，再把选定的答案交给数字员工。对话和任务记录保存在本机。需要读写文件或运行命令时，先检查执行计划，再决定是否批准。
 
-**下载 AURA AI v0.8.10**　Windows 10 / 11 x64 · EXE · 76.2 MiB
+**下载 AURA AI v0.8.11**　Windows 10 / 11 x64 · EXE · 76.2 MiB
 
-**[从 Gitee 下载](https://gitee.com/du-jiangjiang/aura-ai/releases/download/v0.8.10/AURA-AI-0.8.10-x64-setup.exe)**　·　**[从 GitHub 下载](https://github.com/Dujiang777/AURA-AI/releases/download/v0.8.10/AURA-AI-0.8.10-x64-setup.exe)**
+**[从 Gitee 下载](https://gitee.com/du-jiangjiang/aura-ai/releases/download/v0.8.11/AURA-AI-0.8.11-x64-setup.exe)**　·　**[从 GitHub 下载](https://github.com/Dujiang777/AURA-AI/releases/download/v0.8.11/AURA-AI-0.8.11-x64-setup.exe)**
 
 两个地址提供同一份安装包。桌面版已内置本地服务，无需安装 Python、Node.js 或 Rust。模型需自行配置。
 
 <details>
 <summary>文件校验与升级说明</summary>
 
-本版未签名。请在下载目录打开 PowerShell，核对文件摘要。两个仓库均提供校验文件，可从 [Gitee 发行页](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.10) 或 [GitHub 发行页](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.10) 下载。
+本版未签名。请在下载目录打开 PowerShell，核对文件摘要。两个仓库均提供校验文件，可从 [Gitee 发行页](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.11) 或 [GitHub 发行页](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.11) 下载。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath .\AURA-AI-0.8.10-x64-setup.exe
+Get-FileHash -Algorithm SHA256 -LiteralPath .\AURA-AI-0.8.11-x64-setup.exe
 ```
 
-SHA-256　`a71cf4c9294179298e35f054f640b47782ed466cdca89a15e9223d9698f07240`
+SHA-256　`68346c9d151b16867928126491993491ffa96f397e2f49ebde51cebce6d11399`
 
 升级前请等待工作队列结束，退出旧版，备份数据目录。新版首次启动自动迁移至 0014。已有的模型设置、对话和工作记录继续保留。
 
 </details>
 
 <details>
-<summary>下载历史版本 · v0.7.0 至 v0.8.9</summary>
+<summary>下载历史版本 · v0.7.0 至 v0.8.10</summary>
+
+保留旧版 v0.8.10　[Gitee](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.10) · [GitHub](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.10)
 
 保留旧版 v0.8.9　[Gitee](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.9) · [GitHub](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.9)
 
@@ -52,7 +54,35 @@ SHA-256　`a71cf4c9294179298e35f054f640b47782ed466cdca89a15e9223d9698f07240`
 
 </details>
 
-## v0.8.10 · 把讨论结论交给数字员工
+## v0.8.11 · 常用页面置顶，新增 12 个团队技能
+
+将鼠标移到左侧页面名称，点图钉即可把它移到「已固定」。再点一次就回到原来的分组。固定顺序保存在本机。经典主题更新了侧栏、工作区边框、页签和表单焦点，也保留了专注模式和六种主题。
+
+在技能市场顶部点选 **DOCX、XLSX 或 PPTX**，可以切换会议纪要、验收用例和项目周报。点「查看示例」直接对照输入与输出，点「试用技能」把测试任务带入实验室。
+
+![技能市场，右侧三个文件可以切换技能示例](docs/screenshots/workbench/skill-showcase.png)
+
+[查看星空主题](docs/screenshots/workbench/skill-space.png) · [下载分组 SVG 设计参考](docs/design/AURA-AI-Design.svg)
+
+打开 **AI 技能中心 → 技能市场 → 团队精选**。点技能名称能看到输入示例、工作步骤和预期成果。选择「安装前试用」后，实验室会自动填入一份样例，确认运行才会调用模型。
+
+![团队精选中的会议纪要、产品需求、用例设计、周报和内容制作技能](docs/screenshots/workbench/team-skills.png)
+
+| 想完成的工作 | 可以选择的技能 |
+| --- | --- |
+| 从会议到产品验收 | 会议纪要与待办、产品需求说明书、验收测试用例 |
+| 项目汇报与发布 | 项目周报演示、版本更新公告、运行故障复盘 |
+| 内容运营与客户支持 | SEO 页面诊断、多平台文案改写、客服工单回复 |
+| 准备拍摄与网页操作 | 商品图拍摄清单、短视频分镜脚本、浏览器操作流程设计 |
+
+**试试组合使用**　把「产品需求说明书」和「验收测试用例」依次加入测试实验室。输入“上传文件最多 10 MB，超限时保留已选文件”，就可以先生成 Word 需求说明，再生成 Excel 边界测试表。模型输出为规则表格时，工作台会显示表格预览。
+
+新版已内置全部 20 个技能，按需审核安装即可。使用 v0.8.10 的用户也可以单独导入新增技能。
+
+[下载新增 12 个技能](docs/AURA-Team-Skills.zip) · [下载全部 20 个技能](docs/AURA-Skills.zip) · [查看技能用法与输出格式](docs/SKILLS.md)
+
+<details>
+<summary>v0.8.10 · 把讨论结论交给数字员工</summary>
 
 拿到一份上线方案后，可以交给测试工程师找遗漏，再交给产品经理整理成稿。每一步都能修改要发送的内容、核对模型和剩余额度，并在确认后派单。
 
@@ -68,6 +98,8 @@ SHA-256　`a71cf4c9294179298e35f054f640b47782ed466cdca89a15e9223d9698f07240`
 <summary>查看按写作任务排名的竞技场和后续工单</summary>
 
 ![分类榜单与回答的后续工作](docs/screenshots/studio/category.png)
+
+</details>
 
 </details>
 
@@ -246,11 +278,11 @@ SHA-256　`a71cf4c9294179298e35f054f640b47782ed466cdca89a15e9223d9698f07240`
 
 把常用流程装进本地工作台。在「技能市场」查看来源、使用示例和权限，审核后安装。在「测试实验室」选择模型与执行角色，按顺序组合多个技能，还可以用同一个输入对比两个版本。
 
-![AURA AI 技能市场，展示本地技能、搜索和分类](docs/screenshots/workbench/skills.png)
+![验收测试用例的预览、权限说明和试用入口](docs/screenshots/workbench/team-sample.png)
 
-已包含 Python 代码审查、网站开发、Excel 数据分析、市场研究、PPT 生成、数据分析、文档生成和质量检查。项目和工作流可以指定技能，调用记录可在 AI 控制塔中查看。
+原有的 Python 代码审查、网站开发、Excel 数据分析、市场研究、PPT 生成、数据分析、文档生成和质量检查均可继续使用。项目和工作流可以指定技能，调用记录可在 AI 控制塔中查看。图片、视频和浏览器技能用于生成拍摄清单、分镜和操作方案。
 
-[技能中心使用说明](docs/SKILLS.md) · [下载 8 个内置技能的 ZIP 包](docs/AURA-Skills.zip) · [安装审核界面](docs/screenshots/workbench/skill-review.png)
+[技能中心使用说明](docs/SKILLS.md) · [20 个内置技能 ZIP](docs/AURA-Skills.zip) · [安装审核界面](docs/screenshots/workbench/skill-review.png)
 
 ## AI 控制塔
 

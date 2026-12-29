@@ -284,7 +284,9 @@ function ResultPane({ result }: { result: Result }) {
           <b>
             {i + 1}　{r.name} · v{r.version}
           </b>
-          <pre>{typeof r.output.text === 'string' ? r.output.text : json(r.output)}</pre>
+          {r.file?.filename.endsWith('.xlsx') && typeof r.output.text === 'string' ? (
+            <SheetPreview text={r.output.text} />
+          ) : <pre>{typeof r.output.text === 'string' ? r.output.text : json(r.output)}</pre>}
           {r.assertions.map((a, i) => (
             <small key={i}>
               {a.ok ? '通过' : '未通过'} · 应包含 {a.contains}
@@ -302,6 +304,34 @@ function ResultPane({ result }: { result: Result }) {
     </section>
   );
 }
+export function SheetPreview({ text }: { text: string }) {
+  const rows = text.split(/\r?\n/).filter((s) => s.trim()).map((s) =>
+    s.trim().replaceAll('｜', '|').replace(/^\||\|$/g, '').split('|').map((v) => v.trim()),
+  );
+  const raw = (
+    <div className="sk-raw">
+      <small>未识别到完整表格，以下为模型原文。可在输入中指定表头，用竖线分隔各列后重试。</small>
+      <pre>{text}</pre>
+    </div>
+  );
+  const head = rows[0];
+  if (rows.length < 2 || head.length < 2 || head.length > 16 || head.some((x) => !x) ||
+      rows.some((r) => r.length !== head.length || r.some(cell => Array.from(cell).length > 32767))) return raw;
+  const body = rows.slice(rows[1].every((s) => /^:?-{3,}:?$/.test(s)) ? 2 : 1);
+  if (!body.length || body.length > 5000) return raw;
+  return (
+    <div className="sk-sheet" tabIndex={0} role="region" aria-label="工作表预览">
+      <table>
+        <thead><tr>{head.map((v, i) => <th key={i} scope="col">{v}</th>)}</tr></thead>
+        <tbody>{body.slice(0, 100).map((row, i) => (
+          <tr key={i}>{row.map((v, j) => <td key={j}>{v}</td>)}</tr>
+        ))}</tbody>
+      </table>
+      {body.length > 100 && <small>仅预览前 100 行，下载文件查看全部内容。</small>}
+    </div>
+  );
+}
+
 export function Lab({
   data,
   providers,
@@ -320,10 +350,12 @@ export function Lab({
 }) {
   const enabled = data.installed.filter((x) => x.enabled);
   const [draft, useDraft] = useState(trial);
+  const [preview] = useState(() => !!trial && data.catalog.includes(trial));
+  const sampleText = preview ? trial?.tests[0]?.input.text : undefined;
   const [steps, set] = useState<Step[]>([{ name: initial, version: '' }]);
   const first = enabled.find((x) => x.name === steps[0].name);
   const p = draft || first?.bundle;
-  const [task, input] = useState(''),
+  const [task, input] = useState(typeof sampleText === 'string' ? sampleText : ''),
     [asJson, format] = useState(false),
     [choice, select] = useState<Choice>({}),
     [compare, pick] = useState(''),
@@ -334,7 +366,7 @@ export function Lab({
     [args, parameters] = useState('{}'),
     [book, attach] = useState<File>(),
     [pending, confirm] = useState<Result>(),
-    [sample, sampleIndex] = useState(-1);
+    [sample, sampleIndex] = useState(typeof sampleText === 'string' ? 0 : -1);
   const [issue, report] = useState('');
   function update(i: number, values: Partial<Step>) {
     set(steps.map((x, j) => (j === i ? { ...x, ...values } : x)));
@@ -410,7 +442,7 @@ export function Lab({
           <h2>测试任务</h2>
           {draft ? (
             <div className="sk-between">
-              <b>{draft.title} · 未安装草稿</b>
+              <b>{draft.title} · {preview ? '安装前试用' : '未安装草稿'}</b>
               <button className="sk-link" onClick={() => update(0, { name: '', version: '' })}>
                 切换已安装技能
               </button>
@@ -636,12 +668,13 @@ export function Lab({
             {data.logs.slice(0, 9).map((l) => (
               <div className="sk-log" key={l.id}>
                 <div>
-                  <b>{l.name}</b>
+                  <b title={l.name}>{data.installed.find(x => x.name === l.name)?.bundle.title
+                    ?? data.catalog.find(x => x.name === l.name)?.title ?? l.name}</b>
                   <small>
-                    {l.mode} · v{l.version} · {when(l.started)}
+                    {l.mode === 'draft' ? '未安装测试' : l.mode} · v{l.version} · {when(l.started)}
                   </small>
                 </div>
-                <small title={l.code}>
+                <small title={l.code} data-status={l.status}>
                   {
                     (
                       {
@@ -650,7 +683,7 @@ export function Lab({
                         cancelled: '已取消',
                         failed: '失败',
                       } as Record<string, string>
-                    )[l.status]
+                    )[l.status] ?? l.status
                   }
                 </small>
               </div>

@@ -79,6 +79,25 @@
 .side-nav .nav-item {gap:13px;padding-inline:13px}
 .side-rail.is-collapsed .nav-item {padding:0}
 .side-nav .nav-item:not(.active) svg {color:var(--faint)}
+.nav-row {position:relative; width:100%; flex:none}
+.nav-glyph {display:grid; place-items:center; flex:none}
+.side-rail:not(.is-collapsed) .nav-row .nav-item {padding-right:32px}
+.nav-row .nav-pin {
+  display:grid; place-items:center; position:absolute; top:50%; right:5px;
+  width:24px; height:24px; translate:0 -50%; border-radius:7px;
+  color:var(--muted); opacity:0; pointer-events:none; transition:opacity .15s, background .15s;
+}
+.nav-row:is(:hover,:has(:focus-visible)) .nav-pin {opacity:1; pointer-events:auto}
+.nav-row .nav-pin:is(:hover,:focus-visible) {background:var(--bg-elev); color:var(--accent)}
+.side-rail:not(.is-collapsed) .nav-row:is(:hover,:focus-within) .nav-item.active::after {opacity:0}
+.nav-row:has(.active) .nav-pin:not(:hover,:focus-visible) {color:var(--muted)}
+.aura-shell[data-scene=plain] .nav-row:has(.active) .nav-pin:not(:hover,:focus-visible) {color:white}
+@media(hover:none) {
+  .nav-row .nav-pin {opacity:1; pointer-events:auto}
+  .side-rail:not(.is-collapsed) .nav-row .nav-item.active::after {display:none}
+}
+.nav-row .nav-item:focus-visible {outline-offset:-2px}
+.nav-row .nav-item:active .nav-glyph {transform:scale(.94)}
 .side-rail .acct-wrap .acct-trigger {background:var(--panel);border:1px solid var(--line);box-shadow:none}
 .side-rail .local-state {margin-inline: 17px; padding-block: 10px; font-size: 12px; border-top:1px solid var(--line);border-bottom:0}
 .side-rail .local-state:hover {color: var(--text)}
@@ -170,6 +189,16 @@
 .aura-shell .app-bar .icon-btn[aria-pressed=false]:hover {background:var(--panel)}
 .aura-shell :is(.field,.ghost-btn,.icon-btn) {transition: border-color .15s, box-shadow .15s, background .15s,color .15s}
 .aura-shell :is(button,summary,a):focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+.workspace-shell main :is(.field,.filter-box,.sk-search,.directory-toolbar input):focus-within {
+  border-color:color-mix(in srgb,var(--accent) 70%,var(--line));
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 12%,transparent);
+}
+.workspace-shell main :is(.primary-btn,.ghost-btn,.accent-btn):active:not(:disabled) {translate:0 1px}
+@media (prefers-reduced-motion:reduce) {
+  .workspace-shell main :is(.primary-btn,.ghost-btn,.accent-btn):active:not(:disabled) {translate:none}
+  .nav-row .nav-pin {transition:none}
+  .nav-row .nav-item:active .nav-glyph {transform:none}
+}
 .aura-shell .finder {width:min(92vw,610px);border-radius:18px}
 .finder [role=option]:has(.finder-hint) {height:62px}
 .finder .finder-hint {display:block;font-size:11px;color:var(--muted);margin-top:3px}
@@ -282,7 +311,7 @@
 }
 .workspace-shell :is(.ct-root > nav,.sk-root > nav,.section-tabs) button[aria-pressed=true]::after {transform:scaleX(1)}
 .workspace-shell :is(.ct-root > nav,.sk-root > nav,.section-tabs) button:hover {color:var(--accent)}
-.workspace-shell :is(.module-scene,.module-empty,.ct-panel,.ct-team article,.sk-card,.sk-pane,.sk-banner) {border-radius:var(--radius)}
+.workspace-shell :is(.module-scene,.module-empty,.ct-panel,.ct-team article,.sk-card,.sk-pane) {border-radius:var(--radius)}
 .workspace-shell .module-empty {
   background:radial-gradient(ellipse 55% 70% at 50% 40%,var(--accent-soft),transparent),var(--bg-elev);
   border:1px solid var(--line); box-shadow:var(--shadow);
@@ -348,66 +377,12 @@
 .sk-categories span {margin-left:3px;font-size:11px;opacity:.82}
 .sk-categories button:hover {border-color:var(--accent)}
 .sk-categories button[aria-pressed=true] {color:white;background:var(--action);border-color:var(--action)}
-.sk-root .sk-grid:not([data-list]) .sk-card {
-  background:linear-gradient(154deg,color-mix(in srgb,var(--skill-color) 12%,var(--bg-elev)),var(--bg-elev) 46%);
-}
-.sk-root .sk-grid:not([data-list]) .sk-mark {
-  width:47px;height:47px;border-radius:14px;
-  filter:none;
-  background:linear-gradient(145deg,color-mix(in srgb,var(--skill-color) 73%,white),var(--skill-color));
-  box-shadow:inset 0 1px 1px #ffffff75,0 6px 15px -6px var(--skill-color);
-}
-.sk-grid:not([data-list]) .sk-mark svg {stroke:white;width:25px;height:25px}
-.sk-root .sk-grid:not([data-list]) .sk-card:hover {border-color:var(--skill-color)}
-.sk-root .sk-grid:not([data-list]) .sk-card footer > small {
-  background:color-mix(in srgb,var(--skill-color) 10%,var(--bg-elev));
-  color:color-mix(in srgb,var(--skill-color) 55%,var(--text));
-  padding:3px 8px;border-radius:7px;
-}
-.sk-root .sk-card .sk-name {font-size:16px;letter-spacing:-.01em}
-.sk-root .sk-card p {font-size:13.5px;line-height:1.7}
-.sk-root .sk-grid:not([data-list]) .sk-card footer {
-  border-top:1px solid var(--line);
-  padding-top:12px;
-}
-.sk-root .sk-banner {
-  background:radial-gradient(ellipse 35% 250% at 74% 27%,#94b7ff80,transparent),
-    linear-gradient(114deg,#403b84,#685ac9 66%,#566acc);
-  border:0; color:white;
-  padding-block:var(--inset);
-  box-shadow:var(--shadow);
-}
-.sk-root .sk-banner :is(.sk-art,.sk-kicker,p) {color:#e8e9ff}
-.sk-root .sk-banner h2 {color:white;font-size:22px}
-.sk-root .sk-banner button {
-  color:#413485;background:white;padding:7px 13px;border-radius:10px;
-  box-shadow:0 4px 12px #221d6e22;
-}
-@container skill (max-width:650px) {
- .sk-root .sk-banner {padding:16px}
- .sk-root .sk-banner h2 {font-size:17px}
- .sk-root .sk-categories {flex-wrap:nowrap;overflow:auto;scrollbar-width:thin;padding-bottom:4px}
- .sk-root .sk-categories button {white-space:nowrap}
-}
 .sk-root .sk-search input {font-size:13px}
 .sk-root .sk-tools :is(.sk-fav-filter,.sk-layout) {background:var(--bg-elev)}
 .sk-root .sk-layout button[aria-pressed=true] {background:var(--accent-soft);box-shadow:none}
 .sk-root .sk-card:hover {box-shadow:var(--lift)}
 .sk-root .sk-grid[data-list] {grid-template-columns:minmax(0,1fr);gap:9px}
 .sk-root .sk-grid[data-list] .sk-card {padding:14px 17px;gap:6px}
-.sk-root .sk-grid[data-list] .sk-name {margin:0}
-@container skill (min-width:640px) {
- .sk-root .sk-grid[data-list] .sk-card {
-   display:grid;
-   grid-template-columns: minmax(120px,150px) minmax(0,1fr) auto;
-   align-items:center; column-gap:16px;
- }
- .sk-grid[data-list] .sk-between {grid-column:1;grid-row:1/4;gap:6px}
- .sk-grid[data-list] .sk-card > :is(p,small,.sk-name) {grid-column:2}
- .sk-grid[data-list] .sk-card footer {grid-column:3;grid-row:1/4;margin:0;max-width:225px; justify-content:flex-end;gap:9px}
- .sk-grid[data-list] .sk-card footer small {display:none}
- .sk-grid[data-list] .sk-card > small br {display:none}
-}
 @media (prefers-reduced-motion:reduce) {
   .aura-shell .nav-label svg,.ct-counters button {transition:none}
 }

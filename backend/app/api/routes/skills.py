@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 from ...models.base import ModelError
 from ...skills import registry, runtime
-from ...skills.catalog import MARKET
+from ...skills.catalog import FEATURED, MARKET
 from ...skills.packages import CATEGORIES, Package, archive, check, imported, parse
 from ...tower import bus, report
 from .tower import operator
@@ -36,6 +36,7 @@ def index():
         return {
             "categories": CATEGORIES,
             "catalog": list(MARKET.values()),
+            "featured": [p.name for p in FEATURED],
             "installed": list(items.values()),
             "projects": report.rows(db, "SELECT id,name FROM projects ORDER BY name"),
             "agents": report.rows(db, "SELECT key,name FROM agents WHERE enabled=1"),

@@ -150,7 +150,7 @@ html[data-scene=ink][data-accent=jade] {--action:light-dark(#336454,#2b7164);--a
     color:var(--text);
     text-shadow:0 1px 6px var(--bg-elev);
   }
-  & :is(.ct-utilization,.sk-banner,.db-map) {background:linear-gradient(125deg,#35574d,#417969);color:white}
+  & :is(.ct-utilization,.db-map) {background:linear-gradient(125deg,#35574d,#417969);color:white}
   & .launch-starter {--tint:var(--accent)}
 }
 [data-theme=dark] .aura-shell[data-scene=ink] .launch::before {
@@ -186,7 +186,6 @@ html[data-scene=plain] {
   & .side-nav .nav-item.active::after, & .starter-figure, & .db-map svg, & .launch-date,
   & .workspace-shell main:has(.module-header,.ct-head,.sk-header)::before {display:none}
   & .workspace-shell main {background:var(--bg)}
-  & .sk-root .sk-banner {background:var(--action);min-height:auto;padding-block:18px}
   & .launch {--head:clamp(86px,13vh,152px);max-width:1240px;margin:auto}
   & .launch-intro h1 {font-size:clamp(22px,3.2cqw,30px);font-weight:600}
   & .quick-composer {border:1px solid var(--line-strong);box-shadow:none;border-radius:14px}

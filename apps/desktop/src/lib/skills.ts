@@ -48,6 +48,7 @@ export type Entry = {
 };
 export type Store = {
   categories: string[];
+  featured?: string[];
   catalog: Skill[];
   installed: Entry[];
   projects: { id: string; name: string }[];

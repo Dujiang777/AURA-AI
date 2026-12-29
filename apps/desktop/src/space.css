@@ -183,7 +183,7 @@ html[data-scene=aurora] {--night-image:url('/aura-aurora.png')}
   }
   & .ct-utilization {background:linear-gradient(139deg,#312e83c7,#235798b8);backdrop-filter:blur(17px);border:1px solid #9aafff57}
   & .ct-metric:hover {box-shadow:0 0 23px -13px var(--metric);border-color:var(--metric)}
-  & .db-map, & .sk-root .sk-banner {
+  & .db-map {
     background:radial-gradient(ellipse at right,#285f935c,transparent 65%),linear-gradient(115deg,#352d76b8,#324d92a1);
     backdrop-filter:blur(20px);border:1px solid #9cc1ff45;
   }
@@ -276,6 +276,6 @@ html[data-scene=aurora][data-theme=dark] {
   & .aura-shell .launch .quick-composer:focus-within {border-color:var(--accent)}
   & .aura-shell .launch-starter {background:linear-gradient(120deg,#10262ad9,#101f30bd)}
   & .aura-shell .launch .recent-head {text-shadow:0 2px 7px #000}
-  & .aura-shell :is(.ct-utilization,.db-map,.sk-banner) {background:linear-gradient(133deg,#1a706abf,#07354fdb);border-color:var(--line-strong)}
+  & .aura-shell :is(.ct-utilization,.db-map) {background:linear-gradient(133deg,#1a706abf,#07354fdb);border-color:var(--line-strong)}
   & .acct-dialog {background:#0b2129f5}
 }

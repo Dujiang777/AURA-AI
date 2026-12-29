@@ -116,58 +116,6 @@
 .sk-link {
   color: var(--accent);
 }
-.sk-banner {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  border-radius: 16px;
-  border: 1px solid color-mix(in srgb, var(--accent) 16%, var(--line));
-  background: linear-gradient(
-    112deg,
-    var(--panel-strong),
-    color-mix(in srgb, var(--accent) 8%, var(--bg-elev))
-  );
-  padding: 23px 28px;
-}
-.sk-banner > div {
-  position: relative;
-  max-width: 70%;
-}
-.sk-banner h2 {
-  font-size: 21px;
-  line-height: 1.5;
-  letter-spacing: -0.035em;
-  margin: 5px 0;
-}
-.sk-banner button {
-  display: inline-flex;
-  gap: 8px;
-  align-items: center;
-  color: var(--accent);
-  font-weight: 550;
-  margin-top: 12px;
-}
-.sk-banner button svg,
-.sk-name svg {
-  transition: transform 0.2s;
-}
-.sk-banner button:hover svg {
-  transform: translateX(4px);
-}
-.sk-art {
-  width: 40%;
-  height: 100%;
-  position: absolute;
-  right: 1%;
-  top: 0;
-  color: var(--accent);
-  pointer-events: none;
-}
-.sk-kicker {
-  font: 600 10px var(--font-mono, monospace);
-  letter-spacing: 0.16em;
-  color: var(--accent);
-}
 .sk-tools strong {
   display: flex;
   align-items: center;
@@ -288,6 +236,7 @@
   border-radius: inherit;
 }
 .sk-name svg {
+  transition: transform .2s;
   color: var(--faint);
   opacity: 0.6;
   flex-shrink: 0;
@@ -315,6 +264,26 @@
 }
 .sk-action {
   flex: none;
+}
+.sk-sheet {
+  max-width:100%;
+  max-height:350px;
+  overflow:auto;
+  border:1px solid var(--line);
+  border-radius:12px;
+}
+.sk-sheet table {width:100%; border-collapse:collapse; font-size:12px; text-align:left}
+.sk-sheet :is(th,td) {padding:9px 11px; min-width:70px; max-width:26em; overflow-wrap:anywhere}
+.sk-sheet th {background:var(--panel); color:var(--muted); white-space:nowrap; font-weight:600}
+.sk-sheet td {border-top:1px solid var(--line)}
+.sk-sheet tr:nth-child(even) {background:var(--panel)}
+.sk-sheet tr:hover td {background:var(--accent-soft)}
+.sk-sheet td:first-child {color:var(--accent); font-variant-numeric:tabular-nums}
+.sk-root .sk-categories .sk-featured[aria-pressed='false'] {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 24%, var(--line));
+  font-weight: 600;
 }
 .sk-installed {
   display: flex;
@@ -530,9 +499,6 @@
   .sk-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .sk-banner h2 {
-    font-size: 18px;
-  }
   .sk-header {
     gap: 12px;
   }
@@ -547,12 +513,6 @@
   .sk-grid,
   .sk-pair {
     grid-template-columns: 1fr;
-  }
-  .sk-art {
-    display: none;
-  }
-  .sk-banner > div {
-    max-width: 100%;
   }
   .sk-search {
     max-width: 100%;
@@ -576,4 +536,259 @@
   .sk-card:hover {
     transform: none;
   }
+}
+/* Skill spotlight: the document tabs remain usable at narrow widths. */
+.aura-shell .workspace-shell main > .sk-root {
+  padding-top: clamp(18px, 2.1cqw, 30px);
+  gap: 18px;
+}
+.aura-shell .workspace-shell .sk-root .sk-header {min-height: 42px}
+.sk-root .sk-header .sk-id h1 {font-size: clamp(22px, 2.5cqi, 28px)}
+.sk-root .sk-header .sk-id small {
+  font-size: 12px;
+  color: var(--muted);
+  padding-left: 12px;
+  border-left: 1px solid var(--line-strong);
+}
+.sk-showcase {
+  --spot: #5960e8;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: clamp(18px, 2cqi, 26px) clamp(20px, 3cqi, 38px);
+  border: 1px solid color-mix(in srgb, var(--spot) 14%, var(--line));
+  border-radius: 20px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 36% 106% at 87% 108%, #4ad9f94d, transparent),
+    radial-gradient(ellipse 38% 170% at 69% 105%, color-mix(in srgb, var(--spot) 34%, transparent), transparent),
+    linear-gradient(110deg, var(--bg-elev), color-mix(in srgb, var(--spot) 14%, var(--bg-elev)));
+  box-shadow: inset 0 1px #ffffff24, 0 5px 14px -10px #35387926;
+}
+.sk-showcase[data-format="XLSX"] {--spot: #07846b}
+.sk-showcase[data-format="PPTX"] {--spot: #ce5b32}
+.sk-showcase::before,
+.sk-showcase::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  mask-image: linear-gradient(100deg, transparent 36%, black);
+}
+.sk-showcase::before {
+  background: radial-gradient(circle, color-mix(in srgb, var(--spot) 21%, transparent) .85px, transparent 1px) 0 0/15px 15px;
+}
+.sk-showcase::after {
+  background: repeating-radial-gradient(ellipse 300px 110px at 74% 87%, transparent 0 36px, #ffffff65 37px, transparent 38px 70px);
+  transform: rotate(-12deg) scale(1.2);
+}
+.sk-intro {max-width: 57%; position: relative; z-index: 1}
+.sk-intro .sk-eyebrow, .sk-intro button, .sk-root .sk-open-detail {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 550;
+}
+.sk-eyebrow {font-size: 12px; color: color-mix(in srgb, var(--spot) 80%, var(--text)); letter-spacing: .04em}
+.sk-intro h2 {font-size: clamp(21px, 2.38cqi, 28px); font-weight: 670; line-height: 1.4; margin: 5px 0}
+.sk-intro p {font-size: 13.5px; text-wrap: pretty}
+.sk-intro .sk-wrap {margin-top: 17px; gap: 16px}
+.sk-open {
+  padding: 8px 15px;
+  border-radius: 10px;
+  color: white;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--spot) 85%, black), var(--spot));
+  box-shadow: 0 4px 10px -5px var(--spot);
+}
+.sk-open:hover {filter: brightness(1.08)}
+.sk-demo {color: var(--muted); min-height: 35px}
+.sk-demo:hover, .sk-open-detail:hover {color: var(--accent)}
+.sk-deck {
+  position: absolute;
+  width: min(40%, 470px);
+  right: 3%;
+  inset-block: 0;
+  display: grid;
+  place-items: center;
+}
+.sk-deck button {
+  --tilt: 0deg;
+  --dist: 0%;
+  --up: 0px;
+  --ink: #5363ed;
+  position: absolute;
+  width: min(32%, 112px);
+  aspect-ratio: .86;
+  transform: translate(var(--dist), var(--up)) rotate(var(--tilt));
+  border-radius: 12px;
+  transition: transform .42s cubic-bezier(.22,.86,.24,1);
+}
+.sk-deck [data-format=XLSX] {--ink: #139870}
+.sk-deck [data-format=PPTX] {--ink: #f06e43}
+.sk-deck [data-position="1"] {--dist: 78%; --tilt: 13deg; --up: 10px}
+.sk-deck [data-position="2"] {--dist: -78%; --tilt: -13deg; --up: 10px}
+.sk-deck [aria-pressed=true] {z-index: 1; --up: -2px; --tilt: -3deg}
+.sk-paper {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  border-radius: inherit;
+  position: absolute;
+  inset: 0;
+  padding: 13%;
+  background: linear-gradient(140deg, white 34%, color-mix(in srgb,var(--ink) 10%,white));
+  border: 1px solid white;
+  color: var(--ink);
+  box-shadow: 0 1px 2px #20367912, 0 16px 32px -10px #19295848, inset 0 -3px 3px #2332710a;
+  transition: transform .24s;
+}
+@container skill (min-width: 831px) {
+  .sk-deck button:hover .sk-paper {transform: translateY(-5px)}
+}
+.sk-paper::after {
+  content: '';
+  position: absolute;
+  top: 10%; right: 10%;
+  width: 22%; height: 8%;
+  border-radius: 4px;
+  background: color-mix(in srgb, currentColor 20%, white);
+}
+.sk-ink {display: grid; width: 100%; gap: 6px; margin-top: 14%}
+.sk-ink i {display: block; height: 5px; background: currentColor; opacity: .2; border-radius: 3px}
+.sk-ink i:first-child {width: 65%; opacity: .72}
+.sk-ink i:last-child {width: 80%}
+[data-format=XLSX] > .sk-paper .sk-ink {grid-template-columns: 1fr 2fr; gap: 4px}
+[data-format=XLSX] > .sk-paper i {height: 16px; width: 100%}
+[data-format=PPTX] > .sk-paper .sk-ink {grid-template-columns: repeat(4,1fr); align-items: end}
+[data-format=PPTX] > .sk-paper i {height: 22px; width: 100%}
+[data-format=PPTX] > .sk-paper i:nth-child(2) {height: 34px; opacity: .5}
+[data-format=PPTX] > .sk-paper i:last-child {height: 44px; opacity: .8}
+.sk-stamp {
+  position: absolute;
+  bottom: 5%;
+  right: 12%;
+  color: white;
+  background: var(--ink);
+  box-shadow: 0 4px 8px -4px var(--ink);
+  padding: 5px 10px;
+  border-radius: 6px;
+  font: 650 12px/1.2 var(--font-sans);
+  letter-spacing: .05em;
+}
+.sk-deck [data-position="2"] .sk-stamp {right: auto; left: 10%}
+.sk-log small[data-status] {display: inline-flex; align-items: center; gap: 6px; flex: none}
+.sk-log small[data-status]::before {content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor}
+.sk-log small[data-status=completed]::before {background: #19a17d}
+.sk-log small[data-status=running]::before {background: var(--accent)}
+.sk-log small[data-status=failed]::before {background: #e06958}
+[data-theme=dark] .sk-showcase::after {opacity: .3}
+[data-theme=dark] .sk-paper {filter: brightness(.86)}
+[data-theme=dark] .sk-eyebrow {color: color-mix(in srgb, var(--spot) 48%, white)}
+
+/* Catalog and installed skills share identity, metadata and action placement. */
+.sk-root .sk-categories {
+  gap: 6px;
+  flex-wrap: nowrap;
+  overflow: auto;
+  scrollbar-width: thin;
+  margin-top: -7px;
+}
+.sk-root .sk-categories button {
+  flex: none;
+  border-color: transparent;
+  background: transparent;
+  font-size: 12.5px;
+  font-weight: 500;
+  border-radius: 9px;
+  padding: 5px 10px;
+}
+.sk-root .sk-categories button:hover {background: var(--panel-strong)}
+.sk-root .sk-categories button[aria-pressed=true] {background: var(--text); color: var(--bg-elev)}
+.sk-root .sk-browser {gap: 8px; scroll-margin: 18px}
+.sk-browser .sk-search {flex: 1; min-width: 164px; max-width: 320px}
+.sk-browser .sk-search input {width: 100%}
+.sk-root .sk-grid {gap: 14px}
+.sk-root .sk-grid .sk-card {
+  padding: clamp(15px,1.55cqi,20px);
+  gap: 12px;
+  box-shadow: 0 2px 4px #20285605;
+  border-radius: 16px;
+}
+.sk-root .sk-card:hover {border-color: color-mix(in srgb, var(--skill-color) 45%, var(--line))}
+.sk-root .sk-card .sk-between {gap: 10px}
+.sk-card .sk-identity {margin-right: auto; min-width: 0}
+.sk-card .sk-identity small {font-size: 11.5px; color: var(--muted); margin-top: 1px}
+.sk-identity small span {margin-inline: 2px; color: var(--faint)}
+.sk-card .sk-name {margin: 0; font-size: 15.5px; gap: 4px; font-weight: 620; line-height: 1.4}
+.sk-identity .sk-name svg {opacity: 0}
+.sk-card:hover .sk-name svg, .sk-name:focus-visible svg {opacity: 1}
+.sk-card .sk-mark {border-radius: 12px}
+.sk-card .sk-fav[aria-pressed=false] {color: var(--faint)}
+.sk-card .sk-fav {flex: none}
+.sk-card .sk-installed {white-space: nowrap}
+.sk-root .sk-grid .sk-card p {font-size: 13px; line-height: 1.7}
+.sk-root .sk-grid:not([data-list]) .sk-card p {min-height: 3.4em; text-wrap: pretty}
+.sk-card footer {margin: 0; padding-top: 11px; border-top: 1px solid var(--line)}
+.sk-root .sk-open-detail {font-size: 12px; color: var(--muted); min-height: 30px}
+.sk-root .sk-open-detail:hover {color: var(--accent)}
+.sk-card .sk-action:not(:disabled) {color: var(--accent); border-color: transparent; background: var(--accent-soft); box-shadow: none; font-weight: 550}
+.sk-card .sk-action:hover:not(:disabled) {background: var(--action); color: white}
+@container skill (min-width: 720px) {
+  .sk-root .sk-grid[data-list] .sk-card {
+    display: grid;
+    grid-template-columns: minmax(255px, 1fr) minmax(0, 1.6fr) auto;
+    align-items: center;
+    column-gap: 22px;
+    row-gap: 5px;
+  }
+  .sk-grid[data-list] .sk-between {grid-column: 1; grid-row: 1/3}
+  .sk-grid[data-list] .sk-card > :is(p,small) {grid-column: 2}
+  .sk-grid[data-list] .sk-card footer {grid-column: 3; grid-row: 1/3; border: 0; padding: 0; justify-content: end}
+  .sk-grid[data-list] .sk-card > small br, .sk-grid[data-list] .sk-open-detail {display: none}
+  .sk-grid[data-list] .sk-card:not(:has(>small)) p {grid-row: 1/3}
+}
+.sk-root .sk-pane {border-radius: 16px; box-shadow: 0 2px 5px #20285606}
+.sk-columns:not(.sk-studio,.sk-lab) > .sk-pane > .sk-between,
+.sk-studio > .sk-pane > h2, .sk-lab > .sk-pane > h2 {
+  padding-bottom: 15px;
+  border-bottom: 1px solid var(--line);
+}
+.sk-pane .sk-line {align-items: baseline; gap: 11px; padding: 5px 0}
+.sk-line span {border-radius: 50%; font-variant-numeric: tabular-nums}
+.sk-line:not(:last-child) span {position: relative}
+.sk-line:not(:last-child) span::after {
+  position: absolute; content: ''; height: 10px; width: 1px; top: 100%; background: var(--line-strong);
+}
+.sk-example {scroll-margin: 24px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 11px; padding-block: 16px; border-block: 1px solid var(--line)}
+.sk-example pre, .sk-studio .sk-code {background: var(--panel); margin: 0}
+.sk-root .sk-pane > label, .sk-pane .sk-pair > label {font-weight: 550; color: var(--text)}
+.sk-root .sk-pane :is(textarea,select,input):not([type=checkbox]) {font-weight: 400; border-radius: 10px}
+.sk-lab .sk-pane > .sk-between:has(.sk-link) {padding: 10px 12px; background: var(--accent-soft); border-radius: 10px; flex-wrap: wrap}
+.sk-root .sk-raw small {margin-bottom: 8px; color: var(--muted)}
+@container skill (max-width: 830px) {
+  .sk-deck {right: 1%; width: 42%}
+  .sk-intro p {font-size: 12px}
+  .sk-root .sk-header .sk-id small {display: none}
+  .sk-ink {gap: 4px; margin-top: 8%}
+  .sk-ink i {height: 3px}
+  .sk-stamp {font-size: 10px; padding: 4px 6px}
+  .sk-root .sk-header .sk-wrap {gap: 6px}
+}
+@container skill (max-width: 625px) {
+  .sk-showcase {display: grid; gap: 14px}
+  .sk-intro {max-width: 100%}
+  .sk-deck {position: static; width: 100%; display: flex; gap: 9px}
+  .sk-deck button {position: static; width: auto; transform: none; aspect-ratio: auto}
+  .sk-deck .sk-paper {display: block; position: static; padding: 0; border: 0; box-shadow: none; background: none}
+  .sk-paper :is(svg,.sk-ink), .sk-paper::after {display: none}
+  .sk-stamp {display: block; position: static; font-size: 11px}
+  .sk-deck button[aria-pressed=false] .sk-stamp {background: var(--panel-strong); color: var(--text); box-shadow: none}
+  .sk-root .sk-header {flex-wrap: wrap}
+  .sk-tools strong {width: 100%}
+}
+@media (prefers-reduced-motion: reduce) {
+  .sk-deck button, .sk-paper, .sk-root .sk-grid .sk-card {transition: none}
+  .sk-deck button:hover .sk-paper, .sk-root .sk-grid .sk-card:hover {transform: none}
 }

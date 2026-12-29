@@ -1,8 +1,20 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { ChevronDown, PanelLeftClose, PanelLeftOpen, SquarePen, RefreshCw } from 'lucide-react';
+import { ChevronDown, PanelLeftClose, PanelLeftOpen, Plus, Pin, PinOff, RefreshCw } from 'lucide-react';
 import { NAV_GROUPS, type ViewKey } from '../lib/nav';
 import { LogoMark } from './Logo';
 import AccountEntry, { type AppearanceProps } from './AccountEntry';
+
+const navigation = NAV_GROUPS.flatMap(group => group.items);
+const pinKey = 'aura.navigation.pins';
+
+function readPins(): ViewKey[] {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(pinKey) || '[]');
+    return Array.isArray(saved)
+      ? [...new Set(saved)].filter((k): k is ViewKey => navigation.some(item => item.key === k))
+      : [];
+  } catch { return []; }
+}
 
 interface Props extends AppearanceProps {
   view: ViewKey;
@@ -31,6 +43,12 @@ export default function Sidebar({
 }: Props) {
   const newChatDisabled = !online || creating;
   const nav = useRef<HTMLElement>(null);
+  const [pins, setPins] = useState(readPins);
+  const moved = useRef<ViewKey | undefined>(undefined);
+  const groups = pins.length ? [
+    { label: '已固定', items: pins.map(key => navigation.find(item => item.key === key)!) },
+    ...NAV_GROUPS.map(g => ({ ...g, items: g.items.filter(item => !pins.includes(item.key)) })),
+  ].filter(g => g.items.length) : NAV_GROUPS;
   const [folded, setFolded] = useState<string[]>(() => {
     try {
       const list = JSON.parse(localStorage.getItem('aura.folds') || '[]');
@@ -42,8 +60,24 @@ export default function Sidebar({
     setFolded(next);
     localStorage.setItem('aura.folds', JSON.stringify(next));
   }
+  function togglePin(key: ViewKey) {
+    const removing = pins.includes(key);
+    const next = removing ? pins.filter(k => k !== key) : [...pins, key];
+    const target = removing ? NAV_GROUPS.find(g => g.items.some(item => item.key === key))?.label : '已固定';
+    if (target && folded.includes(target)) fold(target);
+    moved.current = key;
+    setPins(next);
+    try { localStorage.setItem(pinKey, JSON.stringify(next)); } catch { /* Session only. */ }
+  }
   useLayoutEffect(() => {
-    const parent = NAV_GROUPS.find((g) => g.items.some((item) => item.key === view));
+    if (!moved.current) return;
+    const button = nav.current?.querySelector<HTMLButtonElement>(`[data-place="${moved.current}"] .nav-pin`);
+    button?.focus({ preventScroll: true });
+    button?.scrollIntoView({ block: 'nearest' });
+    moved.current = undefined;
+  }, [pins]);
+  useLayoutEffect(() => {
+    const parent = groups.find((g) => g.items.some((item) => item.key === view));
     if (parent && folded.includes(parent.label)) fold(parent.label);
   }, [view]);
   const previous = useRef<HTMLElement | null>(null);
@@ -103,16 +137,16 @@ export default function Sidebar({
           aria-label="新建对话"
           style={{ padding: collapsed ? 0 : '0 12px', opacity: newChatDisabled ? 0.55 : 1 }}
         >
-          {creating ? <RefreshCw size={15} className="animate-spin" /> : <SquarePen size={16} />}
+          {creating ? <RefreshCw size={15} className="animate-spin" /> : <Plus size={18} />}
           {!collapsed && <span>{creating ? '创建中…' : '新建对话'}</span>}
         </button>
       </div>
 
       {/* 导航 */}
       <nav ref={nav} className="side-nav min-h-0 flex-1 overflow-y-auto" aria-label="工作台导航">
-        {NAV_GROUPS.map((group, index) => (
+        {groups.map((group, index) => (
           <div key={group.label} className="nav-group">
-            {!collapsed && group.items.length > 1 ? (
+            {!collapsed && group.label !== '系统' ? (
               <button type="button" className="nav-label" onClick={() => fold(group.label)}
                 aria-expanded={!folded.includes(group.label)} aria-controls={'nav-group-' + index}>
                 {group.label}<ChevronDown size={13} />
@@ -128,19 +162,28 @@ export default function Sidebar({
               {group.items.map((item) => {
                 const Icon = item.icon;
                 const active = view === item.key;
+                const pinned = pins.includes(item.key);
+                const label = (pinned ? '取消固定' : '固定') + item.label;
                 return (
-                  <button
-                    key={item.key}
-                    type="button"
-                    title={item.label}
-                    aria-label={item.label}
-                    aria-current={active ? 'page' : undefined}
-                    onClick={() => onNavigate(item.key)}
-                    className={`nav-item ${active ? 'active' : ''} ${collapsed ? 'justify-center px-0' : ''}`}
-                  >
-                    <Icon size={18} strokeWidth={1.75} className="shrink-0" />
-                    {!collapsed && <span className="truncate">{item.label}</span>}
-                  </button>
+                  <div className="nav-row" key={item.key} data-place={item.key}>
+                    <button
+                      type="button"
+                      title={item.label}
+                      aria-label={item.label}
+                      aria-current={active ? 'page' : undefined}
+                      onClick={() => onNavigate(item.key)}
+                      className={`nav-item ${active ? 'active' : ''} ${collapsed ? 'justify-center px-0' : ''}`}
+                    >
+                      <span className="nav-glyph"><Icon size={18} strokeWidth={1.75} /></span>
+                      {!collapsed && <span className="truncate">{item.label}</span>}
+                    </button>
+                    {!collapsed && (
+                      <button className="nav-pin" type="button" title={label} aria-label={label}
+                        aria-pressed={pinned} onClick={() => togglePin(item.key)}>
+                        {pinned ? <PinOff size={13} /> : <Pin size={13} />}
+                      </button>
+                    )}
+                  </div>
                 );
               })}
             </div>
@@ -154,7 +197,7 @@ export default function Sidebar({
             className={`pulse-dot h-1.5 w-1.5 shrink-0 rounded-full ${online ? 'bg-ok text-ok' : loading ? 'bg-warn text-warn' : 'bg-danger text-danger'}`}
           />
           <span>{loading ? '正在连接本地服务…' : online ? '本地服务在线' : '本地服务离线'}</span>
-          <span className="mono ml-auto text-[10px] text-faint">v{version || '0.8.10'}</span>
+          <span className="mono ml-auto text-[10px] text-faint">v{version || '0.8.11'}</span>
         </button>
       )}
       <AccountEntry {...{ collapsed, online, version, appearance, onAppearance }} />

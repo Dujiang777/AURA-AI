@@ -137,6 +137,61 @@ def analyze(p, text, workbook):
     return "\n".join(facts)
 
 
+def worksheet_rows(text: str) -> list[list[str]] | None:
+    """Accept only a complete rectangular table. Preserve irregular replies as prose."""
+    rows = []
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        parts = (
+            line.strip()
+            .replace("｜", "|")
+            .removeprefix("|")
+            .removesuffix("|")
+            .split("|")
+        )
+        cells = [v.strip() for v in parts]
+        if not 2 <= len(cells) <= 16 or any(len(v) > 32767 for v in cells):
+            return None
+        if rows and len(cells) != len(rows[0]):
+            return None
+        if len(rows) == 1 and all(re.fullmatch(r":?-{3,}:?", v) for v in cells):
+            continue
+        rows.append(cells)
+    if not 2 <= len(rows) <= 5001 or not all(rows[0]):
+        return None
+    return rows
+
+
+def write_plan(sheet, title: str, rows: list[list[str]]) -> None:
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.utils import get_column_letter
+
+    sheet.title = re.sub(r"[\\/*?:\[\]]", "_", title)[:31] or "清单"
+    sheet.freeze_panes = "A2"
+    sheet.sheet_view.showGridLines = False
+    for col, values in enumerate(zip(*rows, strict=True), 1):
+        width = min(52, max(14, max(len(s) for s in values) * 2 + 4))
+        sheet.column_dimensions[get_column_letter(col)].width = width
+        for idx, value in enumerate(values, 1):
+            cell = sheet.cell(idx, col, value)
+            # Treat every model-generated value as text, including leading "=".
+            cell.data_type = "s"
+            cell.alignment = Alignment(vertical="center", wrap_text=True)
+            cell.font = Font(
+                name="Microsoft YaHei",
+                size=10,
+                bold=idx == 1,
+                color="FFFFFF" if idx == 1 else "21263B",
+            )
+            fill = "5056BD" if idx == 1 else ("F1F4FA" if idx % 2 == 0 else "FFFFFF")
+            cell.fill = PatternFill("solid", fgColor=fill)
+            height = min(400, max(28, 18 * (1 + len(value) * 2 // width) + 10))
+            row = sheet.row_dimensions[idx]
+            row.height = max(row.height or 0, height)
+    sheet.auto_filter.ref = sheet.dimensions
+
+
 def artifact(p, text, facts):
     if not p.artifact:
         return None
@@ -190,12 +245,18 @@ def artifact(p, text, facts):
 
         book = Workbook()
         sheet = book.active
-        sheet.title = "统计与解读"
-        sheet.column_dimensions["A"].width = 100
-        for idx, v in enumerate([*facts.splitlines(), "模型解读", *lines], 1):
-            cell = sheet.cell(idx, 1)
-            cell.value = v[:30000]
-            cell.data_type = "s"
+        rows = worksheet_rows(text) if not p.analysis and not facts else None
+        if rows:
+            write_plan(sheet, p.title, rows)
+        else:
+            sheet.title = "统计与解读" if facts else "原始回答"
+            sheet.column_dimensions["A"].width = 100
+            for idx, v in enumerate(
+                [*facts.splitlines(), "模型解读", *text.splitlines()], 1
+            ):
+                cell = sheet.cell(idx, 1)
+                cell.value = v[:32767]
+                cell.data_type = "s"
         book.save(out)
     elif p.artifact == "html":
         markup = (

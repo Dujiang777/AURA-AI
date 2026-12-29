@@ -1,0 +1,1363 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1460" height="992" viewBox="0 0 1460 992">
+<defs>
+<linearGradient id="spot">
+<stop stop-color="#fcfcff"/>
+<stop offset=".62" stop-color="#dedfff"/>
+<stop offset="1" stop-color="#cbe5ff"/>
+</linearGradient>
+<linearGradient id="accent">
+<stop stop-color="#4267f2"/>
+<stop offset="1" stop-color="#7a4fed"/>
+</linearGradient>
+<linearGradient id="paper" x2="1" y2="1">
+<stop stop-color="#fff"/>
+<stop offset="1" stop-color="#f4f6ff"/>
+</linearGradient>
+</defs>
+<rect x="0" y="0" width="1460" height="992" rx="0" fill="#edf0f7" stroke="none" opacity="1"/>
+<g id="aura-shell-250">
+<g id="side-rail-100">
+<g id="side-brand-5">
+<g id="AURA-1" transform="translate(20 17)">
+<path d="M1 27.5 12.9 4.9c1.33-2.53 4.9-2.53 6.24 0L31 27.5H24L16 11.7 8 27.5H1Z" fill="#24252c"/>
+<path d="M11.7 27.5 16 19l4.3 8.5Z" fill="#6466d8"/>
+</g>
+<g id="STRONG-3">
+<text x="62" y="42.09" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="20" fill="#111b34" font-weight="700">AURA</text>
+<g id="SPAN-2">
+<text x="119.33" y="42.09" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="20" fill="#4751d7" font-weight="700">AI</text>
+</g>
+</g>
+<g id="收起侧栏-4">
+<g transform="translate(196.09 24.5) scale(0.71)" stroke-width="2" fill="none" stroke="#495773" stroke-linecap="round" stroke-linejoin="round">
+<rect width="18" height="18" x="3" y="3" rx="2">
+</rect>
+<path d="M9 3v18">
+</path>
+<path d="m16 15-3-3 3-3">
+</path>
+</g>
+</g>
+</g>
+<g id="mt-3-8">
+<g id="新建对话-7">
+<rect x="16" y="67" width="201.59" height="40" rx="12" fill="#252c43" stroke="#1b2235" opacity="1"/>
+<g transform="translate(75.8 78) scale(0.75)" stroke-width="2" fill="none" stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round">
+<path d="M5 12h14">
+</path>
+<path d="M12 5v14">
+</path>
+</g>
+<g id="SPAN-6">
+<text x="101.8" y="93.09" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="14" fill="#ffffff" font-weight="600">新建对话</text>
+</g>
+</g>
+</g>
+<g id="工作台导航-89">
+<g id="nav-group-35">
+<g id="nav-label-9">
+<text x="22" y="136.7" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="11.5" fill="#67748d" font-weight="600">工作台</text>
+<g transform="translate(201.59 125) scale(0.54)" stroke-width="2" fill="none" stroke="#67748d" stroke-linecap="round" stroke-linejoin="round">
+<path d="m6 9 6 6 6-6">
+</path>
+</g>
+</g>
+<g id="flex-34">
+<g id="nav-row-13">
+<g id="最近对话-12">
+<g id="nav-glyph-10">
+<g transform="translate(24 155.2) scale(0.71)" stroke-width="1.75" fill="none" stroke="#67748d" stroke-linecap="round" stroke-linejoin="round">
+<path d="M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z">
+</path>
+<path d="M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1">
+</path>
+</g>
+</g>
+<g id="truncate-11">
+<text x="55" y="169.97" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13.5" fill="#1c2741" font-weight="500">最近对话</text>
+</g>
+</g>
+</g>
+<g id="nav-row-17">
+<g id="摘录库-16">
+<g id="nav-glyph-14">
+<g transform="translate(24 192.61) scale(0.71)" stroke-width="1.75" fill="none" stroke="#67748d" stroke-linecap="round" stroke-linejoin="round">
+<path d="M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z">
+</path>
+</g>
+</g>
+<g id="truncate-15">
+<text x="55" y="207.37" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13.5" fill="#1c2741" font-weight="500">摘录库</text>
+</g>
+</g>
+</g>
+<g id="nav-row-21">
+<g id="AI 控制塔-20">
+<g id="nav-glyph-18">
+<g transform="translate(24 230.02) scale(0.71)" stroke-width="1.75" fill="none" stroke="#67748d" stroke-linecap="round" stroke-linejoin="round">
+<path d="M19.07 4.93A10 10 0 0 0 6.99 3.34">
+</path>
+<path d="M4 6h.01">
+</path>
+<path d="M2.29 9.62a10 10 0 1 0 19.02-1.27">
+</path>
+<path d="M16.24 7.76a6 6 0 1 0-8.01 8.91">
+</path>
+<path d="M12 18h.01">
+</path>
+<path d="M17.99 11.66a6 6 0 0 1-2.22 5.01">
+</path>
+<circle cx="12" cy="12" r="2">
+</circle>
+<path d="m13.41 10.59 5.66-5.66">
+</path>
+</g>
+</g>
+<g id="truncate-19">
+<text x="55" y="244.78" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13.5" fill="#1c2741" font-weight="500">AI 控制塔</text>
+</g>
+</g>
+</g>
+<g id="nav-row-25">
+<g id="工作空间-24">
+<g id="nav-glyph-22">
+<g transform="translate(24 267.42) scale(0.71)" stroke-width="1.75" fill="none" stroke="#67748d" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z">
+</path>
+<path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12">
+</path>
+<path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17">
+</path>
+</g>
+</g>
+<g id="truncate-23">
+<text x="55" y="282.19" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13.5" fill="#1c2741" font-weight="500">工作空间</text>
+</g>
+</g>
+</g>
+<g id="nav-row-29">
+<g id="项目管理-28">
+<g id="nav-glyph-26">
+<g transform="translate(24 304.83) scale(0.71)" stroke-width="1.75" fill="none" stroke="#67748d" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2">
+</path>
+<path d="M8 10v4">
+</path>
+<path d="M12 10v2">
+</path>
+<path d="M16 10v6">
+</path>
+</g>
+</g>
+<g id="truncate-27">
+<text x="55" y="319.59" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13.5" fill="#1c2741" font-weight="500">项目管理</text>
+</g>
+</g>
+</g>
+<g id="nav-row-33">
+<g id="任务历史-32">
+<g id="nav-glyph-30">
+<g transform="translate(24 342.23) scale(0.71)" stroke-width="1.75" fill="none" stroke="#67748d" stroke-linecap="round" stroke-linejoin="round">
+<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8">
+</path>
+<path d="M3 3v5h5">
+</path>
+<path d="M12 7v5l4 2">
+</path>
+</g>
+</g>
+<g id="truncate-31">
+<text x="55" y="357" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13.5" fill="#1c2741" font-weight="500">任务历史</text>
+</g>
+</g>
+</g>
+</g>
+</g>
+<g id="nav-group-66">
+<g id="nav-label-36">
+<text x="22" y="396.14" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="11.5" fill="#67748d" font-weight="600">智能协作</text>
+<g transform="translate(201.59 384.44) scale(0.54)" stroke-width="2" fill="none" stroke="#67748d" stroke-linecap="round" stroke-linejoin="round">
+<path d="m6 9 6 6 6-6">
+</path>
+</g>
+</g>
+<g id="flex-65">
+<g id="nav-row-40">
+<g id="AI 技能中心-39">
+<rect x="12" y="405.44" width="209.59" height="35.41" rx="11" fill="#ffffff" stroke="none" opacity="1"/>
+<g id="nav-glyph-37">
+<rect x="20" y="410.64" width="25" height="25" rx="8" fill="url(#accent)" stroke="none" opacity="1"/>
+<g transform="translate(24.5 415.14) scale(0.67)" stroke-width="1.75" fill="none" stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round">
+<path d="M10 22V7a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a1 1 0 0 0-1-1H2">
+</path>
+<rect x="14" y="2" width="8" height="8" rx="1">
+</rect>
+</g>
+</g>
+<g id="truncate-38">
+<text x="55" y="429.41" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13.5" fill="#111b34" font-weight="600">AI 技能中心</text>
+</g>
+</g>
+</g>
+<g id="nav-row-44">
+<g id="智能体团队-43">
+<g id="nav-glyph-41">
+<g transform="translate(24 452.05) scale(0.71)" stroke-width="1.75" fill="none" stroke="#67748d" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 8V4H8">
+</path>
+<rect width="16" height="12" x="4" y="8" rx="2">
+</rect>
+<path d="M2 14h2">
+</path>
+<path d="M20 14h2">
+</path>
+<path d="M15 13v2">
+</path>
+<path d="M9 13v2">
+</path>
+</g>
+</g>
+<g id="truncate-42">
+<text x="55" y="466.81" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13.5" fill="#1c2741" font-weight="500">智能体团队</text>
+</g>
+</g>
+</g>
+<g id="nav-row-48">
+<g id="AI 数字员工-47">
+<g id="nav-glyph-45">
+<g transform="translate(24 489.45) scale(0.71)" stroke-width="1.75" fill="none" stroke="#67748d" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 12h.01">
+</path>
+<path d="M16 6V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2">
+</path>
+<path d="M22 13a18.15 18.15 0 0 1-20 0">
+</path>
+<rect width="20" height="14" x="2" y="6" rx="2">
+</rect>
+</g>
+</g>
+<g id="truncate-46">
+<text x="55" y="504.22" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13.5" fill="#1c2741" font-weight="500">AI 数字员工</text>
+</g>
+</g>
+</g>
+<g id="nav-row-52">
+<g id="模型讨论室-51">
+<g id="nav-glyph-49">
+<g transform="translate(24 526.86) scale(0.71)" stroke-width="1.75" fill="none" stroke="#67748d" stroke-linecap="round" stroke-linejoin="round">
+<path d="m13 19 6-6">
+</path>
+<path d="M14.5 17.5 3.586 6.586A2 2 0 0 1 3 5.172V3h2.172a2 2 0 0 1 1.414.586L17.5 14.5">
+</path>
+<path d="m14.828 6.172 2.586-2.586A2 2 0 0 1 18.828 3H21v2.172a2 2 0 0 1-.586 1.414l-2.586 2.586">
+</path>
+<path d="m16 16 4 4">
+</path>
+<path d="m19 21 2-2">
+</path>
+<path d="m5 14 4 4">
+</path>
+<path d="m5 21-2-2">
+</path>
+<path d="M7.5 16.5 4 20">
+</path>
+</g>
+</g>
+<g id="truncate-50">
+<text x="55" y="541.62" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13.5" fill="#1c2741" font-weight="500">模型讨论室</text>
+</g>
+</g>
+</g>
+<g id="nav-row-56">
+<g id="AI 模型竞技场-55">
+<g id="nav-glyph-53">
+<g transform="translate(24 564.27) scale(0.71)" stroke-width="1.75" fill="none" stroke="#67748d" stroke-linecap="round" stroke-linejoin="round">
+<path d="M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2">
+</path>
+<path d="M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2">
+</path>
+<path d="M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3">
+</path>
+<path d="M4 22h16">
+</path>
+<path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z">
+</path>
+<path d="M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3">
+</path>
+</g>
+</g>
+<g id="truncate-54">
+<text x="55" y="579.03" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13.5" fill="#1c2741" font-weight="500">AI 模型竞技场</text>
+</g>
+</g>
+</g>
+<g id="nav-row-60">
+<g id="工作流-59">
+<g id="nav-glyph-57">
+<g transform="translate(24 601.67) scale(0.71)" stroke-width="1.75" fill="none" stroke="#67748d" stroke-linecap="round" stroke-linejoin="round">
+<rect width="8" height="8" x="3" y="3" rx="2">
+</rect>
+<path d="M7 11v4a2 2 0 0 0 2 2h4">
+</path>
+<rect width="8" height="8" x="13" y="13" rx="2">
+</rect>
+</g>
+</g>
+<g id="truncate-58">
+<text x="55" y="616.44" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13.5" fill="#1c2741" font-weight="500">工作流</text>
+</g>
+</g>
+</g>
+<g id="nav-row-64">
+<g id="知识库-63">
+<g id="nav-glyph-61">
+<g transform="translate(24 639.08) scale(0.71)" stroke-width="1.75" fill="none" stroke="#67748d" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 5v16">
+</path>
+<path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z">
+</path>
+</g>
+</g>
+<g id="truncate-62">
+<text x="55" y="653.84" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13.5" fill="#1c2741" font-weight="500">知识库</text>
+</g>
+</g>
+</g>
+</g>
+</g>
+<g id="nav-group-81">
+<g id="nav-label-67">
+<text x="22" y="692.98" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="11.5" fill="#67748d" font-weight="600">能力</text>
+<g transform="translate(201.59 681.28) scale(0.54)" stroke-width="2" fill="none" stroke="#67748d" stroke-linecap="round" stroke-linejoin="round">
+<path d="m6 9 6 6 6-6">
+</path>
+</g>
+</g>
+<g id="flex-80">
+<g id="nav-row-71">
+<g id="工具中心-70">
+<g id="nav-glyph-68">
+<g transform="translate(24 711.48) scale(0.71)" stroke-width="1.75" fill="none" stroke="#67748d" stroke-linecap="round" stroke-linejoin="round">
+<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z">
+</path>
+</g>
+</g>
+<g id="truncate-69">
+<text x="55" y="726.25" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13.5" fill="#1c2741" font-weight="500">工具中心</text>
+</g>
+</g>
+</g>
+<g id="nav-row-75">
+<g id="MCP 管理-74">
+<g id="nav-glyph-72">
+<g transform="translate(24 748.89) scale(0.71)" stroke-width="1.75" fill="none" stroke="#67748d" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 22v-5">
+</path>
+<path d="M15 8V2">
+</path>
+<path d="M17 8a1 1 0 0 1 1 1v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1z">
+</path>
+<path d="M9 8V2">
+</path>
+</g>
+</g>
+<g id="truncate-73">
+<text x="55" y="763.66" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13.5" fill="#1c2741" font-weight="500">MCP 管理</text>
+</g>
+</g>
+</g>
+<g id="nav-row-79">
+<g id="模型中心-78">
+<g id="nav-glyph-76">
+<g transform="translate(24 786.3) scale(0.71)" stroke-width="1.75" fill="none" stroke="#67748d" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 20v2">
+</path>
+<path d="M12 2v2">
+</path>
+<path d="M17 20v2">
+</path>
+<path d="M17 2v2">
+</path>
+<path d="M2 12h2">
+</path>
+<path d="M2 17h2">
+</path>
+<path d="M2 7h2">
+</path>
+<path d="M20 12h2">
+</path>
+<path d="M20 17h2">
+</path>
+<path d="M20 7h2">
+</path>
+<path d="M7 20v2">
+</path>
+<path d="M7 2v2">
+</path>
+<rect x="4" y="4" width="16" height="16" rx="2">
+</rect>
+<rect x="8" y="8" width="8" height="8" rx="1">
+</rect>
+</g>
+</g>
+<g id="truncate-77">
+<text x="55" y="801.06" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13.5" fill="#1c2741" font-weight="500">模型中心</text>
+</g>
+</g>
+</g>
+</g>
+</g>
+<g id="nav-group-88">
+<g id="mx-auto-82">
+<rect x="104.8" y="825.5" width="24" height="1" rx="0" fill="#e0e5f0" stroke="none" opacity="1"/>
+</g>
+<g id="flex-87">
+<g id="nav-row-86">
+<g id="系统设置-85">
+<g id="nav-glyph-83">
+<g transform="translate(24 843.7) scale(0.71)" stroke-width="1.75" fill="none" stroke="#67748d" stroke-linecap="round" stroke-linejoin="round">
+<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915">
+</path>
+<circle cx="12" cy="12" r="3">
+</circle>
+</g>
+</g>
+<g id="truncate-84">
+<text x="55" y="858.47" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13.5" fill="#1c2741" font-weight="500">系统设置</text>
+</g>
+</g>
+</g>
+</g>
+</g>
+</g>
+<g id="local-state-93">
+<g id="pulse-dot-90">
+<rect x="22" y="901" width="6" height="6" rx="3" fill="#127757" stroke="none" opacity="1"/>
+</g>
+<g id="SPAN-91">
+<text x="37" y="909.68" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="12" fill="#495773" font-weight="400">本地服务在线</text>
+</g>
+<g id="mono-92">
+<text x="170.58" y="907.9" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="10" fill="#67748d" font-weight="400">v</text>
+<text x="176.44" y="907.9" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="10" fill="#67748d" font-weight="400">0.8.11</text>
+</g>
+</g>
+<g id="acct-wrap-99">
+<g id="acct-trigger-98">
+<rect x="11" y="926" width="211.59" height="56" rx="13" fill="#ffffff" stroke="#e0e5f0" opacity="1"/>
+<g id="acct-avatar-94">
+<rect x="22" y="938.5" width="31" height="31" rx="15.5" fill="#eeeffb" stroke="#e0e5f0" opacity="1"/>
+<g transform="translate(28.5 945) scale(0.75)" stroke-width="2" fill="none" stroke="#4751d7" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="12" cy="8" r="5">
+</circle>
+<path d="M20 21a8 8 0 0 0-16 0">
+</path>
+</g>
+</g>
+<g id="DIV-97">
+<g id="STRONG-95">
+<text x="64" y="950.53" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13" fill="#111b34" font-weight="700">未登录用户</text>
+</g>
+<g id="SMALL-96">
+<text x="64" y="969.33" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="11" fill="#495773" font-weight="400">登录账户</text>
+</g>
+</g>
+<g transform="translate(196.59 946.5) scale(0.63)" stroke-width="2" fill="none" stroke="#495773" stroke-linecap="round" stroke-linejoin="round">
+<path d="m7 15 5 5 5-5">
+</path>
+<path d="m7 9 5-5 5 5">
+</path>
+</g>
+</g>
+</g>
+</g>
+<g id="workspace-shell-249">
+<rect x="233.59" y="9" width="1217.41" height="974" rx="19" fill="#f6f8fd" stroke="#e5e6e9" opacity="1"/>
+<g id="app-bar-121">
+<rect x="234.59" y="10" width="1215.41" height="58" rx="0" fill="#ffffff" stroke="none" opacity="1"/>
+<g id="trail-buttons-103">
+<g id="后退-101">
+<g transform="translate(257.31 30.5) scale(0.67)" stroke-width="2" fill="none" stroke="#495773" stroke-linecap="round" stroke-linejoin="round">
+<path d="m15 18-6-6 6-6">
+</path>
+</g>
+</g>
+<g id="前进-102">
+<g transform="translate(282.31 30.5) scale(0.67)" stroke-width="2" fill="none" stroke="#495773" stroke-linecap="round" stroke-linejoin="round">
+<path d="m9 18 6-6-6-6">
+</path>
+</g>
+</g>
+</g>
+<g id="view-path-106">
+<g id="SPAN-104">
+<text x="310.81" y="44.18" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="12" fill="#67748d" font-weight="400">智能协作</text>
+</g>
+<g transform="translate(366.81 32) scale(0.54)" stroke-width="2" fill="none" stroke="#67748d" stroke-linecap="round" stroke-linejoin="round">
+<path d="m9 18 6-6-6-6">
+</path>
+</g>
+<g id="truncate-105">
+<text x="387.81" y="44.28" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13" fill="#111b34" font-weight="600">AI 技能中心</text>
+</g>
+</g>
+<g id="工作模式切换-109">
+<rect x="721.8" y="20" width="241" height="37" rx="18.5" fill="#f4f5f8" stroke="#e0e5f0" opacity="1"/>
+<g id="segmented-item-107">
+<rect x="725.8" y="24" width="116" height="30" rx="15" fill="#ffffff" stroke="none" opacity="1"/>
+<g transform="translate(739.8 31.5) scale(0.63)" stroke-width="2" fill="none" stroke="#4751d7" stroke-linecap="round" stroke-linejoin="round">
+<rect x="16" y="16" width="6" height="6" rx="1">
+</rect>
+<rect x="2" y="16" width="6" height="6" rx="1">
+</rect>
+<rect x="9" y="2" width="6" height="6" rx="1">
+</rect>
+<path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3">
+</path>
+<path d="M12 12V8">
+</path>
+</g>
+<text x="762.8" y="44.78" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13" fill="#4751d7" font-weight="600">智能体协作</text>
+</g>
+<g id="segmented-item-108">
+<g transform="translate(856.8 31.5) scale(0.63)" stroke-width="2" fill="none" stroke="#495773" stroke-linecap="round" stroke-linejoin="round">
+<path d="M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z">
+</path>
+<path d="M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1">
+</path>
+</g>
+<text x="879.8" y="44.78" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13" fill="#495773" font-weight="400">多模型讨论</text>
+</g>
+</g>
+<g id="快速查找-112">
+<rect x="1039.36" y="22" width="117.42" height="33" rx="10" fill="#f6f8fd" stroke="#e0e5f0" opacity="1"/>
+<g transform="translate(1049.36 30.5) scale(0.67)" stroke-width="2" fill="none" stroke="#495773" stroke-linecap="round" stroke-linejoin="round">
+<path d="m21 21-4.34-4.34">
+</path>
+<circle cx="11" cy="11" r="8">
+</circle>
+</g>
+<g id="SPAN-110">
+<text x="1074.36" y="43.8" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="12.5" fill="#495773" font-weight="400">搜索</text>
+</g>
+<g id="KBD-111">
+<rect x="1108.36" y="30" width="38.42" height="17" rx="5" fill="#ffffff" stroke="#e0e5f0" opacity="1"/>
+<text x="1114.36" y="43.83" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="11" fill="#67748d" font-weight="400">Ctrl K</text>
+</g>
+</g>
+<g id="重新检测本地服务-113">
+<g transform="translate(1170.28 31) scale(0.63)" stroke-width="2" fill="none" stroke="#495773" stroke-linecap="round" stroke-linejoin="round">
+<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8">
+</path>
+<path d="M21 3v5h-5">
+</path>
+<path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16">
+</path>
+<path d="M8 16H3v5">
+</path>
+</g>
+</g>
+<g id="flex-120">
+<g id="专注模式-114">
+<g transform="translate(1215.28 31) scale(0.63)" stroke-width="2" fill="none" stroke="#495773" stroke-linecap="round" stroke-linejoin="round">
+<path d="M8 3H5a2 2 0 0 0-2 2v3">
+</path>
+<path d="M21 8V5a2 2 0 0 0-2-2h-3">
+</path>
+<path d="M3 16v3a2 2 0 0 0 2 2h3">
+</path>
+<path d="M16 21h3a2 2 0 0 0 2-2v-3">
+</path>
+</g>
+</g>
+<g id="工作台主题-116">
+<g transform="translate(1249.78 30.5) scale(0.67)" stroke-width="2" fill="none" stroke="#495773" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z">
+</path>
+<circle cx="13.5" cy="6.5" r=".5" fill="currentColor">
+</circle>
+<circle cx="17.5" cy="10.5" r=".5" fill="currentColor">
+</circle>
+<circle cx="6.5" cy="12.5" r=".5" fill="currentColor">
+</circle>
+<circle cx="8.5" cy="7.5" r=".5" fill="currentColor">
+</circle>
+</g>
+<g id="SPAN-115">
+<text x="1272.78" y="44.18" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="12" fill="#495773" font-weight="400">主题</text>
+</g>
+</g>
+<g id="切换主题-117">
+<g transform="translate(1315.78 30.5) scale(0.67)" stroke-width="2" fill="none" stroke="#495773" stroke-linecap="round" stroke-linejoin="round">
+<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401">
+</path>
+</g>
+</g>
+<g id="任务面板-119">
+<rect x="1340.78" y="22" width="91" height="33" rx="6" fill="none" stroke="#e0e5f0" opacity="1"/>
+<g transform="translate(1350.78 30.5) scale(0.67)" stroke-width="2" fill="none" stroke="#495773" stroke-linecap="round" stroke-linejoin="round">
+<rect width="18" height="18" x="3" y="3" rx="2">
+</rect>
+<path d="M15 3v18">
+</path>
+</g>
+<g id="SPAN-118">
+<text x="1373.78" y="44.18" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="12" fill="#495773" font-weight="400">任务面板</text>
+</g>
+</g>
+</g>
+</g>
+<g id="min-h-0-248">
+<rect x="234.59" y="68" width="1215.41" height="914" rx="0" fill="#f6f8fd" stroke="none" opacity="1"/>
+<g id="sk-root-247">
+<g id="sk-header-129">
+<g id="header-wave-122">
+<path stroke="#7366ea" opacity="0.18" fill="none" stroke-width=".9" d="M600 142 C755 147 777 62 845 88 S951 185 1028 111 S1203 107 1335 94"/>
+<path stroke="#56adc7" opacity="0.15" fill="none" stroke-width=".9" d="M655 140 C774 131 847 64 921 89 S1001 182 1098 115 S1237 103 1320 85"/>
+<path stroke="#7366ea" opacity="0.18" fill="none" stroke-width=".9" d="M600 143 C755 146 777 63 845 89 S951 183 1028 112.8 S1203 108 1335 95"/>
+<path stroke="#56adc7" opacity="0.15" fill="none" stroke-width=".9" d="M655 139 C774 132 847 65 921 90 S1001 181 1098 114 S1237 104 1320 86"/>
+<path stroke="#7366ea" opacity="0.18" fill="none" stroke-width=".9" d="M600 144 C755 145 777 64 845 90 S951 181 1028 114.6 S1203 109 1335 96"/>
+<path stroke="#56adc7" opacity="0.15" fill="none" stroke-width=".9" d="M655 138 C774 133 847 66 921 91 S1001 180 1098 113 S1237 105 1320 87"/>
+<path stroke="#7366ea" opacity="0.18" fill="none" stroke-width=".9" d="M600 145 C755 144 777 65 845 91 S951 179 1028 116.4 S1203 110 1335 97"/>
+<path stroke="#56adc7" opacity="0.15" fill="none" stroke-width=".9" d="M655 137 C774 134 847 67 921 92 S1001 179 1098 112 S1237 106 1320 88"/>
+<path stroke="#7366ea" opacity="0.18" fill="none" stroke-width=".9" d="M600 146 C755 143 777 66 845 92 S951 177 1028 118.2 S1203 111 1335 98"/>
+<path stroke="#56adc7" opacity="0.15" fill="none" stroke-width=".9" d="M655 136 C774 135 847 68 921 93 S1001 178 1098 111 S1237 107 1320 89"/>
+<path stroke="#7366ea" opacity="0.18" fill="none" stroke-width=".9" d="M600 147 C755 142 777 67 845 93 S951 175 1028 120 S1203 112 1335 99"/>
+<path stroke="#56adc7" opacity="0.15" fill="none" stroke-width=".9" d="M655 135 C774 136 847 69 921 94 S1001 177 1098 110 S1237 108 1320 90"/>
+<path stroke="#7366ea" opacity="0.18" fill="none" stroke-width=".9" d="M600 148 C755 141 777 68 845 94 S951 173 1028 121.8 S1203 113 1335 100"/>
+<path stroke="#56adc7" opacity="0.15" fill="none" stroke-width=".9" d="M655 134 C774 137 847 70 921 95 S1001 176 1098 109 S1237 109 1320 91"/>
+<path stroke="#7366ea" opacity="0.18" fill="none" stroke-width=".9" d="M600 149 C755 140 777 69 845 95 S951 171 1028 123.6 S1203 114 1335 101"/>
+<path stroke="#56adc7" opacity="0.15" fill="none" stroke-width=".9" d="M655 133 C774 138 847 71 921 96 S1001 175 1098 108 S1237 110 1320 92"/>
+<path stroke="#7366ea" opacity="0.18" fill="none" stroke-width=".9" d="M600 150 C755 139 777 70 845 96 S951 169 1028 125.4 S1203 115 1335 102"/>
+<path stroke="#56adc7" opacity="0.15" fill="none" stroke-width=".9" d="M655 132 C774 139 847 72 921 97 S1001 174 1098 107 S1237 111 1320 93"/>
+<path stroke="#7366ea" opacity="0.18" fill="none" stroke-width=".9" d="M600 151 C755 138 777 71 845 97 S951 167 1028 127.2 S1203 116 1335 103"/>
+<path stroke="#56adc7" opacity="0.15" fill="none" stroke-width=".9" d="M655 131 C774 140 847 73 921 98 S1001 173 1098 106 S1237 112 1320 94"/>
+<path stroke="#7366ea" opacity="0.18" fill="none" stroke-width=".9" d="M600 152 C755 137 777 72 845 98 S951 165 1028 129 S1203 117 1335 104"/>
+<path stroke="#56adc7" opacity="0.15" fill="none" stroke-width=".9" d="M655 130 C774 141 847 74 921 99 S1001 172 1098 105 S1237 113 1320 95"/>
+<path stroke="#7366ea" opacity="0.18" fill="none" stroke-width=".9" d="M600 153 C755 136 777 73 845 99 S951 163 1028 130.8 S1203 118 1335 105"/>
+<path stroke="#56adc7" opacity="0.15" fill="none" stroke-width=".9" d="M655 129 C774 142 847 75 921 100 S1001 171 1098 104 S1237 114 1320 96"/>
+<path stroke="#7366ea" opacity="0.18" fill="none" stroke-width=".9" d="M600 154 C755 135 777 74 845 100 S951 161 1028 132.6 S1203 119 1335 106"/>
+<path stroke="#56adc7" opacity="0.15" fill="none" stroke-width=".9" d="M655 128 C774 143 847 76 921 101 S1001 170 1098 103 S1237 115 1320 97"/>
+<path stroke="#7366ea" opacity="0.18" fill="none" stroke-width=".9" d="M600 155 C755 134 777 75 845 101 S951 159 1028 134.4 S1203 120 1335 107"/>
+<path stroke="#56adc7" opacity="0.15" fill="none" stroke-width=".9" d="M655 127 C774 144 847 77 921 102 S1001 169 1098 102 S1237 116 1320 98"/>
+<path stroke="#7366ea" opacity="0.18" fill="none" stroke-width=".9" d="M600 156 C755 133 777 76 845 102 S951 157 1028 136.2 S1203 121 1335 108"/>
+<path stroke="#56adc7" opacity="0.15" fill="none" stroke-width=".9" d="M655 126 C774 145 847 78 921 103 S1001 168 1098 101 S1237 117 1320 99"/>
+</g>
+<g id="sk-id-125">
+<g id="H1-123">
+<text x="277.13" y="126.14" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="26.224" fill="#111b34" font-weight="700">AI 技能中心</text>
+</g>
+<g id="SMALL-124">
+<text x="434.56" y="121.21" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="14" fill="#495773" font-weight="400">已安装</text>
+<text x="480.41" y="121.21" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="14" fill="#495773" font-weight="400">1</text>
+<text x="487.95" y="121.21" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="14" fill="#495773" font-weight="400"> 项</text>
+</g>
+</g>
+<g id="sk-wrap-128">
+<g id="ghost-btn-126">
+<rect x="1200.47" y="97.02" width="99" height="35" rx="10" fill="#ffffff" stroke="#e0e5f0" opacity="1"/>
+<g transform="translate(1213.47 107.52) scale(0.58)" stroke-width="2" fill="none" stroke="#495773" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 3v12">
+</path>
+<path d="m17 8-5-5-5 5">
+</path>
+<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4">
+</path>
+</g>
+<text x="1234.47" y="119.63" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13" fill="#495773" font-weight="500">导入技能</text>
+</g>
+<g id="primary-btn-127">
+<rect x="1307.47" y="97.02" width="100" height="35" rx="10" fill="url(#accent)" stroke="#4649c5" opacity="1"/>
+<g transform="translate(1320.47 107.02) scale(0.63)" stroke-width="2" fill="none" stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round">
+<path d="M5 12h14">
+</path>
+<path d="M12 5v14">
+</path>
+</g>
+<text x="1342.47" y="119.63" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13" fill="#ffffff" font-weight="500">创建技能</text>
+</g>
+</g>
+</g>
+<g id="技能中心分区-135">
+<rect x="277.13" y="191.52" width="1130.34" height="1" rx="0" fill="#e0e5f0" stroke="none" opacity="1"/>
+<g id="BUTTON-130">
+<rect x="277.13" y="188.52" width="78" height="3" rx="1" fill="url(#accent)" stroke="none" opacity="1"/>
+<g transform="translate(278.13 161.02) scale(0.63)" stroke-width="2" fill="none" stroke="#4751d7" stroke-linecap="round" stroke-linejoin="round">
+<path d="M15 21v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5">
+</path>
+<path d="M17.774 10.31a1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.451 0 1.12 1.12 0 0 0-1.548 0 2.5 2.5 0 0 1-3.452 0 1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.77-3.248l2.889-4.184A2 2 0 0 1 7 2h10a2 2 0 0 1 1.653.873l2.895 4.192a2.5 2.5 0 0 1-3.774 3.244">
+</path>
+<path d="M4 10.95V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8.05">
+</path>
+</g>
+<text x="300.13" y="174.11" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13.5" fill="#4751d7" font-weight="600">技能市场</text>
+</g>
+<g id="BUTTON-131">
+<g transform="translate(379.86 161.02) scale(0.63)" stroke-width="2" fill="none" stroke="#495773" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 22V12">
+</path>
+<path d="m16 17 2 2 4-4">
+</path>
+<path d="M21 11.127V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.729l7 4a2 2 0 0 0 2 .001l1.32-.753">
+</path>
+<path d="M3.29 7 12 12l8.71-5">
+</path>
+<path d="m7.5 4.27 8.997 5.148">
+</path>
+</g>
+<text x="401.86" y="174.11" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13.5" fill="#495773" font-weight="500">已安装技能</text>
+</g>
+<g id="BUTTON-132">
+<g transform="translate(495.09 161.02) scale(0.63)" stroke-width="2" fill="none" stroke="#495773" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 5v16">
+</path>
+<path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z">
+</path>
+</g>
+<text x="517.09" y="174.11" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13.5" fill="#495773" font-weight="500">技能详情</text>
+</g>
+<g id="BUTTON-133">
+<g transform="translate(596.83 161.02) scale(0.63)" stroke-width="2" fill="none" stroke="#495773" stroke-linecap="round" stroke-linejoin="round">
+<path d="M13 21h8">
+</path>
+<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z">
+</path>
+</g>
+<text x="618.83" y="174.11" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13.5" fill="#495773" font-weight="500">技能创建器</text>
+</g>
+<g id="BUTTON-134">
+<g transform="translate(712.06 161.02) scale(0.63)" stroke-width="2" fill="none" stroke="#495773" stroke-linecap="round" stroke-linejoin="round">
+<path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2">
+</path>
+<path d="M6.453 15h11.094">
+</path>
+<path d="M8.5 2h7">
+</path>
+</g>
+<text x="734.06" y="174.11" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13.5" fill="#495773" font-weight="500">测试实验室</text>
+</g>
+</g>
+<g id="精选技能示例-146">
+<rect x="277.13" y="210.52" width="1130.34" height="195.16" rx="20" fill="url(#spot)" stroke="#cdd2ef" opacity="1"/>
+<g id="sk-intro-142">
+<g id="sk-eyebrow-136">
+<g transform="translate(312.03 236.2) scale(0.63)" stroke-width="2" fill="none" stroke="#4b52c4" stroke-linecap="round" stroke-linejoin="round">
+<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z">
+</path>
+<path d="M14 2v5a1 1 0 0 0 1 1h5">
+</path>
+<path d="M10 9H8">
+</path>
+<path d="M16 13H8">
+</path>
+<path d="M16 17H8">
+</path>
+</g>
+<text x="334.03" y="248.79" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="12" fill="#4b52c4" font-weight="600">技能精选 ·</text>
+<text x="394.89" y="248.79" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="12" fill="#4b52c4" font-weight="600">DOCX</text>
+</g>
+<g id="H2-137">
+<text x="312.03" y="292.78" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="26.9022" fill="#111b34" font-weight="700">把会议记录整理成行动清单</text>
+</g>
+<g id="P-138">
+<text x="312.03" y="322.05" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13.5" fill="#495773" font-weight="400">把会议速记或转写稿整理成决议、负责人、截止日期和待确认事项。</text>
+</g>
+<g id="sk-wrap-141">
+<g id="sk-open-139">
+<rect x="312.03" y="345.28" width="104" height="36.8" rx="10" fill="url(#accent)" stroke="none" opacity="1"/>
+<text x="327.03" y="368.82" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13" fill="#ffffff" font-weight="600">查看示例</text>
+<g transform="translate(386.03 356.17) scale(0.63)" stroke-width="2" fill="none" stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round">
+<path d="M5 12h14">
+</path>
+<path d="m12 5 7 7-7 7">
+</path>
+</g>
+</g>
+<g id="sk-demo-140">
+<g transform="translate(432.03 356.17) scale(0.63)" stroke-width="2" fill="none" stroke="#495773" stroke-linecap="round" stroke-linejoin="round">
+<path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2">
+</path>
+<path d="M6.453 15h11.094">
+</path>
+<path d="M8.5 2h7">
+</path>
+</g>
+<text x="454.03" y="368.8" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13" fill="#495773" font-weight="600">试用技能</text>
+</g>
+</g>
+</g>
+<g id="PPTX-143" transform="translate(1002.96 254.09) rotate(-13 56 65)">
+<rect x="2" y="6" width="112" height="130" rx="12" fill="#283d87" stroke="none" opacity="0.085"/>
+<rect x="0" y="0" width="112" height="130" rx="12" fill="url(#paper)" stroke="#ffffff" opacity="1"/>
+<rect x="76" y="12" width="23" height="10" rx="4" fill="#ea683a" stroke="none" opacity="0.18"/>
+<g transform="translate(14 15)" fill="none" stroke="#ea683a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+<path d="M2 3h20">
+</path>
+<path d="M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3">
+</path>
+<path d="m7 21 5-5 5 5">
+</path>
+</g>
+<rect x="12" y="68" width="16" height="25" rx="3" fill="#ea683a" stroke="none" opacity="0.33"/>
+<rect x="33" y="59" width="16" height="34" rx="3" fill="#ea683a" stroke="none" opacity="0.5"/>
+<rect x="54" y="71" width="16" height="22" rx="3" fill="#ea683a" stroke="none" opacity="0.67"/>
+<rect x="75" y="50" width="16" height="43" rx="3" fill="#ea683a" stroke="none" opacity="0.8400000000000001"/>
+<rect x="11" y="99" width="54" height="24" rx="6" fill="#ea683a" stroke="none" opacity="1"/>
+<text x="20" y="116" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="12" fill="white" font-weight="700">PPTX</text>
+</g>
+<g id="XLSX-144" transform="translate(1178.96 254.09) rotate(13 56 65)">
+<rect x="2" y="6" width="112" height="130" rx="12" fill="#283d87" stroke="none" opacity="0.085"/>
+<rect x="0" y="0" width="112" height="130" rx="12" fill="url(#paper)" stroke="#ffffff" opacity="1"/>
+<rect x="76" y="12" width="23" height="10" rx="4" fill="#119771" stroke="none" opacity="0.18"/>
+<g transform="translate(14 15)" fill="none" stroke="#119771" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+<rect width="18" height="18" x="3" y="3" rx="2" ry="2">
+</rect>
+<line x1="3" x2="21" y1="9" y2="9">
+</line>
+<line x1="3" x2="21" y1="15" y2="15">
+</line>
+<line x1="9" x2="9" y1="9" y2="21">
+</line>
+<line x1="15" x2="15" y1="9" y2="21">
+</line>
+</g>
+<rect x="14" y="50" width="26" height="17" rx="3" fill="#119771" stroke="none" opacity="0.85"/>
+<rect x="44" y="50" width="52" height="17" rx="3" fill="#119771" stroke="none" opacity="0.24"/>
+<rect x="14" y="71" width="26" height="17" rx="3" fill="#119771" stroke="none" opacity="0.24"/>
+<rect x="44" y="71" width="52" height="17" rx="3" fill="#119771" stroke="none" opacity="0.24"/>
+<rect x="46" y="99" width="54" height="24" rx="6" fill="#119771" stroke="none" opacity="1"/>
+<text x="55" y="116" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="12" fill="white" font-weight="700">XLSX</text>
+</g>
+<g id="DOCX-145" transform="translate(1090.96 242.09) rotate(-3 56 65)">
+<rect x="2" y="6" width="112" height="130" rx="12" fill="#283d87" stroke="none" opacity="0.085"/>
+<rect x="0" y="0" width="112" height="130" rx="12" fill="url(#paper)" stroke="#ffffff" opacity="1"/>
+<rect x="76" y="12" width="23" height="10" rx="4" fill="#525ce5" stroke="none" opacity="0.18"/>
+<g transform="translate(14 15)" fill="none" stroke="#525ce5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z">
+</path>
+<path d="M14 2v5a1 1 0 0 0 1 1h5">
+</path>
+<path d="M10 9H8">
+</path>
+<path d="M16 13H8">
+</path>
+<path d="M16 17H8">
+</path>
+</g>
+<rect x="15" y="50" width="49" height="5" rx="2" fill="#525ce5" stroke="none" opacity="0.75"/>
+<rect x="15" y="61" width="80" height="5" rx="2" fill="#525ce5" stroke="none" opacity="0.19"/>
+<rect x="15" y="72" width="80" height="5" rx="2" fill="#525ce5" stroke="none" opacity="0.19"/>
+<rect x="15" y="83" width="63" height="5" rx="2" fill="#525ce5" stroke="none" opacity="0.19"/>
+<rect x="46" y="99" width="54" height="24" rx="6" fill="#525ce5" stroke="none" opacity="1"/>
+<text x="55" y="116" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="12" fill="white" font-weight="700">DOCX</text>
+</g>
+</g>
+<g id="sk-tools-156">
+<g id="STRONG-148">
+<text x="277.13" y="448.33" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="16" fill="#111b34" font-weight="600">探索技能</text>
+<g id="SMALL-147">
+<rect x="349.17" y="429.97" width="26.86" height="22.39" rx="7" fill="#f4f5f8" stroke="none" opacity="1"/>
+<text x="356.17" y="446.65" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="12" fill="#67748d" font-weight="600">12</text>
+</g>
+</g>
+<g id="sk-search-150">
+<rect x="815.47" y="423.67" width="320" height="35" rx="10" fill="#ffffff" stroke="#e0e5f0" opacity="1"/>
+<g transform="translate(827.47 433.67) scale(0.57)" stroke-width="2" fill="none" stroke="#67748d" stroke-linecap="round" stroke-linejoin="round">
+<path d="m21 21-4.34-4.34">
+</path>
+<circle cx="11" cy="11" r="8">
+</circle>
+</g>
+<g id="搜索技能-149">
+<text x="853.27" y="445.16" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="12" fill="#798598" font-weight="400">搜索技能、作者或关键词</text>
+</g>
+</g>
+<g id="技能分类-151">
+<rect x="1143.47" y="423.67" width="116" height="35" rx="10" fill="#ffffff" stroke="#e0e5f0" opacity="1"/>
+<text x="1153.47" y="445.17" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="12" fill="#465273" font-weight="500">团队精选 · 12</text>
+</g>
+<g id="sk-fav-filter-152">
+<rect x="1267.47" y="424.17" width="66" height="34" rx="9" fill="#ffffff" stroke="#e0e5f0" opacity="1"/>
+<g transform="translate(1278.47 434.17) scale(0.58)" stroke-width="2" fill="none" stroke="#495773" stroke-linecap="round" stroke-linejoin="round">
+<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z">
+</path>
+</g>
+<text x="1298.47" y="446.26" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="12" fill="#495773" font-weight="400">收藏</text>
+</g>
+<g id="sk-layout-155">
+<rect x="1341.47" y="424.17" width="66" height="34" rx="9" fill="#ffffff" stroke="#e0e5f0" opacity="1"/>
+<g id="网格视图-153">
+<rect x="1345.47" y="428.17" width="28" height="26" rx="6" fill="#eeeffb" stroke="none" opacity="1"/>
+<g transform="translate(1351.97 433.67) scale(0.63)" stroke-width="2" fill="none" stroke="#4751d7" stroke-linecap="round" stroke-linejoin="round">
+<rect width="7" height="7" x="3" y="3" rx="1">
+</rect>
+<rect width="7" height="7" x="14" y="3" rx="1">
+</rect>
+<rect width="7" height="7" x="14" y="14" rx="1">
+</rect>
+<rect width="7" height="7" x="3" y="14" rx="1">
+</rect>
+</g>
+</g>
+<g id="列表视图-154">
+<g transform="translate(1381.97 433.67) scale(0.63)" stroke-width="2" fill="none" stroke="#495773" stroke-linecap="round" stroke-linejoin="round">
+<rect width="18" height="18" x="3" y="3" rx="2">
+</rect>
+<path d="M21 9H3">
+</path>
+<path d="M21 15H3">
+</path>
+</g>
+</g>
+</g>
+</g>
+<g id="常用技能分类-173">
+<g id="BUTTON-158">
+<text x="288.13" y="491.35" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="12.5" fill="#495773" font-weight="500">全部</text>
+<g id="SPAN-157">
+<text x="319.56" y="491.5" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="11" fill="#495773" font-weight="500">20</text>
+</g>
+</g>
+<g id="sk-featured-160">
+<rect x="348.78" y="469.67" width="90.66" height="32" rx="9" fill="#111b34" stroke="none" opacity="1"/>
+<text x="359.78" y="491.35" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="12.5" fill="#ffffff" font-weight="500">团队精选</text>
+<g id="SPAN-159">
+<text x="416.22" y="491.5" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="11" fill="#ffffff" font-weight="500">12</text>
+</g>
+</g>
+<g id="BUTTON-162">
+<text x="456.44" y="491.35" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="12.5" fill="#495773" font-weight="500">文档处理</text>
+<g id="SPAN-161">
+<text x="512.88" y="491.5" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="11" fill="#495773" font-weight="500">4</text>
+</g>
+</g>
+<g id="BUTTON-164">
+<text x="546.98" y="491.35" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="12.5" fill="#495773" font-weight="500">内容创作</text>
+<g id="SPAN-163">
+<text x="603.42" y="491.5" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="11" fill="#495773" font-weight="500">3</text>
+</g>
+</g>
+<g id="BUTTON-166">
+<text x="637.53" y="491.35" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="12.5" fill="#495773" font-weight="500">编程开发</text>
+<g id="SPAN-165">
+<text x="693.97" y="491.5" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="11" fill="#495773" font-weight="500">2</text>
+</g>
+</g>
+<g id="BUTTON-168">
+<text x="728.08" y="491.35" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="12.5" fill="#495773" font-weight="500">PPT 制作</text>
+<g id="SPAN-167">
+<text x="784.47" y="491.5" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="11" fill="#495773" font-weight="500">2</text>
+</g>
+</g>
+<g id="BUTTON-170">
+<text x="818.58" y="491.35" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="12.5" fill="#495773" font-weight="500">网站开发</text>
+<g id="SPAN-169">
+<text x="875.02" y="491.5" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="11" fill="#495773" font-weight="500">1</text>
+</g>
+</g>
+<g id="BUTTON-172">
+<text x="909.13" y="491.35" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="12.5" fill="#495773" font-weight="500">Excel 自动化</text>
+<g id="SPAN-171">
+<text x="984.88" y="491.5" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="11" fill="#495773" font-weight="500">1</text>
+</g>
+</g>
+</g>
+<g id="sk-grid-246">
+<g id="sk-card-185">
+<rect x="277.13" y="519.67" width="367.44" height="194.45" rx="16" fill="#ffffff" stroke="#e0e5f0" opacity="1"/>
+<g id="sk-between-180">
+<g id="sk-mark-174">
+<rect x="295.64" y="538.3" width="42" height="42" rx="12" fill="#ebf4f3" stroke="#e0eeec" opacity="1"/>
+<g transform="translate(305.64 548.3) scale(0.92)" stroke-width="1.7" fill="none" stroke="#268777" stroke-linecap="round" stroke-linejoin="round">
+<path d="M2 10v3">
+</path>
+<path d="M6 6v11">
+</path>
+<path d="M10 3v18">
+</path>
+<path d="M14 8v7">
+</path>
+<path d="M18 5v13">
+</path>
+<path d="M22 10v3">
+</path>
+</g>
+</g>
+<g id="sk-identity-178">
+<g id="sk-name-175">
+<text x="347.64" y="556.14" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="15.5" fill="#111b34" font-weight="600">会议纪要与待办</text>
+</g>
+<g id="SMALL-177">
+<text x="347.64" y="575.7" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="11.5" fill="#495773" font-weight="400">文档处理</text>
+<g id="SPAN-176">
+<text x="398.8" y="575.7" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="11.5" fill="#67748d" font-weight="400">·</text>
+</g>
+<text x="403.3" y="575.7" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="11.5" fill="#495773" font-weight="400"> v</text>
+<text x="411.97" y="575.7" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="11.5" fill="#495773" font-weight="400">1.0.0</text>
+</g>
+</g>
+<g id="收藏 会议纪要与待办-179">
+<g transform="translate(605.05 551.8) scale(0.63)" stroke-width="2" fill="none" stroke="#67748d" stroke-linecap="round" stroke-linejoin="round">
+<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z">
+</path>
+</g>
+</g>
+</g>
+<g id="P-181">
+<text x="295.64" y="608.96" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13" fill="#495773" font-weight="400">把会议速记或转写稿整理成决议、负责人、截止日期和待</text>
+<text x="295.64" y="631.05" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13" fill="#495773" font-weight="400">确认事项。</text>
+</g>
+<g id="FOOTER-184">
+<rect x="295.64" y="648.61" width="330.41" height="1" rx="0" fill="#e0e5f0" stroke="none" opacity="1"/>
+<g id="sk-open-detail-182">
+<g transform="translate(295.64 671.11) scale(0.58)" stroke-width="2" fill="none" stroke="#495773" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 5v16">
+</path>
+<path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z">
+</path>
+</g>
+<text x="316.64" y="683.2" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="12" fill="#495773" font-weight="600">DOCX 示例</text>
+</g>
+<g id="ghost-btn-183">
+<rect x="557.05" y="660.61" width="69" height="35" rx="10" fill="#eeeffb" stroke="#e0e5f0" opacity="1"/>
+<g transform="translate(568.05 671.11) scale(0.58)" stroke-width="2" fill="none" stroke="#4751d7" stroke-linecap="round" stroke-linejoin="round">
+<path d="M5 12h14">
+</path>
+<path d="M12 5v14">
+</path>
+</g>
+<text x="589.05" y="683.22" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13" fill="#4751d7" font-weight="600">安装</text>
+</g>
+</g>
+</g>
+<g id="sk-card-197">
+<rect x="658.56" y="519.67" width="367.45" height="194.45" rx="16" fill="#ffffff" stroke="#e0e5f0" opacity="1"/>
+<g id="sk-between-192">
+<g id="sk-mark-186">
+<rect x="677.08" y="538.3" width="42" height="42" rx="12" fill="#f0f1fb" stroke="#e7e9f9" opacity="1"/>
+<g transform="translate(687.08 548.3) scale(0.92)" stroke-width="1.7" fill="none" stroke="#5563d7" stroke-linecap="round" stroke-linejoin="round">
+<rect width="8" height="4" x="8" y="2" rx="1" ry="1">
+</rect>
+<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2">
+</path>
+<path d="M12 11h4">
+</path>
+<path d="M12 16h4">
+</path>
+<path d="M8 11h.01">
+</path>
+<path d="M8 16h.01">
+</path>
+</g>
+</g>
+<g id="sk-identity-190">
+<g id="sk-name-187">
+<text x="729.08" y="556.14" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="15.5" fill="#111b34" font-weight="600">产品需求说明书</text>
+</g>
+<g id="SMALL-189">
+<text x="729.08" y="575.7" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="11.5" fill="#495773" font-weight="400">文档处理</text>
+<g id="SPAN-188">
+<text x="780.23" y="575.7" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="11.5" fill="#67748d" font-weight="400">·</text>
+</g>
+<text x="784.73" y="575.7" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="11.5" fill="#495773" font-weight="400"> v</text>
+<text x="793.41" y="575.7" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="11.5" fill="#495773" font-weight="400">1.0.0</text>
+</g>
+</g>
+<g id="收藏 产品需求说明书-191">
+<g transform="translate(986.5 551.8) scale(0.63)" stroke-width="2" fill="none" stroke="#67748d" stroke-linecap="round" stroke-linejoin="round">
+<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z">
+</path>
+</g>
+</g>
+</g>
+<g id="P-193">
+<text x="677.08" y="608.96" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13" fill="#495773" font-weight="400">将用户反馈写成 PRD，明确本期范围、异常分支与可验收</text>
+<text x="677.08" y="631.05" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13" fill="#495773" font-weight="400">的行为。</text>
+</g>
+<g id="FOOTER-196">
+<rect x="677.08" y="648.61" width="330.42" height="1" rx="0" fill="#e0e5f0" stroke="none" opacity="1"/>
+<g id="sk-open-detail-194">
+<g transform="translate(677.08 671.11) scale(0.58)" stroke-width="2" fill="none" stroke="#495773" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 5v16">
+</path>
+<path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z">
+</path>
+</g>
+<text x="698.08" y="683.2" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="12" fill="#495773" font-weight="600">DOCX 示例</text>
+</g>
+<g id="ghost-btn-195">
+<rect x="938.5" y="660.61" width="69" height="35" rx="10" fill="#eeeffb" stroke="#e0e5f0" opacity="1"/>
+<g transform="translate(949.5 671.11) scale(0.58)" stroke-width="2" fill="none" stroke="#4751d7" stroke-linecap="round" stroke-linejoin="round">
+<path d="M5 12h14">
+</path>
+<path d="M12 5v14">
+</path>
+</g>
+<text x="970.5" y="683.22" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13" fill="#4751d7" font-weight="600">安装</text>
+</g>
+</g>
+</g>
+<g id="sk-card-209">
+<rect x="1040.02" y="519.67" width="367.44" height="194.45" rx="16" fill="#ffffff" stroke="#e0e5f0" opacity="1"/>
+<g id="sk-between-204">
+<g id="sk-mark-198">
+<rect x="1058.53" y="538.3" width="42" height="42" rx="12" fill="#edf3f9" stroke="#e2ecf5" opacity="1"/>
+<g transform="translate(1068.53 548.3) scale(0.92)" stroke-width="1.7" fill="none" stroke="#3577bb" stroke-linecap="round" stroke-linejoin="round">
+<path d="M13 5h8">
+</path>
+<path d="M13 12h8">
+</path>
+<path d="M13 19h8">
+</path>
+<path d="m3 17 2 2 4-4">
+</path>
+<path d="m3 7 2 2 4-4">
+</path>
+</g>
+</g>
+<g id="sk-identity-202">
+<g id="sk-name-199">
+<text x="1110.53" y="556.14" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="15.5" fill="#111b34" font-weight="600">验收测试用例</text>
+</g>
+<g id="SMALL-201">
+<text x="1110.53" y="575.7" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="11.5" fill="#495773" font-weight="400">编程开发</text>
+<g id="SPAN-200">
+<text x="1161.69" y="575.7" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="11.5" fill="#67748d" font-weight="400">·</text>
+</g>
+<text x="1166.19" y="575.7" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="11.5" fill="#495773" font-weight="400"> v</text>
+<text x="1174.86" y="575.7" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="11.5" fill="#495773" font-weight="400">1.0.0</text>
+</g>
+</g>
+<g id="收藏 验收测试用例-203">
+<g transform="translate(1367.94 551.8) scale(0.63)" stroke-width="2" fill="none" stroke="#67748d" stroke-linecap="round" stroke-linejoin="round">
+<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z">
+</path>
+</g>
+</g>
+</g>
+<g id="P-205">
+<text x="1058.53" y="608.96" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13" fill="#495773" font-weight="400">从需求提取正常、边界和异常场景，生成可逐项执行的验</text>
+<text x="1058.53" y="631.05" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13" fill="#495773" font-weight="400">收测试表。</text>
+</g>
+<g id="FOOTER-208">
+<rect x="1058.53" y="648.61" width="330.41" height="1" rx="0" fill="#e0e5f0" stroke="none" opacity="1"/>
+<g id="sk-open-detail-206">
+<g transform="translate(1058.53 671.11) scale(0.58)" stroke-width="2" fill="none" stroke="#495773" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 5v16">
+</path>
+<path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z">
+</path>
+</g>
+<text x="1079.53" y="683.2" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="12" fill="#495773" font-weight="600">XLSX 示例</text>
+</g>
+<g id="ghost-btn-207">
+<rect x="1319.94" y="660.61" width="69" height="35" rx="10" fill="#eeeffb" stroke="#e0e5f0" opacity="1"/>
+<g transform="translate(1330.94 671.11) scale(0.58)" stroke-width="2" fill="none" stroke="#4751d7" stroke-linecap="round" stroke-linejoin="round">
+<path d="M5 12h14">
+</path>
+<path d="M12 5v14">
+</path>
+</g>
+<text x="1351.94" y="683.22" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13" fill="#4751d7" font-weight="600">安装</text>
+</g>
+</g>
+</g>
+<g id="sk-card-221">
+<rect x="277.13" y="728.13" width="367.44" height="194.45" rx="16" fill="#ffffff" stroke="#e0e5f0" opacity="1"/>
+<g id="sk-between-216">
+<g id="sk-mark-210">
+<rect x="295.64" y="746.75" width="42" height="42" rx="12" fill="#fbf1ee" stroke="#f8e9e4" opacity="1"/>
+<g transform="translate(305.64 756.75) scale(0.92)" stroke-width="1.7" fill="none" stroke="#ce6540" stroke-linecap="round" stroke-linejoin="round">
+<path d="M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z">
+</path>
+<path d="M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14">
+</path>
+<path d="M8 6v8">
+</path>
+</g>
+</g>
+<g id="sk-identity-214">
+<g id="sk-name-211">
+<text x="347.64" y="764.6" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="15.5" fill="#111b34" font-weight="600">版本更新公告</text>
+</g>
+<g id="SMALL-213">
+<text x="347.64" y="784.15" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="11.5" fill="#495773" font-weight="400">内容创作</text>
+<g id="SPAN-212">
+<text x="398.8" y="784.15" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="11.5" fill="#67748d" font-weight="400">·</text>
+</g>
+<text x="403.3" y="784.15" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="11.5" fill="#495773" font-weight="400"> v</text>
+<text x="411.97" y="784.15" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="11.5" fill="#495773" font-weight="400">1.0.0</text>
+</g>
+</g>
+<g id="收藏 版本更新公告-215">
+<g transform="translate(605.05 760.25) scale(0.63)" stroke-width="2" fill="none" stroke="#67748d" stroke-linecap="round" stroke-linejoin="round">
+<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z">
+</path>
+</g>
+</g>
+</g>
+<g id="P-217">
+<text x="295.64" y="817.41" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13" fill="#495773" font-weight="400">从提交记录和发布清单提炼用户能感知的变化、升级步骤</text>
+<text x="295.64" y="839.5" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13" fill="#495773" font-weight="400">与已知限制。</text>
+</g>
+<g id="FOOTER-220">
+<rect x="295.64" y="857.06" width="330.41" height="1" rx="0" fill="#e0e5f0" stroke="none" opacity="1"/>
+<g id="sk-open-detail-218">
+<g transform="translate(295.64 879.56) scale(0.58)" stroke-width="2" fill="none" stroke="#495773" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 5v16">
+</path>
+<path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z">
+</path>
+</g>
+<text x="316.64" y="891.65" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="12" fill="#495773" font-weight="600">查看详情</text>
+</g>
+<g id="ghost-btn-219">
+<rect x="557.05" y="869.06" width="69" height="35" rx="10" fill="#eeeffb" stroke="#e0e5f0" opacity="1"/>
+<g transform="translate(568.05 879.56) scale(0.58)" stroke-width="2" fill="none" stroke="#4751d7" stroke-linecap="round" stroke-linejoin="round">
+<path d="M5 12h14">
+</path>
+<path d="M12 5v14">
+</path>
+</g>
+<text x="589.05" y="891.68" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13" fill="#4751d7" font-weight="600">安装</text>
+</g>
+</g>
+</g>
+<g id="sk-card-233">
+<rect x="658.56" y="728.13" width="367.45" height="194.45" rx="16" fill="#ffffff" stroke="#e0e5f0" opacity="1"/>
+<g id="sk-between-228">
+<g id="sk-mark-222">
+<rect x="677.08" y="746.75" width="42" height="42" rx="12" fill="#f4f0fa" stroke="#ede7f7" opacity="1"/>
+<g transform="translate(687.08 756.75) scale(0.92)" stroke-width="1.7" fill="none" stroke="#8155c5" stroke-linecap="round" stroke-linejoin="round">
+<rect x="3" y="3" width="18" height="18" rx="2">
+</rect>
+<path d="M16 2v3">
+</path>
+<path d="M3 9h18">
+</path>
+<path d="M8 2v3">
+</path>
+<path d="M17 13h-6">
+</path>
+<path d="M13 17H7">
+</path>
+<path d="M7 13h.01">
+</path>
+<path d="M17 17h.01">
+</path>
+</g>
+</g>
+<g id="sk-identity-226">
+<g id="sk-name-223">
+<text x="729.08" y="764.6" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="15.5" fill="#111b34" font-weight="600">项目周报演示</text>
+</g>
+<g id="SMALL-225">
+<text x="729.08" y="784.15" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="11.5" fill="#495773" font-weight="400">PPT 制作</text>
+<g id="SPAN-224">
+<text x="779.3" y="784.15" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="11.5" fill="#67748d" font-weight="400">·</text>
+</g>
+<text x="783.8" y="784.15" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="11.5" fill="#495773" font-weight="400"> v</text>
+<text x="792.47" y="784.15" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="11.5" fill="#495773" font-weight="400">1.0.0</text>
+</g>
+</g>
+<g id="收藏 项目周报演示-227">
+<g transform="translate(986.5 760.25) scale(0.63)" stroke-width="2" fill="none" stroke="#67748d" stroke-linecap="round" stroke-linejoin="round">
+<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z">
+</path>
+</g>
+</g>
+</g>
+<g id="P-229">
+<text x="677.08" y="817.41" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13" fill="#495773" font-weight="400">将项目进度、指标和阻塞事项编排成适合例会汇报的可编</text>
+<text x="677.08" y="839.5" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13" fill="#495773" font-weight="400">辑幻灯片。</text>
+</g>
+<g id="FOOTER-232">
+<rect x="677.08" y="857.06" width="330.42" height="1" rx="0" fill="#e0e5f0" stroke="none" opacity="1"/>
+<g id="sk-open-detail-230">
+<g transform="translate(677.08 879.56) scale(0.58)" stroke-width="2" fill="none" stroke="#495773" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 5v16">
+</path>
+<path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z">
+</path>
+</g>
+<text x="698.08" y="891.65" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="12" fill="#495773" font-weight="600">PPTX 示例</text>
+</g>
+<g id="ghost-btn-231">
+<rect x="938.5" y="869.06" width="69" height="35" rx="10" fill="#eeeffb" stroke="#e0e5f0" opacity="1"/>
+<g transform="translate(949.5 879.56) scale(0.58)" stroke-width="2" fill="none" stroke="#4751d7" stroke-linecap="round" stroke-linejoin="round">
+<path d="M5 12h14">
+</path>
+<path d="M12 5v14">
+</path>
+</g>
+<text x="970.5" y="891.68" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13" fill="#4751d7" font-weight="600">安装</text>
+</g>
+</g>
+</g>
+<g id="sk-card-245">
+<rect x="1040.02" y="728.13" width="367.44" height="194.45" rx="16" fill="#ffffff" stroke="#e0e5f0" opacity="1"/>
+<g id="sk-between-240">
+<g id="sk-mark-234">
+<rect x="1058.53" y="746.75" width="42" height="42" rx="12" fill="#eaf4f2" stroke="#deedeb" opacity="1"/>
+<g transform="translate(1068.53 756.75) scale(0.92)" stroke-width="1.7" fill="none" stroke="#148372" stroke-linecap="round" stroke-linejoin="round">
+<path d="m8 11 2 2 4-4">
+</path>
+<circle cx="11" cy="11" r="8">
+</circle>
+<path d="m21 21-4.3-4.3">
+</path>
+</g>
+</g>
+<g id="sk-identity-238">
+<g id="sk-name-235">
+<text x="1110.53" y="764.6" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="15.5" fill="#111b34" font-weight="600">SEO 页面诊断</text>
+</g>
+<g id="SMALL-237">
+<text x="1110.53" y="784.15" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="11.5" fill="#495773" font-weight="400">SEO 优化</text>
+<g id="SPAN-236">
+<text x="1162.44" y="784.15" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="11.5" fill="#67748d" font-weight="400">·</text>
+</g>
+<text x="1166.94" y="784.15" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="11.5" fill="#495773" font-weight="400"> v</text>
+<text x="1175.61" y="784.15" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="11.5" fill="#495773" font-weight="400">1.0.0</text>
+</g>
+</g>
+<g id="收藏 SEO 页面诊断-239">
+<g transform="translate(1367.94 760.25) scale(0.63)" stroke-width="2" fill="none" stroke="#67748d" stroke-linecap="round" stroke-linejoin="round">
+<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z">
+</path>
+</g>
+</g>
+</g>
+<g id="P-241">
+<text x="1058.53" y="817.41" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13" fill="#495773" font-weight="400">根据网页文案和目标关键词，改写搜索标题、摘要与页面</text>
+<text x="1058.53" y="839.5" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13" fill="#495773" font-weight="400">标题层级。</text>
+</g>
+<g id="FOOTER-244">
+<rect x="1058.53" y="857.06" width="330.41" height="1" rx="0" fill="#e0e5f0" stroke="none" opacity="1"/>
+<g id="sk-open-detail-242">
+<g transform="translate(1058.53 879.56) scale(0.58)" stroke-width="2" fill="none" stroke="#495773" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 5v16">
+</path>
+<path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z">
+</path>
+</g>
+<text x="1079.53" y="891.65" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="12" fill="#495773" font-weight="600">DOCX 示例</text>
+</g>
+<g id="ghost-btn-243">
+<rect x="1319.94" y="869.06" width="69" height="35" rx="10" fill="#eeeffb" stroke="#e0e5f0" opacity="1"/>
+<g transform="translate(1330.94 879.56) scale(0.58)" stroke-width="2" fill="none" stroke="#4751d7" stroke-linecap="round" stroke-linejoin="round">
+<path d="M5 12h14">
+</path>
+<path d="M12 5v14">
+</path>
+</g>
+<text x="1351.94" y="891.68" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="13" fill="#4751d7" font-weight="600">安装</text>
+</g>
+</g>
+</g>
+</g>
+</g>
+</g>
+</g>
+</g>
+</svg>

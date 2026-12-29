@@ -3,6 +3,7 @@
 from typing import Protocol
 
 from .packages import Package, parse
+from .team_catalog import team_skills
 
 
 class CatalogSource(Protocol):
@@ -117,6 +118,9 @@ ENTRIES = [
 ]
 
 
+FEATURED = team_skills()
+
+
 class LocalMarket:
     def candidates(self):
         market = []
@@ -155,7 +159,7 @@ class LocalMarket:
                     }
                 )
             )
-        return market
+        return market + FEATURED
 
 
 MARKET = {p.name: p for p in LocalMarket().candidates()}
