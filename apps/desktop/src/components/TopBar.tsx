@@ -112,7 +112,7 @@ export default function TopBar({
         aria-label="快速查找"
       >
         <Search size={16} />
-        <span>搜索</span>
+        <span>搜索<span className="finder-scope">对话、项目和任务</span></span>
         <kbd>Ctrl K</kbd>
       </button>
       <button

@@ -18,7 +18,7 @@ import { X } from 'lucide-react';
 import AgentPanel from './components/AgentPanel';
 import FirstRunWizard, { isWizardDone } from './components/FirstRunWizard';
 import QuickFinder from './components/QuickFinder';
-import Sidebar from './components/Sidebar';
+import Sidebar, { readPins } from './components/Sidebar';
 import TopBar, { type AppMode } from './components/TopBar';
 import { ApiError, apiDelete, apiGet, apiPatch, apiPost, fetchSystemStatus } from './lib/api';
 import { MODULES, NAV_GROUPS, type ViewKey } from './lib/nav';
@@ -60,6 +60,7 @@ export default function App() {
   const { theme, scene, appearance } = preferences;
   const [workspaceSession, setWorkspaceSession] = useState(0);
   const [view, setView] = useState<ViewKey>('recent');
+  const [pins, setPins] = useState(readPins);
   const [taskEntry, setTaskEntry] = useState(false);
   const [finderOpen, setFinderOpen] = useState(false);
   useEffect(() => {
@@ -622,7 +623,7 @@ export default function App() {
     content = <PlannedView module={moduleInfo} onBack={() => setView('recent')} />;
   } else {
     content = (
-      <RecentView taskEntry={taskEntry} scene={scene} feed={feed} onOpenTask={showTask}
+      <RecentView pins={pins} navigate={navigate} taskEntry={taskEntry} scene={scene} feed={feed} onOpenTask={showTask}
         onHistory={() => showHistory()} conversationError={conversationError}
         status={status}
         loading={loading}
@@ -655,7 +656,7 @@ export default function App() {
       data-focus={focusMode || undefined}
       data-view={inChat ? 'chat' : view}
     >
-      <Sidebar
+      <Sidebar pins={pins} setPins={setPins}
         appearance={preferences.mode}
         onAppearance={appearance}
         view={view}

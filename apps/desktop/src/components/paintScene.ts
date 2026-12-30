@@ -359,5 +359,22 @@ export const painters: Record<Scene, (frame: Frame) => void> = {
   ink: petals,
   range: mountains,
   plain: f => waves(f, true),
-  classic: silk,
+  classic: (frame) => {
+    if (frame.section) return silk(frame);
+    const { ctx, w, h, time, x, y, task } = frame;
+    // Light refracted through the glass. The compositor follows the pointer
+    // without moving the editor, shifting the image or reading conversation text.
+    const center = w * .56 + x * 10;
+    const radius = min(h * .48, w * .35);
+    for (let i = 0; i < 11; i++) {
+      const phase = i * 2.4 + time * (.07 + .02 * (i % 3));
+      const alpha = .5 + .5 * cos(time * 1.5 + i * 3.8);
+      ctx.globalAlpha = .22 + alpha * .62;
+      spark(ctx, center + cos(phase) * radius * (1 + .25 * sin(phase * 4)),
+        h * .49 + sin(phase) * radius * .8 + y * 6, .6 + alpha * 1.8, task ? '#9957fe80' : '#608aff91');
+    }
+    ctx.globalAlpha = .5;
+    glow(ctx, center + sin(time * .42) * radius * .63, h * .61 + cos(time * .58) * radius * .4,
+      radius * .42, task ? '#d6a6ffaa' : '#e4fcffab');
+  },
 };

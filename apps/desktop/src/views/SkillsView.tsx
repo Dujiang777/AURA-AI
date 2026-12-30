@@ -747,6 +747,7 @@ function Center({ providers, navigate }: Props) {
       />
       <header className="sk-header">
         <div className="sk-id">
+          <span className="sk-identity-icon"><Blocks aria-hidden="true" /></span>
           <h1>AI 技能中心</h1>
           <small>已安装 {data.installed.length} 项</small>
         </div>

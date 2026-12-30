@@ -51,7 +51,7 @@ import {
   tokens,
 } from '../components/TowerParts';
 import { ProviderMark } from '../components/ModuleArt';
-import AgentPortrait from '../components/AgentPortrait';
+import AgentIcon from '../components/AgentIcon';
 import { FilterBox } from '../components/SectionTabs';
 import './tower.css';
 
@@ -200,7 +200,7 @@ function Team({ data, open, ask, mini = false }: { data: Snapshot; open: Open; a
                 {a.role === '讨论参与者' ? (
                   <ProviderMark vendor={p?.vendor || p?.kind || ''} />
                 ) : (
-                  <AgentPortrait name={a.id} />
+                  <AgentIcon name={a.id} />
                 )}
               </div>
               <div>

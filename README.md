@@ -4,29 +4,31 @@
 
 在一个窗口里对比模型、组织讨论，再把选定的答案交给数字员工。对话和任务记录保存在本机。需要读写文件或运行命令时，先检查执行计划，再决定是否批准。
 
-**下载 AURA AI v0.8.11**　Windows 10 / 11 x64 · EXE · 76.2 MiB
+**下载 AURA AI v0.8.12**　Windows 10 / 11 x64 · EXE · 78.0 MiB
 
-**[从 Gitee 下载](https://gitee.com/du-jiangjiang/aura-ai/releases/download/v0.8.11/AURA-AI-0.8.11-x64-setup.exe)**　·　**[从 GitHub 下载](https://github.com/Dujiang777/AURA-AI/releases/download/v0.8.11/AURA-AI-0.8.11-x64-setup.exe)**
+**[从 Gitee 下载](https://gitee.com/du-jiangjiang/aura-ai/releases/download/v0.8.12/AURA-AI-0.8.12-x64-setup.exe)**　·　**[从 GitHub 下载](https://github.com/Dujiang777/AURA-AI/releases/download/v0.8.12/AURA-AI-0.8.12-x64-setup.exe)**
 
 两个地址提供同一份安装包。桌面版已内置本地服务，无需安装 Python、Node.js 或 Rust。模型需自行配置。
 
 <details>
 <summary>文件校验与升级说明</summary>
 
-本版未签名。请在下载目录打开 PowerShell，核对文件摘要。两个仓库均提供校验文件，可从 [Gitee 发行页](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.11) 或 [GitHub 发行页](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.11) 下载。
+本版未签名。请在下载目录打开 PowerShell，核对文件摘要。两个仓库均提供校验文件，可从 [Gitee 发行页](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.12) 或 [GitHub 发行页](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.12) 下载。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath .\AURA-AI-0.8.11-x64-setup.exe
+Get-FileHash -Algorithm SHA256 -LiteralPath .\AURA-AI-0.8.12-x64-setup.exe
 ```
 
-SHA-256　`68346c9d151b16867928126491993491ffa96f397e2f49ebde51cebce6d11399`
+SHA-256　`2f944c266d655269b5db8b2254a93a2be75eb57272e2c51fd63b77d1330739e9`
 
 升级前请等待工作队列结束，退出旧版，备份数据目录。新版首次启动自动迁移至 0014。已有的模型设置、对话和工作记录继续保留。
 
 </details>
 
 <details>
-<summary>下载历史版本 · v0.7.0 至 v0.8.10</summary>
+<summary>下载历史版本 · v0.7.0 至 v0.8.11</summary>
+
+保留旧版 v0.8.11　[Gitee](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.11) · [GitHub](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.11)
 
 保留旧版 v0.8.10　[Gitee](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.10) · [GitHub](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.10)
 
@@ -51,6 +53,25 @@ SHA-256　`68346c9d151b16867928126491993491ffa96f397e2f49ebde51cebce6d11399`
 保留旧版 v0.8.0　[Gitee](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.0) · [GitHub](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.0)
 
 保留旧版 v0.7.0　[Gitee](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.7.0) · [GitHub](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.7.0)
+
+</details>
+
+## v0.8.12 · 从首页直达常用工作区
+
+![新版经典主题的工作台、对话输入区和四个常用入口](docs/screenshots/workbench/launch-812.png)
+
+把鼠标移到侧栏的「模型讨论室」或其他页面，点图钉。在「最近对话」里，输入框下方的四个入口会优先显示已固定的页面。取消固定后，空位会由默认入口补齐。
+
+新版经典主题以深色侧栏区分导航与内容。侧栏、工作区入口和控制塔使用统一的线性图标。顶栏可以切换六套主题和深浅外观。
+
+在「模型中心」可以按启用状态或上次测试结果缩小范围，再搜索服务和模型名称。筛选只读取已有记录，不会产生新的模型请求。
+
+[查看 17 个导航图标](docs/design/AURA-Icons.svg) · [下载分层工作台 SVG](docs/design/Workbench-812.svg) · [查看测试报告](docs/TEST_REPORT.md)
+
+<details>
+<summary>查看新版多模型讨论室</summary>
+
+![选择讨论方向、参与模型、讨论轮数和评审模型](docs/screenshots/workbench/discussion-812.png)
 
 </details>
 

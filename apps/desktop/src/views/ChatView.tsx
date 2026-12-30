@@ -1059,7 +1059,7 @@ export default function ChatView({
                   </>
                 )}
               </p>
-              <div className="mt-5 flex flex-col gap-2">
+              <div className="chat-suggestions mt-5 flex flex-col gap-2">
                 {(mode === 'task' ? TASK_SUGGESTIONS : SUGGESTIONS).map(([Icon,s]) => (
                   <button
                     key={s}

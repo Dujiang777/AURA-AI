@@ -1185,7 +1185,7 @@ export default function DebateView({
     return (
       <div className="mx-auto w-full max-w-[1180px] px-7 pb-16 pt-3">
         <section className="fade-up glass rounded-[28px] p-7">
-          <ModuleHeader icon={Users} title="多模型讨论室" badge="2.0"
+          <ModuleHeader icon={MessagesSquare} title="多模型讨论室" badge="2.0"
             description="独立作答、交叉评审，再把不同观点整理成一份可用的答案。">
             <button type="button" className="ghost-btn" onClick={onOpenModels}>
                 模型中心

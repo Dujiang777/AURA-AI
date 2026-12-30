@@ -1,7 +1,7 @@
 import {
   BookOpen,
   Bookmark,
-  Bot,
+  Network,
   Trophy,
   BriefcaseBusiness,
   Cpu,
@@ -13,7 +13,7 @@ import {
   Plug,
   Radar,
   Settings,
-  Swords,
+  MessageCircle,
   Workflow,
   Wrench,
   type LucideIcon,
@@ -53,7 +53,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: '工作台',
     items: [
-      { key: 'recent', label: '最近对话', icon: MessagesSquare },
+      { key: 'recent', label: '最近对话', icon: MessageCircle },
       { key: 'reading', label: '摘录库', icon: Bookmark },
       { key: 'tower', label: 'AI 控制塔', icon: Radar },
       { key: 'workspace', label: '工作空间', icon: Layers },
@@ -65,9 +65,9 @@ export const NAV_GROUPS: NavGroup[] = [
     label: '智能协作',
     items: [
       { key: 'skills', label: 'AI 技能中心', icon: Blocks },
-      { key: 'agents', label: '智能体团队', icon: Bot },
+      { key: 'agents', label: '智能体团队', icon: Network },
       { key: 'employees', label: 'AI 数字员工', icon: BriefcaseBusiness },
-      { key: 'debate', label: '模型讨论室', icon: Swords },
+      { key: 'debate', label: '模型讨论室', icon: MessagesSquare },
       { key: 'arena', label: 'AI 模型竞技场', icon: Trophy },
       { key: 'workflows', label: '工作流', icon: Workflow },
       { key: 'knowledge', label: '知识库', icon: BookOpen },

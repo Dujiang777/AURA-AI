@@ -7,7 +7,7 @@ import AccountEntry, { type AppearanceProps } from './AccountEntry';
 const navigation = NAV_GROUPS.flatMap(group => group.items);
 const pinKey = 'aura.navigation.pins';
 
-function readPins(): ViewKey[] {
+export function readPins(): ViewKey[] {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(pinKey) || '[]');
     return Array.isArray(saved)
@@ -18,6 +18,8 @@ function readPins(): ViewKey[] {
 
 interface Props extends AppearanceProps {
   view: ViewKey;
+  pins: ViewKey[];
+  setPins: (keys: ViewKey[]) => void;
   collapsed: boolean;
   online: boolean;
   loading: boolean;
@@ -32,6 +34,8 @@ export default function Sidebar({
   appearance,
   onAppearance,
   view,
+  pins,
+  setPins,
   collapsed,
   online,
   loading,
@@ -43,7 +47,6 @@ export default function Sidebar({
 }: Props) {
   const newChatDisabled = !online || creating;
   const nav = useRef<HTMLElement>(null);
-  const [pins, setPins] = useState(readPins);
   const moved = useRef<ViewKey | undefined>(undefined);
   const groups = pins.length ? [
     { label: '已固定', items: pins.map(key => navigation.find(item => item.key === key)!) },
@@ -197,7 +200,7 @@ export default function Sidebar({
             className={`pulse-dot h-1.5 w-1.5 shrink-0 rounded-full ${online ? 'bg-ok text-ok' : loading ? 'bg-warn text-warn' : 'bg-danger text-danger'}`}
           />
           <span>{loading ? '正在连接本地服务…' : online ? '本地服务在线' : '本地服务离线'}</span>
-          <span className="mono ml-auto text-[10px] text-faint">v{version || '0.8.11'}</span>
+          <span className="mono ml-auto text-[10px] text-faint">v{version || '0.8.12'}</span>
         </button>
       )}
       <AccountEntry {...{ collapsed, online, version, appearance, onAppearance }} />

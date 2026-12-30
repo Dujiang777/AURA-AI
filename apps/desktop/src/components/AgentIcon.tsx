@@ -18,7 +18,7 @@ const marks: Record<string, LucideIcon> = {
   reviewer: ShieldCheck,
 };
 export default function AgentIcon({ name }: { name: string }) {
-  const Mark = marks[name] ?? Layers;
+  const Mark = Object.hasOwn(marks, name) ? marks[name] : Layers;
   return (
     <span aria-hidden="true" className="agent-icon" data-agent={name}>
       <Mark size={17} strokeWidth={1.7} />

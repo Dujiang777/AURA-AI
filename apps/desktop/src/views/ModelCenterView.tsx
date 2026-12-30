@@ -140,7 +140,15 @@ export default function ModelCenterView({ providers, loading, error, credentials
   const enabledCount = useMemo(() => providers.filter((p) => p.enabled).length, [providers]);
 
   const [serviceQuery, setServiceQuery] = useState('');
-  const matchingProviders = providers.filter((provider) =>
+  const [scope, setScope] = useState('all');
+  const groups = [
+    { id: 'all', label: '全部服务', items: providers },
+    { id: 'enabled', label: '已启用', items: providers.filter(p => p.enabled) },
+    { id: 'disabled', label: '已停用', items: providers.filter(p => !p.enabled) },
+    { id: 'failed', label: '上次测试失败', items: providers.filter(p => p.last_test_status && p.last_test_status !== 'ok') },
+    { id: 'untested', label: '尚未测试', items: providers.filter(p => !p.last_test_status) },
+  ];
+  const matchingProviders = (groups.find(group => group.id === scope)?.items ?? providers).filter((provider) =>
     [provider.name, vendorLabel(provider.vendor), provider.default_model, ...provider.fallback_models]
       .join(' ').toLowerCase().includes(serviceQuery.trim().toLowerCase()),
   );
@@ -408,7 +416,7 @@ export default function ModelCenterView({ providers, loading, error, credentials
             </button>
         </ModuleHeader>
 
-        <div className="mt-5 flex flex-wrap items-center gap-2 rounded-2xl border border-line px-4 py-3">
+        <div className="provider-vault mt-5 flex flex-wrap items-center gap-2 rounded-2xl border border-line px-4 py-3">
           <ShieldCheck size={15} style={{ color: credentials?.available ? 'var(--ok)' : 'var(--muted)' }} />
           <span className="text-[12px] text-muted">
             凭据库 <span className="mono text-[11.5px] text-ink">{credentials?.backend || '系统凭据库'}</span>
@@ -453,6 +461,16 @@ export default function ModelCenterView({ providers, loading, error, credentials
           </div>
         </div>}
 
+        {providers.length > 0 && (
+          <div className="provider-filters" role="group" aria-label="筛选模型服务">
+            {groups.map(group => (
+              <button key={group.id} type="button" aria-pressed={scope === group.id}
+                onClick={() => setScope(group.id)}>
+                {group.label} <span>{group.items.length}</span>
+              </button>
+            ))}
+          </div>
+        )}
         {loading && providers.length === 0 && (
           <div className="glass flex items-center gap-2 rounded-2xl px-5 py-6 text-[12.5px] text-muted">
             <RefreshCw size={14} className="animate-spin" />
@@ -504,7 +522,12 @@ export default function ModelCenterView({ providers, loading, error, credentials
         )}
 
         <div className="flex flex-col gap-3">
-          {providers.length > 0 && !matchingProviders.length && <p className="no-results">没有匹配的模型服务</p>}
+          {providers.length > 0 && !matchingProviders.length && (
+            <div className="no-results">
+              没有匹配的模型服务
+              <button className="ghost-btn ml-3" onClick={() => { setScope('all'); setServiceQuery(''); }}>清除筛选</button>
+            </div>
+          )}
           {matchingProviders.map((p) => {
             const result = testResults[p.id];
             const testing = testingId === p.id;
@@ -518,6 +541,7 @@ export default function ModelCenterView({ providers, loading, error, credentials
             return (
               <article
                 key={p.id}
+                data-default={p.is_default || undefined}
                 className="provider-card fade-up rounded-xl border border-line bg-elev px-5 py-4"
               >
                 <div className="flex flex-wrap items-center gap-2">

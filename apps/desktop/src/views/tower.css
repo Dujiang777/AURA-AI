@@ -331,18 +331,15 @@
   flex: none;
   overflow: hidden;
 }
-.ct-avatar .agent-portrait {
-  position: static;
-  width: 100%;
-  height: 100%;
-  translate: none;
-  transform: none;
-  opacity: 1;
-  transition: scale 0.35s;
+.ct-member .ct-avatar .agent-icon {
+  display:grid;
+  place-items:center;
+  color:var(--role-ink,var(--accent));
+  border:0;
+  background:none;
 }
-.ct-member:hover .agent-portrait {
-  scale: 1.1;
-}
+.ct-avatar .agent-icon svg {width:21px;height:21px;stroke-width:1.8}
+.ct-avatar .agent-icon svg > :first-child {fill:color-mix(in srgb,currentColor 12%,transparent)}
 .ct-root .provider-mark {
   width: 24px;
   height: 24px;

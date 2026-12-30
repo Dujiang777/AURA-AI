@@ -111,6 +111,10 @@ async function main() {
   await press('固定AI 技能中心');
   assert.equal(await page.locator('.side-nav .nav-item').first().getAttribute('title'), 'AI 技能中心');
   assert.equal(await skillsLink.count(), 1);
+  await nav('最近对话');
+  const quickLinks = page.getByRole('navigation', { name: '常用工作区' });
+  assert.equal(await quickLinks.getByRole('button').first().getAttribute('aria-label'), '打开AI 技能中心');
+  await quickLinks.getByRole('button', { name: '打开AI 技能中心' }).click();
   await skillsLink.hover();
   await press('取消固定AI 技能中心');
   assert.equal(await page.locator('.side-nav .nav-item').first().getAttribute('title'), '最近对话');

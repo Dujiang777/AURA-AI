@@ -9,7 +9,7 @@ import WorkspaceBrief, { type BriefProps } from '../components/WorkspaceBrief';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUp, ChevronLeft, ChevronRight, CornerUpLeft, X,
-  ArrowUpRight, CalendarDays, ChartNoAxesCombined, WandSparkles,
+  CalendarDays, ChartNoAxesCombined, WandSparkles,
   ChevronDown,
   Activity,
   PenLine,
@@ -28,8 +28,9 @@ import {
   Users,
 } from 'lucide-react';
 import type { ConversationSummary, Provider, SystemStatus } from '../lib/types';
-import { PHASES } from '../lib/nav';
+import { PHASES, type ViewKey } from '../lib/nav';
 
+import LaunchLinks from '../components/LaunchLinks';
 import { Horizon } from '../components/Horizon';
 
 
@@ -91,6 +92,8 @@ const starters = [
 
 
 interface Props extends Pick<BriefProps, 'feed' | 'onOpenTask' | 'onHistory'> {
+  pins: ViewKey[];
+  navigate: (key: ViewKey) => void;
   conversationError: boolean;
   scene: Scene;
   taskEntry?: boolean;
@@ -133,7 +136,7 @@ function formatTime(ts: number): string {
 }
 
 export default function RecentView({
-  feed, onOpenTask, onHistory, conversationError,
+  feed, onOpenTask, onHistory, conversationError, pins, navigate,
   scene,
   taskEntry = false,
   status,
@@ -217,8 +220,14 @@ export default function RecentView({
   return (
     <div className="launch" data-scene={scene}>
       {scene === 'range' && <Horizon />}
-      {scene === 'classic' ? <div className="launch-art" aria-hidden="true"><ThemeMotion task={mode === 'task'} /></div> : <ThemeMotion />}
+      {scene !== 'classic' && <ThemeMotion />}
       <section className="launch-hero fade-up">
+        {scene === 'classic' && (
+          <div className="launch-art" aria-hidden="true">
+            <img src="/aura-prism.png" draggable={false} alt="" />
+            <ThemeMotion task={mode === 'task'} />
+          </div>
+        )}
         <div className="launch-intro">
           <div className="launch-title">
             <Today />
@@ -311,6 +320,33 @@ export default function RecentView({
             </button>
           </div>
         </div>
+        <aside className="launch-shortcuts fade-up">
+          <h2><WandSparkles size={18} />快速开始</h2>
+          <div className="starter-grid">
+            {starters.map(({ title, subtitle, icon: Icon, text, mode: next }) => (
+              <button
+                key={title}
+                type="button"
+                className="launch-starter"
+                disabled={!online || creating || creatingTask}
+                title={subtitle + ' · ' + text}
+                onClick={() => {
+                  setMode(next);
+                  setPrompt((current) => {
+                    const prefix = starters.find((s) => current.startsWith(s.text))?.text;
+                    return text + (prefix ? current.slice(prefix.length) : current);
+                  });
+                  input.current?.focus();
+                }}
+              >
+                <i>
+                  <Icon size={18} strokeWidth={1.75} />
+                </i>
+                <strong>{title}</strong>
+              </button>
+            ))}
+          </div>
+        </aside>
       </section>
 
       {error && (
@@ -333,6 +369,7 @@ export default function RecentView({
         </div>
       )}
 
+      <LaunchLinks pins={pins} navigate={navigate} />
       <div className="launch-body">
       <section ref={list} className="launch-recent fade-up">
         <div className="recent-head">
@@ -523,47 +560,7 @@ export default function RecentView({
           list.current.scrollIntoView({ block: 'start' });
         }
       }} />
-      <aside className="launch-shortcuts fade-up">
-        <h2><WandSparkles size={18} />快速开始</h2>
-        <div className="starter-grid">
-          {starters.map(({ title, subtitle, icon: Icon, text, mode: next }, index) => (
-            <button
-              key={title}
-              type="button"
-              className="launch-starter"
-              disabled={!online || creating || creatingTask}
-              title={subtitle + ' · ' + text}
-              onClick={() => {
-                setMode(next);
-                setPrompt((current) => {
-                  const prefix = starters.find((s) => current.startsWith(s.text))?.text;
-                  return text + (prefix ? current.slice(prefix.length) : current);
-                });
-                input.current?.focus();
-              }}
-            >
-              <i>
-                <Icon size={18} strokeWidth={1.75} />
-              </i>
-              <span>
-                <strong>{title}</strong>
-                <small>{subtitle}</small>
-              </span>
-              <svg className="starter-figure" viewBox="0 0 84 76" aria-hidden="true">
-                {Array.from({length: 18}, (_,i) => {
-                  if (index === 0) return <ellipse key={i} cx="46" cy="49" rx="33" ry={7+i*.65}
-                    transform={`rotate(${i*6 - 83} 46 49)`}/>;
-                  if (index === 1) return <path key={i} d={`M${12+i*2.4} 75 l-10 -23 29 -26 10 23 -29 26Z`}/>;
-                  if (index === 3) return <path key={i} d={`M0 ${60+i} Q20 ${68+i} 31 ${40+i} T84 ${21+i*2}`}/>;
-                  return <rect key={i} x={7+i*1.55} y={44-i*1.5} width="45" height="28" rx="6"
-                    transform={`rotate(${-18+i*.68} 41 42)`}/>;
-                })}
-              </svg>
-              <ArrowUpRight className="starter-arrow" size={15} aria-hidden="true" />
-            </button>
-          ))}
-        </div>
-      </aside>
+
       </div>
       <details className="launch-info">
         <summary>
