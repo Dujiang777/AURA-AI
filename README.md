@@ -6,9 +6,9 @@
 
 **下载 AURA AI v0.8.12**　Windows 10 / 11 x64 · EXE · 78.0 MiB
 
-**[从 Gitee 下载](https://gitee.com/du-jiangjiang/aura-ai/releases/download/v0.8.12/AURA-AI-0.8.12-x64-setup.exe)**　·　**[从 GitHub 下载](https://github.com/Dujiang777/AURA-AI/releases/download/v0.8.12/AURA-AI-0.8.12-x64-setup.exe)**
+**[下载 Windows 安装包（GitHub）](https://github.com/Dujiang777/AURA-AI/releases/download/v0.8.12/AURA-AI-0.8.12-x64-setup.exe)**　·　[Gitee 发行说明和校验文件](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.12)
 
-两个地址提供同一份安装包。桌面版已内置本地服务，无需安装 Python、Node.js 或 Rust。模型需自行配置。
+本版 EXE 由 GitHub 提供。两个仓库均保留了旧版下载。桌面版已内置本地服务，无需安装 Python、Node.js 或 Rust。模型需自行配置。
 
 <details>
 <summary>文件校验与升级说明</summary>
