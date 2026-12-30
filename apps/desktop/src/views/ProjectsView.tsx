@@ -323,7 +323,7 @@ export default function ProjectsView({ onBack, initialId = '' }: { onBack: () =>
   return (
     <div className="mx-auto w-full max-w-[1120px] px-7 pb-14 pt-3">
       <div className="fade-up glass rounded-[28px] p-7">
-        <ModuleHeader icon={FolderKanban} title="项目管理" badge={<>{projects.length} 个项目</>}
+        <ModuleHeader page="projects" title="项目管理" badge={<>{projects.length} 个项目</>}
           description="集中管理项目目标、知识库文档与项目记忆。">
           <button type="button" className="ghost-btn" onClick={() => void loadProjects()}>
             <RefreshCw size={13} /> 刷新

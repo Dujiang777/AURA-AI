@@ -21,7 +21,7 @@ import QuickFinder from './components/QuickFinder';
 import Sidebar, { readPins } from './components/Sidebar';
 import TopBar, { type AppMode } from './components/TopBar';
 import { ApiError, apiDelete, apiGet, apiPatch, apiPost, fetchSystemStatus } from './lib/api';
-import { MODULES, NAV_GROUPS, type ViewKey } from './lib/nav';
+import { MODULES, NAV_GROUPS, workspaceShortcuts, type ViewKey } from './lib/nav';
 import type { ConversationSummary, ModelOption, Provider, SystemStatus, TaskInfo, TaskViewState } from './lib/types';
 import PlannedView from './views/PlannedView';
 import RecentView from './views/RecentView';
@@ -481,6 +481,13 @@ export default function App() {
       if (e.defaultPrevented || e.repeat || e.isComposing ||
           document.querySelector('dialog[open],[aria-modal="true"],.acct-menu')) return;
       if (e.altKey && !e.ctrlKey && !e.shiftKey && !e.metaKey) {
+        if (/^Digit[1-4]$/.test(e.code)) {
+          if (e.target instanceof HTMLElement &&
+            (e.target.isContentEditable || e.target.closest('input, textarea, select, [role="textbox"]'))) return;
+          e.preventDefault();
+          navigate(workspaceShortcuts(pins)[Number(e.code.slice(-1)) - 1]);
+          return;
+        }
         if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
           e.preventDefault();
           (e.key === 'ArrowLeft' ? navigation.back : navigation.forward)?.();

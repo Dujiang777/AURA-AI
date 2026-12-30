@@ -37,7 +37,7 @@ export default function SettingsView({ status, loading, latencyMs, onRefresh, on
     <div className="mx-auto w-full max-w-[1080px] px-7 pb-14 pt-3">
       <div className="fade-up glass rounded-[28px] p-8">
         <ModuleHeader
-          icon={ServerCog}
+          page="settings"
           title="系统设置"
           badge="只读"
           description="检查本地服务和运行策略。模型与密钥在模型中心管理。"

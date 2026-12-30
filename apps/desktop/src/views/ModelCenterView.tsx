@@ -6,7 +6,6 @@ import {
   ArrowRight,
   Boxes,
   Check,
-  Cpu,
   Download,
   Eye,
   EyeOff,
@@ -404,7 +403,7 @@ export default function ModelCenterView({ providers, loading, error, credentials
     <div className="mx-auto w-full max-w-[1040px] px-7 pb-16 pt-3">
       {/* 头部 */}
       <section className="fade-up glass rounded-[28px] p-7">
-        <ModuleHeader icon={Cpu} title="模型中心" badge={<>{enabledCount} / {providers.length} 已启用</>}
+        <ModuleHeader page="models" title="模型中心" badge={<>{enabledCount} / {providers.length} 已启用</>}
           description="管理模型服务、默认模型和费用，测试连接与响应。">
           <button type="button" className="ghost-btn" onClick={onBack}>
               <ArrowLeft size={13} />

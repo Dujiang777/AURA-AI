@@ -225,6 +225,9 @@ async function test() {
   await entry.click();
   await click('登录账号');
   await shot('login');
+  const beforeShortcut = await page.locator('.side-nav [aria-current="page"]').getAttribute('aria-label');
+  await page.keyboard.press('Alt+4');
+  assert.equal(await page.locator('.side-nav [aria-current="page"]').getAttribute('aria-label'), beforeShortcut);
   await page.keyboard.press('Control+k');
   assert.equal(await search.count(), 0);
   await click('立即注册');

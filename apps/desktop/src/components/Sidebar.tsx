@@ -1,6 +1,8 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronDown, PanelLeftClose, PanelLeftOpen, Plus, Pin, PinOff, RefreshCw } from 'lucide-react';
-import { NAV_GROUPS, type ViewKey } from '../lib/nav';
+import { NAV_GROUPS, workspaceHints, workspaceShortcuts, type NavItem, type ViewKey } from '../lib/nav';
+import WorkspaceIcon from './WorkspaceIcon';
 import { LogoMark } from './Logo';
 import AccountEntry, { type AppearanceProps } from './AccountEntry';
 
@@ -47,6 +49,42 @@ export default function Sidebar({
 }: Props) {
   const newChatDisabled = !online || creating;
   const nav = useRef<HTMLElement>(null);
+  const [hint, setHint] = useState<{ item: NavItem; left: number; top: number }>();
+  const shortcuts = workspaceShortcuts(pins);
+  const hintKey = hint ? shortcuts.findIndex(key => key === hint.item.key) + 1 : 0;
+  function showHint(item: NavItem, button: HTMLElement) {
+    if (!collapsed || !nav.current) return;
+    const bounds = button.getBoundingClientRect();
+    const left = nav.current.getBoundingClientRect().right + 9;
+    const top = Math.max(50, Math.min(innerHeight - 50, bounds.top + bounds.height / 2));
+    setHint({ item, left, top });
+  }
+  function step(event: KeyboardEvent<HTMLButtonElement>) {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !nav.current) return;
+    const direction = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
+    if (!direction && event.key !== 'Home' && event.key !== 'End') return;
+    const items = Array.from(nav.current.querySelectorAll<HTMLButtonElement>('.nav-item'))
+      .filter(button => !button.closest('[hidden]'));
+    const index = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 :
+      (items.indexOf(event.currentTarget) + direction + items.length) % items.length;
+    event.preventDefault();
+    items[index]?.scrollIntoView({ block: 'nearest' });
+    items[index]?.focus({ preventScroll: true });
+  }
+  useEffect(() => {
+    if (!hint) return;
+    const hide = () => setHint(undefined);
+    const dismiss = (event: globalThis.KeyboardEvent) => { if (event.key === 'Escape') hide(); };
+    window.addEventListener('keydown', dismiss);
+    window.addEventListener('resize', hide);
+    window.addEventListener('blur', hide);
+    return () => {
+      window.removeEventListener('keydown', dismiss);
+      window.removeEventListener('resize', hide);
+      window.removeEventListener('blur', hide);
+    };
+  }, [hint]);
+  useLayoutEffect(() => { setHint(undefined); }, [collapsed, view]);
   const moved = useRef<ViewKey | undefined>(undefined);
   const groups = pins.length ? [
     { label: '已固定', items: pins.map(key => navigation.find(item => item.key === key)!) },
@@ -93,6 +131,7 @@ export default function Sidebar({
       !next ||
       !last?.isConnected ||
       last === next ||
+      document.documentElement.dataset.motion === 'still' ||
       matchMedia('(prefers-reduced-motion: reduce)').matches
     )
       return;
@@ -146,7 +185,8 @@ export default function Sidebar({
       </div>
 
       {/* 导航 */}
-      <nav ref={nav} className="side-nav min-h-0 flex-1 overflow-y-auto" aria-label="工作台导航">
+      <nav ref={nav} className="side-nav min-h-0 flex-1 overflow-y-auto" aria-label="工作台导航"
+        onWheel={() => setHint(undefined)}>
         {groups.map((group, index) => (
           <div key={group.label} className="nav-group">
             {!collapsed && group.label !== '系统' ? (
@@ -163,7 +203,7 @@ export default function Sidebar({
               className={collapsed ? 'flex flex-col items-center gap-1 px-3' : 'flex flex-col gap-0.5 px-3'}
             >
               {group.items.map((item) => {
-                const Icon = item.icon;
+                const shortcut = shortcuts.findIndex(key => key === item.key) + 1;
                 const active = view === item.key;
                 const pinned = pins.includes(item.key);
                 const label = (pinned ? '取消固定' : '固定') + item.label;
@@ -171,13 +211,20 @@ export default function Sidebar({
                   <div className="nav-row" key={item.key} data-place={item.key}>
                     <button
                       type="button"
-                      title={item.label}
+                      title={collapsed ? undefined : item.label}
+                      aria-keyshortcuts={shortcut ? `Alt+${shortcut}` : undefined}
+                      aria-describedby={collapsed && hint?.item === item ? 'nav-hint' : undefined}
+                      onPointerEnter={e => { if (e.pointerType !== 'touch') showHint(item, e.currentTarget); }}
+                      onPointerLeave={() => setHint(undefined)}
+                      onFocus={e => { if (e.currentTarget.matches(':focus-visible')) showHint(item, e.currentTarget); }}
+                      onBlur={() => setHint(undefined)}
+                      onKeyDown={step}
                       aria-label={item.label}
                       aria-current={active ? 'page' : undefined}
-                      onClick={() => onNavigate(item.key)}
+                      onClick={() => { setHint(undefined); onNavigate(item.key); }}
                       className={`nav-item ${active ? 'active' : ''} ${collapsed ? 'justify-center px-0' : ''}`}
                     >
-                      <span className="nav-glyph"><Icon size={18} strokeWidth={1.75} /></span>
+                      <span className="nav-glyph"><WorkspaceIcon name={item.key} /></span>
                       {!collapsed && <span className="truncate">{item.label}</span>}
                     </button>
                     {!collapsed && (
@@ -200,8 +247,15 @@ export default function Sidebar({
             className={`pulse-dot h-1.5 w-1.5 shrink-0 rounded-full ${online ? 'bg-ok text-ok' : loading ? 'bg-warn text-warn' : 'bg-danger text-danger'}`}
           />
           <span>{loading ? '正在连接本地服务…' : online ? '本地服务在线' : '本地服务离线'}</span>
-          <span className="mono ml-auto text-[10px] text-faint">v{version || '0.8.12'}</span>
+          <span className="mono ml-auto text-[10px] text-faint">v{version || '0.8.13'}</span>
         </button>
+      )}
+      {collapsed && hint && createPortal(
+        <div className="nav-hint" id="nav-hint" role="tooltip" style={{ left: hint.left, top: hint.top }}>
+          <strong>{hint.item.label}</strong>
+          {hintKey > 0 && <kbd>Alt {hintKey}</kbd>}
+          <small>{workspaceHints[hint.item.key]}</small>
+        </div>, document.body,
       )}
       <AccountEntry {...{ collapsed, online, version, appearance, onAppearance }} />
     </aside>

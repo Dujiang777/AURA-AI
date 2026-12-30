@@ -316,7 +316,7 @@ export default function StudioView({ employee, providers, manage, handoff, visit
       <section className="glass rounded-[28px] p-7">
         <ModuleHeader
           title={employee ? 'AI 数字员工' : 'AI 模型竞技场'}
-          icon={employee ? BriefcaseBusiness : Trophy}
+          page={employee ? 'employees' : 'arena'}
           description={
             employee
               ? '配置专属岗位、技能与备忘，按顺序交付每一份文字工作。'

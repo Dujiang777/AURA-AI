@@ -1,16 +1,15 @@
+import WorkspaceIcon from './WorkspaceIcon';
 import { revealTheme, ThemeButton } from './Themes';
 import {
   ChevronLeft,
   Minimize,
   Maximize,
   ChevronRight,
-  Network,
   Moon,
   Search,
   PanelRight,
   RefreshCw,
   Sun,
-  MessagesSquare,
 } from 'lucide-react';
 
 export type AppMode = 'collab' | 'debate';
@@ -89,7 +88,7 @@ export default function TopBar({
           onClick={() => onModeChange('collab')}
           aria-pressed={mode === 'collab'}
         >
-          <Network size={15} className="mr-1.5" />
+          <WorkspaceIcon name="agents" size={17} className="mr-1.5" />
           智能体协作
         </button>
         <button
@@ -98,7 +97,7 @@ export default function TopBar({
           onClick={() => onModeChange('debate')}
           aria-pressed={mode === 'debate'}
         >
-          <MessagesSquare size={15} className="mr-1.5" />
+          <WorkspaceIcon name="debate" size={17} className="mr-1.5" />
           多模型讨论
         </button>
       </div>

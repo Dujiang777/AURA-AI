@@ -1,21 +1,22 @@
 import { ModuleArt } from './ModuleArt';
 import type { ReactNode } from 'react';
 import { FileText, Workflow, ListChecks, GitBranch } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+import type { ViewKey } from '../lib/nav';
+import WorkspaceIcon from './WorkspaceIcon';
 
 interface Props {
   title: string;
-  icon: LucideIcon;
+  page: ViewKey;
   description: string;
   badge?: ReactNode;
   children?: ReactNode;
 }
 
-export default function ModuleHeader({ title, icon: Icon, description, badge, children }: Props) {
+export default function ModuleHeader({ title, page, description, badge, children }: Props) {
   return (
     <div className="module-header">
       <span className="module-icon">
-        <Icon size={25} strokeWidth={1.65} aria-hidden="true" />
+        <WorkspaceIcon name={page} size={26} />
       </span>
       <div className="module-title">
         <h1>{title}</h1>
@@ -32,7 +33,7 @@ export function EmptyModule({
   illustration,
   description,
   children,
-}: Omit<Props, 'icon' | 'badge'> & { illustration: 'history' | 'project' | 'folder' | 'plan' }) {
+}: Omit<Props, 'page' | 'badge'> & { illustration: 'history' | 'project' | 'folder' | 'plan' }) {
   const Symbol = illustration === 'plan' ? Workflow : FileText;
   const Back = illustration === 'plan' ? GitBranch : ListChecks;
   return (

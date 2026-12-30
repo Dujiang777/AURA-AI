@@ -4,29 +4,31 @@
 
 在一个窗口里对比模型、组织讨论，再把选定的答案交给数字员工。对话和任务记录保存在本机。需要读写文件或运行命令时，先检查执行计划，再决定是否批准。
 
-**下载 AURA AI v0.8.12**　Windows 10 / 11 x64 · EXE · 78.0 MiB
+**下载 AURA AI v0.8.13**　Windows 10 / 11 x64 · EXE · 78.0 MiB
 
-**[下载 Windows 安装包（GitHub）](https://github.com/Dujiang777/AURA-AI/releases/download/v0.8.12/AURA-AI-0.8.12-x64-setup.exe)**　·　[Gitee 发行说明和校验文件](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.12)
+**[下载 Windows 安装包（GitHub）](https://github.com/Dujiang777/AURA-AI/releases/download/v0.8.13/AURA-AI-0.8.13-x64-setup.exe)**　·　[Gitee 发行说明](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.13)
 
 本版 EXE 由 GitHub 提供。两个仓库均保留了旧版下载。桌面版已内置本地服务，无需安装 Python、Node.js 或 Rust。模型需自行配置。
 
 <details>
 <summary>文件校验与升级说明</summary>
 
-本版未签名。请在下载目录打开 PowerShell，核对文件摘要。两个仓库均提供校验文件，可从 [Gitee 发行页](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.12) 或 [GitHub 发行页](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.12) 下载。
+本版未签名。请在下载目录打开 PowerShell，核对文件摘要。可直接下载 [SHA-256 校验文件](https://github.com/Dujiang777/AURA-AI/releases/download/v0.8.13/AURA-AI-0.8.13-x64-setup.exe.sha256)。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath .\AURA-AI-0.8.12-x64-setup.exe
+Get-FileHash -Algorithm SHA256 -LiteralPath .\AURA-AI-0.8.13-x64-setup.exe
 ```
 
-SHA-256　`2f944c266d655269b5db8b2254a93a2be75eb57272e2c51fd63b77d1330739e9`
+SHA-256　`8e72fc6c5c571ff1b07168ac802238fcfff585d519907778356295a8c7c83b62`
 
 升级前请等待工作队列结束，退出旧版，备份数据目录。新版首次启动自动迁移至 0014。已有的模型设置、对话和工作记录继续保留。
 
 </details>
 
 <details>
-<summary>下载历史版本 · v0.7.0 至 v0.8.11</summary>
+<summary>下载历史版本 · v0.7.0 至 v0.8.12</summary>
+
+保留旧版 v0.8.12　[Gitee](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.12) · [GitHub](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.12)
 
 保留旧版 v0.8.11　[Gitee](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.11) · [GitHub](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.11)
 
@@ -56,7 +58,30 @@ SHA-256　`2f944c266d655269b5db8b2254a93a2be75eb57272e2c51fd63b77d1330739e9`
 
 </details>
 
-## v0.8.12 · 从首页直达常用工作区
+## v0.8.13 · 记住四个入口，收起侧栏也能找到路
+
+![经典主题中的工作台和双层图标](docs/screenshots/workbench/launch-813.png)
+
+侧栏、首页、快速查找和模块标题共用一套 [17 枚双层矢量图标](docs/design/Workspace-Icons-813.svg)。在小窗口里收起侧栏，悬停或用键盘聚焦图标，就能看到名称、用途和对应的快捷键。
+
+| 想做什么 | 操作 |
+| --- | --- |
+| 打开首页四个常用入口之一 | 按 `Alt + 1` 到 `Alt + 4`，从左到右依次对应 |
+| 调整快捷键对应的页面 | 展开侧栏，使用页面旁的图钉固定或取消固定。首页和快捷键顺序一起更新 |
+| 在侧栏选择页面 | 聚焦页面按钮后，用 ↑ ↓ 移动，Home / End 跳到首尾，Enter 打开 |
+| 关闭收起侧栏时的提示 | 按 Esc |
+
+输入文字或使用弹窗时，数字快捷键会暂停，避免打断编辑。
+
+<details>
+<summary>查看侧栏收起后的提示</summary>
+
+![技能中心的快捷键和用途](docs/screenshots/workbench/rail-813.png)
+
+</details>
+
+<details>
+<summary>v0.8.12 · 从首页直达常用工作区</summary>
 
 ![新版经典主题的工作台、对话输入区和四个常用入口](docs/screenshots/workbench/launch-812.png)
 
@@ -72,6 +97,8 @@ SHA-256　`2f944c266d655269b5db8b2254a93a2be75eb57272e2c51fd63b77d1330739e9`
 <summary>查看新版多模型讨论室</summary>
 
 ![选择讨论方向、参与模型、讨论轮数和评审模型](docs/screenshots/workbench/discussion-812.png)
+
+</details>
 
 </details>
 

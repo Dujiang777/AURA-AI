@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Bookmark, Bot, Check, ChevronLeft, ChevronRight, Copy, Download, FileText,
-  LibraryBig, MessageSquareText, MessagesSquare, NotebookPen, RefreshCw, Search, Trash2, X } from 'lucide-react';
+  MessageSquareText, MessagesSquare, NotebookPen, RefreshCw, Search, Trash2, X } from 'lucide-react';
 import ModuleHeader from '../components/ModuleHeader';
 import Markdown from '../components/Markdown';
 import { downloadMarkdown, reading } from '../components/ExcerptButton';
@@ -98,7 +98,7 @@ function Library({open,back}: Props) {
   }
 
   return <div className="reading-root fade-up">
-    <ModuleHeader title="摘录库" icon={LibraryBig}
+    <ModuleHeader title="摘录库" page="reading"
       description={book?.personal ? '个人摘录 · 仅保存在当前账户的本地数据库中' : book ? '本机共享 · 登录后可使用个人摘录库' : '保存对话回复、智能体发言和讨论结论'}>
       <button className="ghost-btn" disabled={locked} title="刷新摘录" aria-label="刷新摘录" onClick={refresh}><RefreshCw size={15}/></button>
     </ModuleHeader>

@@ -139,7 +139,7 @@ export default function ToolsView({ onBack, approvalTask }: { onBack: () => void
         {/* 头部 */}
         <div className="glass rounded-[24px] p-6">
           <ModuleHeader
-            icon={Wrench}
+            page="tools"
             title="工具中心"
             badge={pending.length > 0 ? `${pending.length} 个待审批` : undefined}
             description="管理工具、审批和调用记录。高风险操作须由你批准。"

@@ -21,7 +21,6 @@ import {
   RefreshCw,
   Square,
   Trash2,
-  Workflow,
   X,
 } from 'lucide-react';
 import {
@@ -395,7 +394,7 @@ export default function WorkflowsView({ onBack, initialId = '', initialRun = '' 
   return (
     <div className="mx-auto w-full max-w-[1180px] px-7 pb-14 pt-3">
       <div className="fade-up glass rounded-[28px] p-7">
-        <ModuleHeader icon={Workflow} title="工作流"
+        <ModuleHeader page="workflows" title="工作流"
           description="按依赖顺序运行模型步骤。需要调用工具时，请使用多智能体任务。">
           <button type="button" className="accent-btn" disabled={busy} onClick={startCreate}>
             <Plus size={13} /> 新建工作流

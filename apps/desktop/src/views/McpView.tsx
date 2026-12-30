@@ -15,7 +15,6 @@ import {
   Clock,
   Pencil,
   Play,
-  Plug,
   Plus,
   RefreshCw,
   ShieldCheck,
@@ -432,7 +431,7 @@ export default function McpView({ onBack, onOpenTools }: { onBack: () => void; o
       <div className="fade-up flex flex-col gap-4">
         {/* 头部 */}
         <div className="glass rounded-[24px] p-6">
-          <ModuleHeader icon={Plug} title="MCP 管理"
+          <ModuleHeader page="mcp" title="MCP 管理"
             description="连接 stdio 或 HTTP 服务器并发现工具与资源。每次调用都需要你批准。">
             <button type="button" className="ghost-btn h-8 shrink-0" onClick={onBack}>
               <ArrowLeft size={13} />

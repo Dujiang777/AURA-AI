@@ -81,6 +81,21 @@
 .side-nav .nav-item:not(.active) svg {color:var(--faint)}
 .nav-row {position:relative; width:100%; flex:none}
 .nav-glyph {display:grid; place-items:center; flex:none}
+.side-nav .nav-glyph svg[data-mark] {width:19px;height:19px}
+.side-rail.is-collapsed .nav-glyph svg[data-mark] {width:21px;height:21px}
+.nav-hint {
+  position:fixed;z-index:90;transform:translateY(-50%);pointer-events:none;
+  display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 16px;
+  padding:11px 14px;border:1px solid var(--line);border-radius:12px;
+  background:var(--bg-elev);color:var(--text);box-shadow:0 5px 24px #10163422;
+  font-size:14px;line-height:1.45;
+}
+.nav-hint small {grid-column:1/-1;color:var(--muted);font-size:12px}
+.nav-hint kbd {padding:1px 5px;border-radius:5px;border:1px solid var(--line);font-size:11px;color:var(--muted)}
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-motion=still]) .side-nav .nav-glyph svg {transition:transform .18s ease}
+  html:not([data-motion=still]) .side-nav .nav-item:is(:hover,:focus-visible) .nav-glyph svg {transform:scale(1.08)}
+}
 .side-rail:not(.is-collapsed) .nav-row .nav-item {padding-right:32px}
 .nav-row .nav-pin {
   display:grid; place-items:center; position:absolute; top:50%; right:5px;

@@ -12,7 +12,6 @@ import {
   FileText,
   FolderOpen,
   HardDrive,
-  Layers,
   LayoutGrid,
   Rows3,
   RefreshCw,
@@ -87,7 +86,7 @@ export default function WorkspaceView({ onBack }: { onBack: () => void }) {
     <div className="mx-auto w-full max-w-[1040px] px-7 pb-14 pt-3">
       <div className="fade-up glass rounded-[28px] p-7">
         <ModuleHeader
-          icon={Layers}
+          page="workspace"
           title="工作空间"
           badge={<>只读</>}
           description="查看授权目录、写入前的文件备份与每次文件操作记录。"

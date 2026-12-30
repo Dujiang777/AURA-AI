@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import WorkspaceAccess from '../components/WorkspaceAccess';
+import WorkspaceIcon from '../components/WorkspaceIcon';
 import {
-  Radar,
   RefreshCw,
   Bot,
   Activity,
@@ -1140,7 +1140,7 @@ export default function TowerView({ onNavigate, openConversation }: Props) {
     <div className="ct-root fade-up">
       <div className="ct-head">
         <span className="ct-logo">
-          <Radar size={24} />
+          <WorkspaceIcon name="tower" size={26} />
         </span>
         <div>
           <h1>AI 控制塔</h1>

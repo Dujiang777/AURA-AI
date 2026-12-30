@@ -13,7 +13,6 @@ import {
   ChevronRight,
   CornerDownRight,
   GitBranch,
-  ListTree,
   Pencil,
   Plus,
   RefreshCw,
@@ -500,7 +499,7 @@ export default function HistoryView({ onBack, onNewTask, initialId = '', feed, o
   return (
     <div className="mx-auto w-full max-w-[1120px] px-7 pb-14 pt-3">
       <div className="fade-up glass rounded-[28px] p-7">
-        <ModuleHeader icon={ListTree} title="任务历史" badge={<>{tasks.length} 个任务</>}
+        <ModuleHeader page="history" title="任务历史" badge={<>{tasks.length} 个任务</>}
           description="追踪任务进度，查看步骤依赖、执行结果与工具调用。">
           {tasks.length>0 && <button type="button" className="primary-btn" onClick={onNewTask}>
             <Plus size={14} /> 新建任务

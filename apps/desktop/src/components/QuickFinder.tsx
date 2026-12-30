@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, CornerDownLeft, FolderKanban, ListChecks, Maximize,
 import { NAV_GROUPS, type ViewKey } from '../lib/nav';
 import { useLocalSearch, type Resource, type SearchScope } from '../lib/useLocalSearch';
 import type { ConversationSummary } from '../lib/types';
+import WorkspaceIcon from './WorkspaceIcon';
 import './finder.css';
 
 interface Props {
@@ -18,14 +19,13 @@ interface Props {
   onClose: () => void;
 }
 
-interface Entry {
+type Entry = {
   id: string;
   name: string;
   group: string;
-  icon: LucideIcon;
   hint?: string;
   run: () => void;
-}
+} & ({ page: ViewKey } | { icon: LucideIcon });
 
 const resources = {
   projects: ['项目', FolderKanban],
@@ -56,7 +56,7 @@ export default function QuickFinder({ conversations, onNavigate, onConversation,
     scope === 'local' ? undefined : { scope });
   const pages: Entry[] = NAV_GROUPS.flatMap((g) => g.items
     .filter((p) => [p.label, g.label, p.key].join(' ').toLowerCase().includes(needle))
-    .map((p) => ({ id: p.key, name: p.label, icon: p.icon, group: g.label, run: () => onNavigate(p.key) })));
+    .map((p) => ({ id: p.key, name: p.label, page: p.key, group: g.label, run: () => onNavigate(p.key) })));
   const actions: Entry[] = [
     { id: 'task', name: '新建多智能体任务', icon: ListChecks, group: '操作', run: onTask },
     { id: 'focus', name: focusMode ? '退出专注模式' : '开启专注模式', icon: Maximize, group: 'Ctrl Shift F', run: onFocusMode },
@@ -126,7 +126,7 @@ export default function QuickFinder({ conversations, onNavigate, onConversation,
           {entries.map((item, i) => (
             <div role="option" key={item.id} id={'found-' + i} aria-selected={current === i}
               onMouseMove={() => setIndex(i)} onMouseDown={(e) => e.preventDefault()} onClick={() => open(item)}>
-              <i><item.icon size={17} /></i>
+              <i>{'page' in item ? <WorkspaceIcon name={item.page} size={19} /> : <item.icon size={17} />}</i>
               <span className="truncate">{item.name}
                 {item.hint && <span className="finder-hint truncate">{item.hint}</span>}
               </span>

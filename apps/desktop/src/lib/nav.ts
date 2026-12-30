@@ -1,23 +1,4 @@
-import {
-  BookOpen,
-  Bookmark,
-  Network,
-  Trophy,
-  BriefcaseBusiness,
-  Cpu,
-  FolderKanban,
-  History,
-  Layers,
-  Blocks,
-  MessagesSquare,
-  Plug,
-  Radar,
-  Settings,
-  MessageCircle,
-  Workflow,
-  Wrench,
-  type LucideIcon,
-} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 
 export type ViewKey =
   | 'arena'
@@ -41,7 +22,6 @@ export type ViewKey =
 export interface NavItem {
   key: ViewKey;
   label: string;
-  icon: LucideIcon;
 }
 
 export interface NavGroup {
@@ -53,39 +33,65 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: '工作台',
     items: [
-      { key: 'recent', label: '最近对话', icon: MessageCircle },
-      { key: 'reading', label: '摘录库', icon: Bookmark },
-      { key: 'tower', label: 'AI 控制塔', icon: Radar },
-      { key: 'workspace', label: '工作空间', icon: Layers },
-      { key: 'projects', label: '项目管理', icon: FolderKanban },
-      { key: 'history', label: '任务历史', icon: History },
+      { key: 'recent', label: '最近对话' },
+      { key: 'reading', label: '摘录库' },
+      { key: 'tower', label: 'AI 控制塔' },
+      { key: 'workspace', label: '工作空间' },
+      { key: 'projects', label: '项目管理' },
+      { key: 'history', label: '任务历史' },
     ],
   },
   {
     label: '智能协作',
     items: [
-      { key: 'skills', label: 'AI 技能中心', icon: Blocks },
-      { key: 'agents', label: '智能体团队', icon: Network },
-      { key: 'employees', label: 'AI 数字员工', icon: BriefcaseBusiness },
-      { key: 'debate', label: '模型讨论室', icon: MessagesSquare },
-      { key: 'arena', label: 'AI 模型竞技场', icon: Trophy },
-      { key: 'workflows', label: '工作流', icon: Workflow },
-      { key: 'knowledge', label: '知识库', icon: BookOpen },
+      { key: 'skills', label: 'AI 技能中心' },
+      { key: 'agents', label: '智能体团队' },
+      { key: 'employees', label: 'AI 数字员工' },
+      { key: 'debate', label: '模型讨论室' },
+      { key: 'arena', label: 'AI 模型竞技场' },
+      { key: 'workflows', label: '工作流' },
+      { key: 'knowledge', label: '知识库' },
     ],
   },
   {
     label: '能力',
     items: [
-      { key: 'tools', label: '工具中心', icon: Wrench },
-      { key: 'mcp', label: 'MCP 管理', icon: Plug },
-      { key: 'models', label: '模型中心', icon: Cpu },
+      { key: 'tools', label: '工具中心' },
+      { key: 'mcp', label: 'MCP 管理' },
+      { key: 'models', label: '模型中心' },
     ],
   },
   {
     label: '系统',
-    items: [{ key: 'settings', label: '系统设置', icon: Settings }],
+    items: [{ key: 'settings', label: '系统设置' }],
   },
 ];
+
+export const workspaceHints: Record<ViewKey, string> = {
+  recent: '发起对话，浏览历史记录',
+  reading: '重温收藏的回答',
+  projects: '组织项目与资料',
+  workspace: '浏览本地文件',
+  history: '追踪执行与审批',
+  agents: '管理角色与分工',
+  debate: '让多个模型交叉评审',
+  arena: '匿名对比模型回答',
+  employees: '向数字员工派单',
+  skills: '发现和试用专业技能',
+  tower: '查看用量、费用与运行状态',
+  workflows: '编排自动化步骤',
+  knowledge: '查找工作区知识',
+  tools: '查看能力和执行权限',
+  mcp: '连接外部工具服务',
+  models: '配置模型与供应商',
+  settings: '查看服务与运行环境',
+};
+
+const defaults: ViewKey[] = ['debate', 'skills', 'employees', 'tower'];
+
+export function workspaceShortcuts(pins: ViewKey[]) {
+  return [...new Set([...pins, ...defaults])].filter(key => key !== 'recent').slice(0, 4);
+}
 
 export interface PhaseInfo {
   code: string;

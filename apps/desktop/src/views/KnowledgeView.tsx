@@ -8,7 +8,7 @@ import ModuleHeader from '../components/ModuleHeader';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
-  BookOpen, MessageSquare, ListChecks, Files, MessagesSquare,
+  MessageSquare, ListChecks, Files, MessagesSquare,
   Languages, PenLine, Workflow, ArrowUpLeft,
   Check,
   Database,
@@ -266,7 +266,7 @@ export default function KnowledgeView({ onBack }: { onBack: () => void }) {
   return (
     <div className="mx-auto w-full max-w-[960px] px-7 pb-14 pt-3">
       <div className="fade-up glass rounded-[28px] p-7">
-        <ModuleHeader icon={BookOpen} title="知识库与数据"
+        <ModuleHeader page="knowledge" title="知识库与数据"
           description="管理个人偏好、备份与数据恢复。文档检索在各项目内进行。">
           <button type="button" className="ghost-btn" onClick={() => void load()}>
             <RefreshCw size={13} /> 刷新

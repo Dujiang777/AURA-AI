@@ -64,15 +64,16 @@ html[data-scene=classic][data-density=compact] {--radius:12px}
     padding-left:8px;
   }
   & .is-collapsed .nav-item {padding:0}
-  & .side-nav .nav-item svg {width:17px;height:17px;color:#a6b0cd}
+  & .side-nav .nav-item svg {color:#bac5e4}
   & .side-nav .nav-glyph {width:26px;height:26px;border-radius:8px}
   & .side-nav .nav-item:not(.active):hover {background:#ffffff0e;color:#fff}
   & .side-nav .nav-item:not(.active):hover svg {color:white}
   & .side-nav .nav-item.active {color:white;font-weight:590}
-  & .side-nav .nav-item.active .nav-glyph svg {color:var(--rail-accent)}
+  & .side-nav .nav-item.active .nav-glyph svg {color:#fff}
+  & .side-nav .nav-item.active .nav-glyph svg path:first-child {fill:var(--rail-accent);opacity:1}
   & .side-nav .nav-item.active::before {
-    background:linear-gradient(100deg,color-mix(in srgb,var(--action) 32%,#24283e),#ffffff10);
-    box-shadow:inset 0 0 0 1px #b9c1ff14;
+    background:linear-gradient(105deg,color-mix(in srgb,var(--action) 55%,#24283e),#ffffff0e);
+    box-shadow:inset 0 0 0 1px #b9c1ff22;
   }
   & .side-rail:not(.is-collapsed) .nav-item.active::after {
     position:absolute;opacity:1; left:0;top:24%;height:52%;width:3px;
@@ -173,7 +174,6 @@ html[data-scene=classic][data-density=compact] {--radius:12px}
 }
 @media (max-height:820px) {
   .aura-shell[data-scene=classic] .nav-group > .nav-label {margin-bottom:2px}
-  .aura-shell[data-scene=classic] .nav-glyph {scale:.9}
   .aura-shell[data-scene=classic] .side-rail .acct-wrap {margin-block:2px 6px}
 }
 @container workspace (max-width:915px) {
@@ -253,8 +253,14 @@ html[data-scene=classic][data-density=compact] {--radius:12px}
   padding:12px 13px; box-shadow:var(--shadow);transition:border-color .2s,box-shadow .2s;
 }
 .launch-links button > svg {position:absolute;top:12px;right:12px;color:var(--faint)}
-.launch-links button:hover {box-shadow:var(--lift);border-color:color-mix(in srgb,var(--accent) 36%,var(--line))}
-.launch-links button:hover > svg {color:var(--accent)}
+.launch-links kbd {
+  display:none;position:absolute;right:10px;top:8px;color:var(--link-color);
+  font:500 11px/1.4 ui-monospace,monospace;letter-spacing:-.02em;
+}
+@container launch (min-width:1030px) {
+  .launch-links button:is(:hover,:focus-visible) > svg {visibility:hidden}
+  .launch-links button:is(:hover,:focus-visible) kbd {display:block}
+}
 .launch-links span {min-width:0}
 .launch-links strong {font-size:15px;color:var(--text);font-weight:620;display:block}
 .launch-links small {display:block; font-size:12px;color:var(--muted);margin-top:5px;line-height:1.45;text-wrap:pretty}
@@ -263,13 +269,26 @@ html[data-scene=classic][data-density=compact] {--radius:12px}
 .launch-links button:is([data-target=skills],[data-target=tools],[data-target=mcp]) {--link-color:light-dark(#8651ce,#c798ff)}
 .launch-links button:is([data-target=tower],[data-target=projects],[data-target=workspace]) {--link-color:light-dark(#2466c8,#82b5ff)}
 .launch-links .link-symbol {
-  flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:13px;
-  color:var(--link-color);background:color-mix(in srgb,currentColor 9%,transparent);
+  flex:none;display:grid;place-items:center;width:47px;height:47px;
+  color:var(--link-color);border-radius:15px;
+  background:linear-gradient(145deg,color-mix(in srgb,currentColor 6%,transparent),color-mix(in srgb,currentColor 14%,transparent));
 }
-.launch-links .link-symbol svg > :first-child {fill:color-mix(in srgb,currentColor 15%,transparent)}
+.launch-links .link-symbol svg {width:30px;height:30px}
+.launch-links button:is(:hover,:focus-visible) {
+  box-shadow:var(--lift);
+  border-color:color-mix(in srgb,var(--link-color) 48%,var(--line));
+  background:linear-gradient(104deg,color-mix(in srgb,var(--link-color) 7%,var(--bg-elev)),var(--bg-elev) 80%);
+}
 @media (prefers-reduced-motion:no-preference) {
-  html:not([data-motion=still]) .launch-links button .link-symbol {transition:transform .22s ease}
-  html:not([data-motion=still]) .launch-links button:hover .link-symbol {transform:translateY(-2px)}
+  html:not([data-motion=still]) .launch-links {
+    & button :is(.link-symbol,.link-symbol path) {transition:transform .28s cubic-bezier(.25,1.35,.4,1);transform-origin:center}
+    & button:is(:hover,:focus-visible) .link-symbol {transform:translateY(-2px)}
+    & button:is(:hover,:focus-visible) .link-symbol path:first-child {transform:translate(1px,1px)}
+    & button:is(:hover,:focus-visible) .link-symbol path:last-child {transform:translate(-1px,-1px)}
+    & button:is(:hover,:focus-visible) [data-mark=tower] path:last-child {transform:rotate(40deg)}
+    & button:is(:hover,:focus-visible) [data-mark=skills] path:last-child {transform:scale(1.13)}
+    & button:is(:hover,:focus-visible) [data-mark=employees] path:last-child {transform:translateY(-1.8px)}
+  }
 }
 .launch .launch-body {
   display:grid;
@@ -292,7 +311,7 @@ html[data-scene=classic][data-density=compact] {--radius:12px}
   .launch[data-scene=classic] .launch-art {mask-image:linear-gradient(black 36%,transparent 90%)}
   .launch-links button {min-height:70px;gap:8px}
   .launch-links .link-symbol {width:36px;height:36px;border-radius:10px}
-  .launch-links .link-symbol svg {width:20px;height:20px}
+  .launch-links .link-symbol svg {width:24px;height:24px}
   .launch-links :is(small,button>svg) {display:none}
   .launch-links strong {font-size:13px}
   .launch .launch-body {grid-template-columns:minmax(0,1fr)}
@@ -348,9 +367,6 @@ html[data-scene=classic][data-density=compact] {--radius:12px}
   }
   & .workspace-shell :is(.module-icon,.ct-logo,.sk-identity-icon) svg {
     width:25px;height:25px;stroke-width:1.75;
-  }
-  & .workspace-shell :is(.module-icon,.ct-logo,.sk-identity-icon) svg > :first-child {
-    fill:color-mix(in srgb,currentColor 12%,transparent);
   }
   & .workspace-shell .module-header {align-items:center;gap:15px}
   & .workspace-shell .module-title {row-gap:4px}

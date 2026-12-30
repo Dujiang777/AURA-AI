@@ -2,7 +2,6 @@ import ModuleHeader from '../components/ModuleHeader';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ArrowLeft,
-  Network,
   Check,
   Pencil,
   RefreshCw,
@@ -157,7 +156,7 @@ export default function AgentsView({ onBack, target }: Props) {
     <div className="mx-auto w-full max-w-[1040px] px-7 pb-14 pt-3">
       <div className="fade-up glass rounded-[28px] p-7">
         <ModuleHeader
-          icon={Network}
+          page="agents"
           title="智能体团队"
           badge={<>{agents.filter((a) => a.enabled).length} 席已启用</>}
           description="总指挥负责组队与决策，其他成员分工讨论、执行和审核。"
