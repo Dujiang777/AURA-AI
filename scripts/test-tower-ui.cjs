@@ -192,6 +192,37 @@ async function main() {
   );
   assert.deepEqual(errors, []);
   console.log('PASS desktop navigation, budgets, restart, SSE cursor recovery, provider logos');
+  await nav('最近对话');
+  const firstLink = quickLinks.getByRole('button').first();
+  const editor = page.getByRole('dialog', { name: '编辑常用工作区' });
+  await press('棱镜封面');
+  await page.locator('.launch-art[data-cover=prism] img').evaluate(img => img.decode());
+  await press('素色封面');
+  assert.equal(await page.locator('.launch-art img').count(), 0);
+  await press('编辑入口');
+  const iconOffsets = await editor.locator('.shortcut-options button').evaluateAll(options =>
+    options.map(option => Math.round(option.querySelector('svg').getBoundingClientRect().left - option.getBoundingClientRect().left))
+  );
+  assert.equal(new Set(iconOffsets).size, 1, 'Assigned and unassigned destinations must align');
+  const pick = name => editor.locator('.shortcut-options').getByRole('button', { name }).click();
+  await pick('技能中心');
+  assert.match(await editor.locator('.shortcut-slots button').nth(1).innerText(), /模型讨论室/);
+  await page.keyboard.press('Escape');
+  assert.equal(await firstLink.getAttribute('data-target'), 'debate');
+  await press('编辑入口');
+  await pick('模型中心');
+  await press('保存布局');
+  await page.reload();
+  await page.locator('.launch-art[data-cover=quiet]').waitFor({ state: 'attached' });
+  assert.equal(await firstLink.getAttribute('data-target'), 'models');
+  await press('流光封面');
+  await page.locator('.launch-art[data-cover=silk] img').evaluate(img => img.decode());
+  await press('编辑入口');
+  await press('使用默认顺序');
+  await press('保存布局');
+  assert.equal(await firstLink.getAttribute('data-target'), 'debate');
+  assert.deepEqual(errors, []);
+  console.log('PASS covers, shortcut swap, Escape, persistence and restore');
 }
 main()
   .catch((e) => {

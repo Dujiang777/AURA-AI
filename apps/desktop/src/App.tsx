@@ -18,7 +18,7 @@ import { X } from 'lucide-react';
 import AgentPanel from './components/AgentPanel';
 import FirstRunWizard, { isWizardDone } from './components/FirstRunWizard';
 import QuickFinder from './components/QuickFinder';
-import Sidebar, { readPins } from './components/Sidebar';
+import Sidebar, { pinKey, readPins } from './components/Sidebar';
 import TopBar, { type AppMode } from './components/TopBar';
 import { ApiError, apiDelete, apiGet, apiPatch, apiPost, fetchSystemStatus } from './lib/api';
 import { MODULES, NAV_GROUPS, workspaceShortcuts, type ViewKey } from './lib/nav';
@@ -61,6 +61,17 @@ export default function App() {
   const [workspaceSession, setWorkspaceSession] = useState(0);
   const [view, setView] = useState<ViewKey>('recent');
   const [pins, setPins] = useState(readPins);
+  function savePins(next: ViewKey[]) {
+    setPins(next);
+    try { localStorage.setItem(pinKey, JSON.stringify(next)); } catch { /* Session only. */ }
+  }
+  useEffect(() => {
+    const sync = (event: StorageEvent) => {
+      if (!event.key || event.key === pinKey) setPins(readPins());
+    };
+    window.addEventListener('storage', sync);
+    return () => window.removeEventListener('storage', sync);
+  }, []);
   const [taskEntry, setTaskEntry] = useState(false);
   const [finderOpen, setFinderOpen] = useState(false);
   useEffect(() => {
@@ -630,7 +641,7 @@ export default function App() {
     content = <PlannedView module={moduleInfo} onBack={() => setView('recent')} />;
   } else {
     content = (
-      <RecentView pins={pins} navigate={navigate} taskEntry={taskEntry} scene={scene} feed={feed} onOpenTask={showTask}
+      <RecentView pins={pins} setPins={savePins} navigate={navigate} taskEntry={taskEntry} scene={scene} feed={feed} onOpenTask={showTask}
         onHistory={() => showHistory()} conversationError={conversationError}
         status={status}
         loading={loading}
@@ -663,7 +674,7 @@ export default function App() {
       data-focus={focusMode || undefined}
       data-view={inChat ? 'chat' : view}
     >
-      <Sidebar pins={pins} setPins={setPins}
+      <Sidebar pins={pins} setPins={savePins}
         appearance={preferences.mode}
         onAppearance={appearance}
         view={view}

@@ -1285,7 +1285,9 @@ export default function DebateView({
           </div>
           <aside className="db-options">
             <div className="db-map">
-              <div><strong>{selectedModels.length || '未选'}{selectedModels.length ? ' 个模型' : '模型'}</strong>
+              <div aria-live="polite">
+                <span className="db-format">{direction.label}</span>
+                <strong>{selectedModels.length || '未选'}{selectedModels.length ? ' 个模型' : '模型'}</strong>
                 <small>{selectedModels.length ? (selectedModels.length === 1 ? '独立作答 · 最终评审' : rounds + ' 轮讨论 · 交叉评审') : '选择模型后开始'}</small>
               </div>
               <ModuleArt scene="debate" />

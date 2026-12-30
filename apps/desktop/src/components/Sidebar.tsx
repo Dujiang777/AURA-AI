@@ -7,7 +7,7 @@ import { LogoMark } from './Logo';
 import AccountEntry, { type AppearanceProps } from './AccountEntry';
 
 const navigation = NAV_GROUPS.flatMap(group => group.items);
-const pinKey = 'aura.navigation.pins';
+export const pinKey = 'aura.navigation.pins';
 
 export function readPins(): ViewKey[] {
   try {
@@ -108,7 +108,6 @@ export default function Sidebar({
     if (target && folded.includes(target)) fold(target);
     moved.current = key;
     setPins(next);
-    try { localStorage.setItem(pinKey, JSON.stringify(next)); } catch { /* Session only. */ }
   }
   useLayoutEffect(() => {
     if (!moved.current) return;
@@ -247,7 +246,7 @@ export default function Sidebar({
             className={`pulse-dot h-1.5 w-1.5 shrink-0 rounded-full ${online ? 'bg-ok text-ok' : loading ? 'bg-warn text-warn' : 'bg-danger text-danger'}`}
           />
           <span>{loading ? '正在连接本地服务…' : online ? '本地服务在线' : '本地服务离线'}</span>
-          <span className="mono ml-auto text-[10px] text-faint">v{version || '0.8.13'}</span>
+          <span className="mono ml-auto text-[10px] text-faint">v{version || '0.8.14'}</span>
         </button>
       )}
       {collapsed && hint && createPortal(

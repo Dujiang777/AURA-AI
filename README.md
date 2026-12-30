@@ -4,29 +4,31 @@
 
 在一个窗口里对比模型、组织讨论，再把选定的答案交给数字员工。对话和任务记录保存在本机。需要读写文件或运行命令时，先检查执行计划，再决定是否批准。
 
-**下载 AURA AI v0.8.13**　Windows 10 / 11 x64 · EXE · 78.0 MiB
+**下载 AURA AI v0.8.14**　Windows 10 / 11 x64 · EXE · 80.0 MiB
 
-**[下载 Windows 安装包（GitHub）](https://github.com/Dujiang777/AURA-AI/releases/download/v0.8.13/AURA-AI-0.8.13-x64-setup.exe)**　·　[Gitee 发行说明](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.13)
+**[下载 Windows 安装包（GitHub）](https://github.com/Dujiang777/AURA-AI/releases/download/v0.8.14/AURA-AI-0.8.14-x64-setup.exe)**　·　[Gitee 发行说明](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.14)
 
 本版 EXE 由 GitHub 提供。两个仓库均保留了旧版下载。桌面版已内置本地服务，无需安装 Python、Node.js 或 Rust。模型需自行配置。
 
 <details>
 <summary>文件校验与升级说明</summary>
 
-本版未签名。请在下载目录打开 PowerShell，核对文件摘要。可直接下载 [SHA-256 校验文件](https://github.com/Dujiang777/AURA-AI/releases/download/v0.8.13/AURA-AI-0.8.13-x64-setup.exe.sha256)。
+本版未签名。请在下载目录打开 PowerShell，核对文件摘要。可直接下载 [SHA-256 校验文件](https://github.com/Dujiang777/AURA-AI/releases/download/v0.8.14/AURA-AI-0.8.14-x64-setup.exe.sha256)。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath .\AURA-AI-0.8.13-x64-setup.exe
+Get-FileHash -Algorithm SHA256 -LiteralPath .\AURA-AI-0.8.14-x64-setup.exe
 ```
 
-SHA-256　`8e72fc6c5c571ff1b07168ac802238fcfff585d519907778356295a8c7c83b62`
+SHA-256　`3c0cde9ef7fdac89589d1d2e822a76e4e57ecda29fbe270dcf5e42a53bfd5f14`
 
 升级前请等待工作队列结束，退出旧版，备份数据目录。新版首次启动自动迁移至 0014。已有的模型设置、对话和工作记录继续保留。
 
 </details>
 
 <details>
-<summary>下载历史版本 · v0.7.0 至 v0.8.12</summary>
+<summary>下载历史版本 · v0.7.0 至 v0.8.13</summary>
+
+保留旧版 v0.8.13　[Gitee](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.13) · [GitHub](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.13)
 
 保留旧版 v0.8.12　[Gitee](https://gitee.com/du-jiangjiang/aura-ai/releases/tag/v0.8.12) · [GitHub](https://github.com/Dujiang777/AURA-AI/releases/tag/v0.8.12)
 
@@ -58,7 +60,33 @@ SHA-256　`8e72fc6c5c571ff1b07168ac802238fcfff585d519907778356295a8c7c83b62`
 
 </details>
 
-## v0.8.13 · 记住四个入口，收起侧栏也能找到路
+## v0.8.14 · 把常用页面放在手边
+
+![经典主题下的流光工作台](docs/screenshots/workbench/launch-814.png)
+
+在「最近对话」点 **编辑入口**，选中 `Alt + 1`，再选「项目管理」并保存。下次按 `Alt + 1` 就能直接打开项目。选中已占用的入口，两个页面会交换位置。原来固定的其他页面仍在侧栏。
+
+经典主题新增三种封面。点输入区右下方的色点，在流光、棱镜和素色之间切换。切换时会保留正在写的内容。封面和常用入口会同步到本机同一应用的其他窗口。
+
+| AI 技能中心 · 按文件类型浏览示例 | 模型讨论室 · 确认讨论方向和参与模型 |
+| --- | --- |
+| ![技能中心](docs/screenshots/workbench/skills-814.png) | ![模型讨论室](docs/screenshots/workbench/debate-814.png) |
+
+[查看入口编辑器](docs/screenshots/workbench/editor-814.png) · [设置方法](docs/user-guide.md) · [流光封面](docs/design/silk.md)
+
+设计参考　[工作台分层 SVG](docs/design/Workbench-814.svg) · [入口编辑器分层 SVG](docs/design/Workspace-Editor.svg)
+
+<details>
+<summary>查看深色工作台和星空主题</summary>
+
+| 经典 · 深色 | 星空 |
+| --- | --- |
+| ![深色工作台](docs/screenshots/workbench/dark-814.png) | ![星空主题](docs/screenshots/workbench/space-814.png) |
+
+</details>
+
+<details>
+<summary>v0.8.13 · 记住四个入口，收起侧栏也能找到路</summary>
 
 ![经典主题中的工作台和双层图标](docs/screenshots/workbench/launch-813.png)
 
@@ -77,6 +105,8 @@ SHA-256　`8e72fc6c5c571ff1b07168ac802238fcfff585d519907778356295a8c7c83b62`
 <summary>查看侧栏收起后的提示</summary>
 
 ![技能中心的快捷键和用途](docs/screenshots/workbench/rail-813.png)
+
+</details>
 
 </details>
 

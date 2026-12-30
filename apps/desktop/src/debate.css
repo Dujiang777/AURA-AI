@@ -102,6 +102,12 @@
 .db-options .db-map {--tone:#eae7ff;--glint:#73eced;position:relative;isolation:isolate;overflow:hidden;padding:var(--inset);min-height:106px;color:white;display:flex;align-items:center;border-bottom:1px solid var(--db-rule);background:linear-gradient(130deg,#494194,#6355c8 55%,#4b80bb)}
 .db-map:before {content:'';position:absolute;inset:0;z-index:-1;mask-image:linear-gradient(90deg,transparent 20%,black);background:radial-gradient(var(--line-strong) 1px,transparent 1px) 0 0/12px 12px}
 .db-map strong {font-size:21px;letter-spacing:-.03em;font-weight:640}
+.db-map .db-format {
+  display:flex;align-items:center;gap:7px;
+  font-size:12px;font-weight:550;letter-spacing:.04em;
+  color:inherit;opacity:.92;margin-bottom:5px;
+}
+.db-map .db-format::before {content:'';width:16px;height:2px;border-radius:2px;background:currentColor}
 .db-map small {margin-top:6px;color:#f5f4ff;font-size:13px}
 .db-map .module-art {width:45%;right:0}
 .db-config {display:flex;flex-direction:column;gap:var(--space);padding:var(--inset)}

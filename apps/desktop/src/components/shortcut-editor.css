@@ -1,0 +1,55 @@
+.shortcut-editor {
+  margin:auto;
+  width:min(728px, 94vw);
+  max-height:min(90vh,800px);
+  background:var(--bg-elev);
+  color:var(--text);
+  border:1px solid var(--line);
+  border-radius:22px;
+  box-shadow:0 22px 96px -18px #0a184f4f;
+  padding:0;
+  overscroll-behavior:contain;
+}
+.shortcut-editor::backdrop {background:#0d12234f;backdrop-filter:blur(7px)}
+.shortcut-editor section {padding:24px 26px}
+.shortcut-editor :is(header,footer) {display:flex;align-items:center;gap:10px}
+.shortcut-editor h2 {font-size:21px;letter-spacing:-.025em;font-weight:660;margin-right:auto}
+.shortcut-editor p {font-size:13px;line-height:1.7;color:var(--muted);margin-top:7px}
+.shortcut-editor section > strong {font-size:14px;font-weight:600}
+.shortcut-editor kbd {font:600 12px/1.35 ui-monospace,monospace}
+.shortcut-slots,.shortcut-options {
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;
+}
+.shortcut-slots {margin:20px 0}
+.shortcut-editor :is(.shortcut-slots,.shortcut-options) button {
+  min-width:0;display:flex;align-items:center;gap:7px;
+  font-size:13px;font-weight:500;border-radius:11px;
+  border:1px solid transparent;
+}
+.shortcut-editor .shortcut-slots button {
+  background:var(--bg);padding:11px 3px 14px;flex-direction:column;
+  border-radius:14px;border:1px solid var(--line);
+}
+.shortcut-slots kbd {color:var(--faint)}
+.shortcut-slots svg {color:var(--accent)}
+.shortcut-options {gap:4px;margin-block:10px 16px}
+.shortcut-editor .shortcut-options button {padding:10px 7px;justify-content:flex-start;text-align:left}
+.shortcut-options svg:first-child {color:var(--faint);flex:none}
+.shortcut-options :is(kbd,svg + svg) {margin-left:auto;flex:none}
+.shortcut-options kbd {background:var(--panel-strong);color:var(--muted);padding:1px 4px;border-radius:4px}
+.shortcut-editor :is(.shortcut-slots,.shortcut-options) button:hover {background:var(--panel-strong)}
+.shortcut-editor :is(.shortcut-slots,.shortcut-options) button[aria-pressed=true] {
+  color:var(--accent);background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 32%,transparent);
+}
+.shortcut-editor [aria-pressed=true] :is(kbd,svg:first-child) {color:inherit}
+.shortcut-editor .shortcut-slots button[aria-pressed=true] {border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.shortcut-editor footer {border-top:1px solid var(--line);margin-top:19px;padding-top:16px}
+.shortcut-default {margin-right:auto;font-size:13px;color:var(--muted)}
+.shortcut-default:hover {color:var(--accent)}
+@media (max-width:735px) {
+  .shortcut-options {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .shortcut-editor section {padding:18px}
+}
+@media (max-width:530px) {
+  .shortcut-slots {grid-template-columns:repeat(2,minmax(0,1fr))}
+}

@@ -15,14 +15,12 @@ import {
   PenLine,
   Code2,
   ListChecks,
-  MessagesSquare,
   Check,
   MessageSquare,
   RefreshCw,
   Search,
   ShieldCheck,
   Star,
-  Swords,
   Trash2,
   TriangleAlert,
   Users,
@@ -31,7 +29,22 @@ import type { ConversationSummary, Provider, SystemStatus } from '../lib/types';
 import { PHASES, type ViewKey } from '../lib/nav';
 
 import LaunchLinks from '../components/LaunchLinks';
+import WorkspaceIcon from '../components/WorkspaceIcon';
 import { Horizon } from '../components/Horizon';
+
+const covers = [
+  { id: 'silk', label: '流光', src: '/aura-silk.png' },
+  { id: 'prism', label: '棱镜', src: '/aura-prism.png' },
+  { id: 'quiet', label: '素色', src: '' },
+];
+const coverKey = 'aura.classic.cover';
+
+function readCover() {
+  try {
+    const value = localStorage.getItem(coverKey);
+    return covers.find(item => item.id === value) ?? covers[0];
+  } catch { return covers[0]; }
+}
 
 
 const dateFormat = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric' });
@@ -93,6 +106,7 @@ const starters = [
 
 interface Props extends Pick<BriefProps, 'feed' | 'onOpenTask' | 'onHistory'> {
   pins: ViewKey[];
+  setPins: (keys: ViewKey[]) => void;
   navigate: (key: ViewKey) => void;
   conversationError: boolean;
   scene: Scene;
@@ -136,7 +150,7 @@ function formatTime(ts: number): string {
 }
 
 export default function RecentView({
-  feed, onOpenTask, onHistory, conversationError, pins, navigate,
+  feed, onOpenTask, onHistory, conversationError, pins, setPins, navigate,
   scene,
   taskEntry = false,
   status,
@@ -169,6 +183,14 @@ export default function RecentView({
   const [kind, setKind] = useState('');
   const [page, setPage] = useState(0);
   const list = useRef<HTMLElement>(null);
+  const [cover, setCover] = useState(readCover);
+  useEffect(() => {
+    const sync = (event: StorageEvent) => {
+      if (!event.key || event.key === coverKey) setCover(readCover());
+    };
+    window.addEventListener('storage', sync);
+    return () => window.removeEventListener('storage', sync);
+  }, []);
   const [onlyPinned, setOnlyPinned] = useState(false);
   const [query, setQuery] = useState('');
   const [confirmId, setConfirmId] = useState<string | null>(null);
@@ -223,9 +245,9 @@ export default function RecentView({
       {scene !== 'classic' && <ThemeMotion />}
       <section className="launch-hero fade-up">
         {scene === 'classic' && (
-          <div className="launch-art" aria-hidden="true">
-            <img src="/aura-prism.png" draggable={false} alt="" />
-            <ThemeMotion task={mode === 'task'} />
+          <div className="launch-art" data-cover={cover.id} aria-hidden="true">
+            {cover.src && <img key={cover.id} src={cover.src} draggable={false} alt="" />}
+            {cover.src && <ThemeMotion task={mode === 'task'} />}
           </div>
         )}
         <div className="launch-intro">
@@ -347,6 +369,20 @@ export default function RecentView({
             ))}
           </div>
         </aside>
+        {scene === 'classic' && (
+          <div role="group" className="cover-switch" aria-label="工作台封面">
+            {covers.map(item => (
+              <button key={item.id} type="button" data-cover={item.id} title={item.label}
+                aria-label={item.label + '封面'} aria-pressed={item === cover}
+                onClick={() => {
+                  setCover(item);
+                  try { localStorage.setItem(coverKey, item.id); } catch { /* Session only. */ }
+                }}>
+                <span />
+              </button>
+            ))}
+          </div>
+        )}
       </section>
 
       {error && (
@@ -369,7 +405,7 @@ export default function RecentView({
         </div>
       )}
 
-      <LaunchLinks pins={pins} navigate={navigate} />
+      <LaunchLinks pins={pins} setPins={setPins} navigate={navigate} />
       <div className="launch-body">
       <section ref={list} className="launch-recent fade-up">
         <div className="recent-head">
@@ -432,11 +468,15 @@ export default function RecentView({
           </div>
         ) : !remote && conversations.length === 0 ? (
           <div className="recent-empty">
-            <MessagesSquare size={22} strokeWidth={1.55} />
+            <WorkspaceIcon name="recent" size={25} />
             <div>
               <strong>还没有对话</strong>
               <p>第一条消息发送后，对话会保存在这里。</p>
             </div>
+            <button type="button" className="write-first" onClick={() => {
+              input.current?.scrollIntoView({ block: 'center' });
+              input.current?.focus({preventScroll: true});
+            }}><PenLine size={14} />写下第一个问题</button>
           </div>
         ) : filtered.length === 0 ? (
           <div
@@ -464,7 +504,7 @@ export default function RecentView({
                     {c.mode === 'task' ? (
                       <Users size={17} strokeWidth={1.9} />
                     ) : c.mode === 'debate' ? (
-                      <Swords size={17} strokeWidth={1.9} />
+                      <WorkspaceIcon name="debate" size={18} />
                     ) : (
                       <MessageSquare size={17} strokeWidth={1.9} />
                     )}
